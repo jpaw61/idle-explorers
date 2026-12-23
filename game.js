@@ -1926,5 +1926,5 @@ $('#secNight').addEventListener('click', () => { isNight = !isNight; dayT = 0; s
 $('#secDie').addEventListener('click', () => { setPause(false); P.dead = true; P.sit = false; P.sleep = false; P.moving = false; toast('You lie down on the ground... press G to get up'); });
 $('#secDirty').addEventListener('click', () => { ['hat', 'glasses', 'shirt', 'skin'].forEach(sl => { const id = S.eq[sl]; if (id) { S.dirty[id] = true; delete S.cleanDays[id]; } }); save(); toast('The clothes you are wearing are dirty!'); });
 $('#secSick').addEventListener('click', () => { S.sick = true; S.sickClock = 0; pukeT = 0; save(); toast('You feel sick... sleep in your bed to get better'); });
-document.querySelectorAll('[data-secpts]').forEach(el => el.addEventListener('click', () => { const n = +el.dataset.secpts; S.points += n; save(); toast('+' + n.toLocaleString() + ' AFK points'); }));
+document.querySelectorAll('[data-secpts]').forEach(el => el.addEventListener('click', () => { const n = +el.dataset.secpts; S.points = Math.max(0, S.points + n); save(); toast((n > 0 ? '+' : '-') + Math.abs(n).toLocaleString() + ' AFK points'); }));
 $('#secRainbow').addEventListener('click', () => { S.dyes.rainbow = (S.dyes.rainbow || 0) + 1; save(); toast('Got a Rainbow Dye! Pour it in the fountain'); });
