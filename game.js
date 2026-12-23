@@ -760,8 +760,14 @@ function spawnBot() {
   const free = BOT_NAMES.filter(n => !bots.some(b => b.name === n)), [x, y] = botSpot(scene);
   const eq = { color: pickRand(COLOR_HEX) };
   for (const k in EQV) if (k !== 'color' && Math.random() < 0.5) eq[k] = pickRand(EQV[k]);
-  bots.push({ name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
+  bots.push({ good: Math.random() < 0.5, name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
 }
+const SCENE_NAMES = { hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
+const BOT_EXITS = { // where a bot walks to leave an area, and where it shows up on the other side
+  hub: [{ to: 'forest', x: 185, y: 566, sx: 480, sy: 70 }, { to: 'beach', x: 775, y: 566, sx: 480, sy: 70 }, { to: 'arcade', x: 950, y: 286, sx: 45, sy: 286 }, { to: 'stadium', x: 10, y: 286, sx: 915, sy: 286 }],
+  forest: [{ to: 'hub', x: 480, y: 12, sx: 185, sy: 525 }], beach: [{ to: 'hub', x: 480, y: 12, sx: 775, sy: 525 }],
+  arcade: [{ to: 'hub', x: 480, y: 586, sx: 900, sy: 286 }], stadium: [{ to: 'hub', x: 480, y: 586, sx: 60, sy: 286 }]
+};
 let lastHeard = 0;
 function botSay(b, i) { b.text = PHRASES[i]; b.t2 = 3.5; }
 function botUpdate(dt) {
@@ -772,7 +778,20 @@ function botUpdate(dt) {
   for (const b of bots) {
     b.t += dt; if (b.t2 > 0) b.t2 -= dt;
     if (b.scene === scene && Math.random() < dt / 9) botSay(b, pickRand([0, 1, 5, 6, 7, 8, 9]));
-    if (b.scene !== scene) { b.moving = 0; continue; } // bots stay in the area they were spawned in
+    // every so often a bot decides to visit another area, walks to the exit and appears over there
+    if (!b.go) { b.nextTrip = (b.nextTrip === undefined ? 12 + Math.random() * 20 : b.nextTrip) - dt; if (b.nextTrip <= 0) { b.go = pickRand(BOT_EXITS[b.scene]); b.stuck = 0; [b.tx, b.ty] = [b.go.x, b.go.y]; b.wait = 0; } }
+    if (b.go) {
+      const dx = b.go.x - b.x, dy = b.go.y - b.y, d = Math.hypot(dx, dy);
+      if (d < 14 || b.stuck > 3) { // arrived at the exit (or stuck behind something): cross over
+        b.scene = b.go.to; b.x = b.go.sx; b.y = b.go.sy; b.go = null; b.nextTrip = 20 + Math.random() * 30; b.wait = 1 + Math.random() * 2; b.moving = 0; b.tx = b.x; b.ty = b.y;
+        if (b.scene === scene) setTimeout(() => botSay(b, pickRand([0, 1])), 600); // waves hello when it walks into your area
+        continue;
+      }
+      const sp = 110, sx = dx / d * sp * dt, sy = dy / d * sp * dt; let moved = false;
+      if (!botHit(b.scene, b.x + sx, b.y)) { b.x += sx; moved = true; } if (!botHit(b.scene, b.x, b.y + sy)) { b.y += sy; moved = true; }
+      b.stuck = moved ? 0 : b.stuck + dt; b.moving = moved ? 1 : 0; if (Math.abs(dx) > 2) b.look = Math.sign(dx);
+      continue;
+    }
     if (b.wait > 0) { b.wait -= dt; b.moving = 0; if (b.wait <= 0) [b.tx, b.ty] = botSpot(b.scene); continue; }
     const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
     if (d < 6) { b.wait = 1 + Math.random() * 3; b.moving = 0; continue; }
@@ -786,7 +805,9 @@ $('#botBtn').addEventListener('click', () => { spawnBot(); const c = $('#canvas'
 $('#botClr').addEventListener('click', () => { bots.length = 0; });
 
 /* ---- Bot screen share: see a bot's (made-up) screen. Bots are fake, so this is generated, not real. ---- */
-const ACTS = ['exploring around', 'looking for chests', 'collecting shells', 'heading to the shop', 'hanging out with you', 'checking the map', 'taking a break', 'practicing in the arcade', 'admiring the trees', 'chasing a high score'];
+const ACTS_GOOD = ['chasing a high score', 'collecting shells', 'opening chests', 'winning a minigame', 'stacking up points', 'hanging out with you'];
+const ACTS_BAD = ['losing a minigame', 'wandering lost', 'popping its bubble', 'just standing around', 'running out of lives', 'missing every pitch'];
+const botActs = b => b.good ? ACTS_GOOD : ACTS_BAD;
 let bsOpen = null; const bsc = $('#bsc'), bsx = bsc.getContext('2d');
 function refreshBotList() {
   const el = $('#botlist'); el.innerHTML = '';
@@ -794,7 +815,7 @@ function refreshBotList() {
   bots.forEach(b => { const x = document.createElement('button'); x.textContent = '\uD83D\uDCFA Watch ' + b.name + '\u2019s screen'; x.addEventListener('click', () => openBotScreen(b)); el.appendChild(x); });
 }
 function openBotScreen(b) {
-  if (!b.fake) b.fake = { pts: 400 + Math.floor(Math.random() * 19000), rate: 1 + Math.random() * 2, act: pickRand(ACTS), next: 6 };
+  if (!b.fake) b.fake = { pts: 400 + Math.floor(Math.random() * 19000), rate: b.good ? 2.5 + Math.random() * 2 : 0.2 + Math.random() * 0.8, act: pickRand(botActs(b)), next: 6 };
   bsOpen = b; $('#bscreen').classList.add('open'); $('#bsTitle').textContent = '\uD83D\uDCFA Screen share \u2014 ' + b.name + ' (a bot)';
 }
 function closeBotScreen() { bsOpen = null; $('#bscreen').classList.remove('open'); }
@@ -802,7 +823,7 @@ $('#bsClose').addEventListener('click', closeBotScreen);
 function drawBotScreen(dt) {
   const b = bsOpen; if (!b) return;
   if (!bots.includes(b)) return closeBotScreen();
-  const f = b.fake; f.pts += f.rate * dt; f.next -= dt; if (f.next <= 0) { f.act = pickRand(ACTS); f.next = 6 + Math.random() * 6; }
+  const f = b.fake; f.pts += f.rate * dt; if (b.go) f.act = 'heading to the ' + SCENE_NAMES[b.go.to]; else if (f.act.startsWith('heading')) f.next = 0; f.next -= dt; if (f.next <= 0) { f.act = pickRand(botActs(b)); f.next = 6 + Math.random() * 6; }
   ctx = bsx; try {
     SC[b.scene].draw();
     const ents = [], me2 = Object.assign(meLook(), { t: P.t, moving: 0, look: b.x > W / 2 ? 1 : -1 });
@@ -811,8 +832,9 @@ function drawBotScreen(dt) {
     ents.push({ y: yy, f: () => { drawBlob(bsx, yx, yy, P.r, Object.assign(me2, { look: yx > b.x ? -1 : 1 })); shadowTxt(S.name || 'You', yx, yy - 42, 13, '#ffd23f'); } });
     ents.push({ y: b.y, f: () => { drawBlob(bsx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look }); shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2); } });
     ents.sort((p, q) => p.y - q.y).forEach(e => e.f());
-    rr(14, 12, 520, 34, 17, '#000c', '#ff5d6c'); txt('\u25CF LIVE  ' + b.name + ' is ' + f.act, 28, 29, 15, '#fff', 'left');
+    rr(14, 12, 520, 34, 17, '#000c', '#ff5d6c'); txt('\u25CF LIVE  ' + b.name + ' is ' + f.act + '  \u00B7  ' + SCENE_NAMES[b.scene], 28, 29, 15, '#fff', 'left');
     rr(W - 230, 12, 216, 56, 12, '#000c', '#ffd23f'); txt('AFK POINTS', W - 122, 28, 12, '#ffd23f'); txt(Math.floor(f.pts).toLocaleString(), W - 122, 52, 22, '#fff');
+    rr(W - 230, 76, 216, 34, 12, b.good ? '#1e8e4e' : '#a5222f', '#fff'); txt(b.good ? '\u2714 DOING GOOD' : '\u2716 DOING BAD', W - 122, 93, 17, '#fff');
   } finally { ctx = mainCtx; }
 }
 /* ---------------- Game plumbing ---------------- */
