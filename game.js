@@ -438,6 +438,8 @@ function drawBlob(c, x, y, r, o) {
   if (o.skin === 'brush') { c.save(); c.translate(r * 0.95, r * 0.1); c.rotate(0.6); c.fillStyle = '#c98b4b'; c.fillRect(-2, -r * 0.8, 4, r * 1.1); c.fillStyle = '#aaa'; c.fillRect(-3, r * 0.2, 6, r * 0.2); c.fillStyle = '#ff6b6b'; c.beginPath(); c.ellipse(0, r * 0.55, 4, r * 0.18, 0, 0, 7); c.fill(); c.restore(); }
   c.restore();
 }
+const dirtyBits = () => (S.eq.hat && S.dirty[S.eq.hat] ? 1 : 0) | (S.eq.glasses && S.dirty[S.eq.glasses] ? 2 : 0) | (S.eq.shirt && S.dirty[S.eq.shirt] ? 4 : 0) | (S.eq.skin && S.dirty[S.eq.skin] ? 8 : 0); // sent to other players so they see the brown
+const dirtyOf = n => ({ hat: !!(n & 1), glasses: !!(n & 2), shirt: !!(n & 4), skin: !!(n & 8) });
 const meLook = () => ({ dirty: { skin: !!(S.eq.skin && S.dirty[S.eq.skin]), hat: !!(S.eq.hat && S.dirty[S.eq.hat]), glasses: !!(S.eq.glasses && S.dirty[S.eq.glasses]), shirt: !!(S.eq.shirt && S.dirty[S.eq.shirt]) }, col: S.color || undefined, skin: S.eq.skin, hat: S.eq.hat, glasses: S.eq.glasses, shirt: S.eq.shirt, feet: isOn('boots') ? 'boots' : null });
 
 /* ---------------- World ---------------- */
@@ -946,7 +948,7 @@ function drawWorld() {
     shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2);
   } }); });
   remotes.forEach(r => ents.push({ y: r.y, f: () => {
-    drawBlob(ctx, r.x, r.y, P.r, { skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: r.eq.color, t: r.t, moving: r.moving, look: r.look });
+    drawBlob(ctx, r.x, r.y, P.r, { dirty: dirtyOf(r.eq.dirty | 0), skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: r.eq.color, t: r.t, moving: r.moving, look: r.look });
     if (r.name) shadowTxt(r.name, r.x, r.y - 42, 13, '#fff'); // only players who typed a name get one
     drawBubble(r.text, r.x, r.y - (r.name ? 66 : 48), r.t2);
   } }));
@@ -1047,7 +1049,7 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   peers.set(o.id, Date.now());
   const mine = game ? '_game' : scene;
   if (mine === '_game' || o.scene !== mine || !SC[o.scene]) { remotes.delete(o.id); return; }
-  const eq = {}; if (o.eq && typeof o.eq === 'object') for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k];
+  const eq = {}; if (o.eq && typeof o.eq === 'object') { for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k]; if (Number.isInteger(o.eq.dirty)) eq.dirty = o.eq.dirty & 15; }
   const x = clamp(+o.x || 0, 0, W), y = clamp(+o.y || 0, 0, H), name = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
   let r = remotes.get(o.id); if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(o.id, r); }
   const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look: o.look === -1 ? -1 : 1, moving: o.moving ? 1 : 0, eq, id: o.id }); applySay(r, o.say, o.sid, isNew);
@@ -1079,7 +1081,7 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color }), name: S.name });
+const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name });
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
   if (!ws || ws.readyState !== 1) return;

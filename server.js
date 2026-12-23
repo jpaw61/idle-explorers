@@ -53,6 +53,7 @@ wss.on('connection', ws => {
     p.name = cleanName(m.name); // empty = no name tag
     const eq = {};
     if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
+    if (Number.isInteger(m.eq && m.eq.dirty)) eq.dirty = m.eq.dirty & 15; // bits: hat, glasses, shirt, skin look brown
     p.eq = eq; p.last = now;
   });
   ws.on('close', () => { players.delete(id); });
