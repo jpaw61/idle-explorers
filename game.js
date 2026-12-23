@@ -191,6 +191,44 @@ cv.addEventListener('mousedown', e => { cv.focus(); setMouse(e); if (mapOpen) re
   if (!game && !modal) { const a = arrowAt(); if (a) return a.act(); } m.down = true; if (game && game.down) game.down(); });
 addEventListener('mouseup', () => { m.down = false; });
 
+/* ---- Touch (phones/tablets): drag on the game to walk, tap arrows/buttons. Up/down is inverted by default:
+   drag your finger DOWN to walk UP, and UP to walk DOWN (can be switched off in Controls). ---- */
+const joy = { on: false, x: 0, y: 0 }; let tstart = null;
+const invY = () => localStorage.getItem('idleExplorers.invY') !== '0';
+cv.addEventListener('touchstart', e => {
+  e.preventDefault(); cv.focus(); const t = e.changedTouches[0]; setMouse(t);
+  tstart = { x: t.clientX, y: t.clientY, t: performance.now(), moved: false };
+  if (game) { m.down = true; if (game.down) game.down(); }
+}, { passive: false });
+cv.addEventListener('touchmove', e => {
+  e.preventDefault(); const t = e.changedTouches[0]; setMouse(t); if (!tstart || game) return;
+  const dx = t.clientX - tstart.x, dy = t.clientY - tstart.y, d = Math.hypot(dx, dy);
+  if (d > 14) { tstart.moved = true; joy.on = true; joy.x = dx / d; joy.y = (invY() ? -1 : 1) * dy / d; }
+  else { joy.on = false; joy.x = joy.y = 0; }
+}, { passive: false });
+const touchEnd = e => {
+  e.preventDefault(); const was = tstart; tstart = null; joy.on = false; joy.x = joy.y = 0;
+  if (game) { m.down = false; return; }
+  if (was && !was.moved && performance.now() - was.t < 450) { // a tap: press arrows and map nodes
+    if (mapOpen) return mapClick();
+    if (!modal) { const a = arrowAt(); if (a) a.act(); }
+  }
+};
+cv.addEventListener('touchend', touchEnd, { passive: false });
+cv.addEventListener('touchcancel', touchEnd, { passive: false });
+$('#fsBtn').addEventListener('click', () => {
+  const el = $('#cwrap'), d = document, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen, ex = d.exitFullscreen || d.webkitExitFullscreen;
+  if (on) ex.call(d); else if (req) { const r = req.call(el); if (r && r.catch) r.catch(() => toast('Full screen was blocked by the browser')); } else toast('Full screen isn\u2019t supported on this device');
+  cv.focus();
+});
+const pressKey = code => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
+$('#tbQ').addEventListener('click', () => pressKey('KeyQ'));
+$('#tbF').addEventListener('click', () => pressKey('KeyF'));
+$('#tbZ').addEventListener('click', () => pressKey('Escape'));
+$('#invY').checked = invY();
+$('#invY').addEventListener('change', e => localStorage.setItem('idleExplorers.invY', e.target.checked ? '1' : '0'));
+
 /* ---------------- Drawing helpers ---------------- */
 function txt(s, x, y, size, color, align, font) {
   ctx.font = 'bold ' + size + 'px ' + (font || '"Trebuchet MS", sans-serif'); ctx.fillStyle = color || '#fff'; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
@@ -482,6 +520,7 @@ function updateWorld(dt) {
   if (!modal) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
+    if (joy.on) { vx += joy.x; vy += joy.y; }
     if (vx || vy) P.sit = false;
     P.moving = !!(vx || vy) && !P.sit;
     if (P.moving) {

@@ -12,7 +12,7 @@
   .sub { color:var(--dim); font-size:13px; margin-bottom:10px; }
   .layout { display:flex; gap:12px; width:min(1560px, 98vw); align-items:flex-start; justify-content:center; flex-wrap:wrap; }
   .stage { position:relative; flex:1 1 640px; max-width:960px; }
-  canvas { width:100%; height:auto; display:block; background:#000; border:3px solid var(--edge); border-radius:10px; image-rendering:pixelated; }
+  canvas { touch-action:none; width:100%; height:auto; display:block; background:#000; border:3px solid var(--edge); border-radius:10px; image-rendering:pixelated; }
   #gameui { position:absolute; inset:0; display:none; align-items:center; justify-content:center; pointer-events:none; }
   #gameui > * { pointer-events:auto; }
   .sr { background:#201c33ee; border:2px solid var(--edge); border-radius:12px; padding:18px 22px; text-align:center; max-width:380px; }
@@ -47,6 +47,17 @@
   .sw-c { width:54px; height:54px; border-radius:50%; border:4px solid #ffffff33; padding:0; }
   .sw-c:hover { transform:scale(1.08); }
   .sw-c.cur { border-color:var(--acc); box-shadow:0 0 0 3px #ffd23f66; }
+  .cbox { position:relative; }
+  #fsBtn { position:absolute; left:10px; bottom:10px; z-index:5; width:38px; height:38px; padding:0; font-size:20px; line-height:1; background:#000a; border:2px solid #ffffff55; border-radius:8px; color:#fff; opacity:.75; }
+  #fsBtn:hover { opacity:1; border-color:var(--acc); }
+  .cwrap:fullscreen { background:#000; width:100vw; height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .cwrap:fullscreen .cbox { width:min(100vw, calc((100vh - 6px) * 1.6)); }
+  .cwrap:fullscreen canvas { border-radius:0; border-width:0; }
+  @media (pointer:coarse) { .cwrap:fullscreen .cbox { width:min(100vw, calc((100vh - 76px) * 1.6)); } }
+  #touchbar { display:none; gap:8px; margin-top:8px; }
+  #touchbar button { flex:1; padding:12px 6px; font-size:15px; }
+  @media (pointer:coarse) { #touchbar { display:flex; } }
+  @media (max-width:1000px) { aside.left { order:2; flex:1 1 100%; } aside.right { order:3; flex:1 1 100%; } .stage { flex:1 1 100%; } }
   .qc { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
   .qc button { padding:7px 4px; font-size:12.5px; }
   .help { font-size:12.5px; color:var(--dim); line-height:1.6; }
@@ -87,13 +98,20 @@
       <kbd>F</kbd> open the world map, <kbd>Z</kbd> closes it<br>
       <kbd>Esc</kbd> leave a minigame / close menus<br>
       Shop is straight up from the plaza. Arcade is east, Stadium is west, paths in the south lead to the Forest and Beach.
+      <label style="display:block;margin-top:8px"><input type="checkbox" id="invY"> Phone: swipe up/down is reversed (drag down = walk up)</label>
       <div style="margin-top:10px;display:flex;gap:8px"><button id="botBtn" style="flex:1">Spawn a bot</button><button id="botClr">Clear</button></div>
       <div style="margin-top:4px;font-size:11.5px">Bots are fake players that only you can see.</div>
     </div>
   </aside>
   <div class="stage">
-    <canvas id="c" width="960" height="600"></canvas>
-    <div id="gameui"></div>
+    <div class="cwrap" id="cwrap">
+      <div class="cbox">
+        <canvas id="c" width="960" height="600"></canvas>
+        <div id="gameui"></div>
+        <button id="fsBtn" title="Full screen" aria-label="Full screen">&#x26F6;</button>
+      </div>
+      <div id="touchbar"><button id="tbQ">Interact (Q)</button><button id="tbF">Map (F)</button><button id="tbZ">Close / Back</button></div>
+    </div>
   </div>
     <aside class="right">
     <div class="card ptsrow">
