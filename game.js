@@ -24,10 +24,10 @@ const ITEMS = [
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. Rotates in weekly.', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
-const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null] };
+const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv : [null, null, null]; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
+S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
 const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1);
@@ -78,24 +78,33 @@ $('#boosts').addEventListener('click', e => {
 });
 setInterval(renderHud, 250); renderHud(); renderBoosts();
 
-/* ---------------- Inventory (3 slots) ---------------- */
+/* ---------------- Inventory (3 slots, items stack) ---------------- */
 const LOOT = [
-  { id: 'pouch', name: 'Coin Pouch', icon: '\ud83d\udc5b', value: 40, w: 60 },
+  { id: 'pouch', name: 'Coin Pouch', icon: '\ud83d\udc5b', value: 40, w: 60 },       // chest loot (w = drop weight)
   { id: 'gem', name: 'Shiny Gem', icon: '\ud83d\udc8e', value: 100, w: 30 },
   { id: 'crown', name: 'Golden Crown', icon: '\ud83d\udc51', value: 250, w: 10 },
+  { id: 'shell', name: 'Seashell', icon: '\ud83d\udc1a', value: 1 },                 // beach
+  { id: 'rareshell', name: 'Rainbow Pearl Shell', icon: '\ud83e\udeaa', value: 500 },
 ];
+const MAX_STACK = 99;
 const lootById = id => LOOT.find(l => l.id === id);
+const canAdd = id => S.inv.some(e => e && e.id === id && e.n < MAX_STACK) || S.inv.includes(null);
 function renderInv() {
-  $('#inv').innerHTML = S.inv.map((id, i) => { const l = id && lootById(id); return `<button class="slot" data-slot="${i}" title="${l ? l.name + ' - click to cash in for ' + l.value + ' pts' : 'Empty slot'}">${l ? l.icon : '<span class="n">' + (i + 1) + '</span>'}</button>`; }).join('');
+  $('#inv').innerHTML = S.inv.map((e, i) => { const l = e && lootById(e.id); return `<button class="slot" data-slot="${i}" title="${l ? l.name + ' x' + e.n + ' - click to cash in for ' + l.value * e.n + ' pts' : 'Empty slot'}">${l ? l.icon + (e.n > 1 ? '<span class="cnt">' + e.n + '</span>' : '') : '<span class="n">' + (i + 1) + '</span>'}</button>`; }).join('');
 }
 function useSlot(i) {
-  const l = S.inv[i] && lootById(S.inv[i]); if (!l) return;
-  S.inv[i] = null; S.points += l.value; save(); renderInv(); toast('Cashed in ' + l.name + ': +' + l.value + ' points');
+  const e = S.inv[i], l = e && lootById(e.id); if (!l) return;
+  const total = l.value * e.n; S.inv[i] = null; S.points += total; save(); renderInv(); toast('Cashed in ' + (e.n > 1 ? e.n + ' x ' : '') + l.name + ': +' + total + ' points');
 }
-function addLoot() { // returns the item added, or null if the inventory is full
-  const i = S.inv.indexOf(null); if (i < 0) return null;
-  let r = Math.random() * 100, pick = LOOT[0]; for (const l of LOOT) { if (r < l.w) { pick = l; break; } r -= l.w; }
-  S.inv[i] = pick.id; save(); renderInv(); return pick;
+function addItem(id) { // false if the inventory has no room for it
+  const e = S.inv.find(x => x && x.id === id && x.n < MAX_STACK);
+  if (e) e.n++; else { const i = S.inv.indexOf(null); if (i < 0) return false; S.inv[i] = { id, n: 1 }; }
+  save(); renderInv(); return true;
+}
+function addLoot() { // random chest loot; returns the item added, or null if there is no room
+  const pool = LOOT.filter(l => l.w && canAdd(l.id)); if (!pool.length) return null;
+  let r = Math.random() * pool.reduce((t, l) => t + l.w, 0), pick = pool[0]; for (const l of pool) { if (r < l.w) { pick = l; break; } r -= l.w; }
+  addItem(pick.id); return pick;
 }
 $('#inv').addEventListener('click', e => { const b = e.target.closest('[data-slot]'); if (b) useSlot(+b.dataset.slot); });
 renderInv();
@@ -251,13 +260,20 @@ const meLook = () => ({ skin: S.eq.skin, hat: S.eq.hat, glasses: S.eq.glasses, s
 const P = { x: 480, y: 440, r: 16, t: 0, moving: false, look: 1, sit: false };
 let mapOpen = false, scene = 'hub', game = null, portalCd = 0, tNow = 0;
 function discover(name) { if (S.seen[name]) return; S.seen[name] = true; S.points += 25; save(); toast('New area discovered: ' + MAP[name].name + '! +25 points'); }
-let chests = [];
+let chests = [], shells = [];
+function spawnShells() { // fresh shells on every visit; the Rainbow Pearl Shell shows up on every 10th visit
+  S.beachVisits++; save(); shells = []; const n = 4 + Math.floor(Math.random() * 4);
+  const blocked = (x, y) => SC.beach.solids.some(s => Math.hypot(x - clamp(x, s[0], s[0] + s[2]), y - clamp(y, s[1], s[1] + s[3])) < 40) || shells.some(c => Math.hypot(x - c.x, y - c.y) < 55);
+  const place = rare => { for (let t = 0; t < 400; t++) { const x = rand(60, 900), y = rand(110, 360); if (!blocked(x, y)) { shells.push({ x, y, kind: Math.floor(Math.random() * 4), rare, t: Math.random() * 9 }); return; } } };
+  for (let i = 0; i < n; i++) place(false);
+  if (S.beachVisits % 10 === 0) { place(true); toast('Something is glittering on the sand... a rare shell!'); }
+}
 function spawnChests() { // 1 to 5 chests, fresh every time you enter the forest
   chests = []; const n = 1 + Math.floor(Math.random() * 5);
   const blocked = (x, y) => SC.forest.solids.some(s => Math.hypot(x - clamp(x, s[0], s[0] + s[2]), y - clamp(y, s[1], s[1] + s[3])) < 34) || SC.forest.inter.some(g => Math.hypot(x - g.x, y - g.y) < 70) || chests.some(c => Math.hypot(x - c.x, y - c.y) < 90);
   for (let tries = 0; chests.length < n && tries < 400; tries++) { const x = rand(60, 900), y = rand(130, 540); if (!blocked(x, y)) chests.push({ x, y, t: Math.random() * 9 }); }
 }
-function goto(name, x, y) { if (name === 'forest') spawnChests(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
+function goto(name, x, y) { if (name === 'forest') spawnChests(); if (name === 'beach') spawnShells(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
 const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 
 function building(x, y, w, h, wall, roof, label, doorX) {
@@ -284,6 +300,36 @@ function tree(x, y, s, lights) {
     const a = i * 2.4, px = x + Math.cos(a) * (6 + (i * 7) % 21) * s, py = y - 22 * s + Math.sin(a) * (4 + (i * 5) % 22) * s, tw = 0.55 + 0.45 * Math.sin(tNow * 3 + i * 1.7), col = LIGHT_COLS[i % LIGHT_COLS.length];
     glow(px, py, 9 * s, col, 0.55 * tw); ctx.fillStyle = col; ctx.globalAlpha = 0.6 + 0.4 * tw; ctx.beginPath(); ctx.arc(px, py, 2.2 * s, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   }
+}
+function drawShell(c) {
+  const x = c.x, y = c.y, tw = 0.5 + 0.5 * Math.sin(tNow * 3 + c.t);
+  ctx.fillStyle = '#0002'; ctx.beginPath(); ctx.ellipse(x, y + 8, 11, 4, 0, 0, 7); ctx.fill();
+  if (c.rare) { // Rainbow Pearl Shell: big, color-cycling, glowing
+    const hue = (tNow * 140) % 360; glow(x, y, 54, `hsl(${hue},100%,65%)`, 0.5); glow(x, y, 30, '#fff', 0.4 * tw);
+    ctx.fillStyle = `hsl(${hue},90%,68%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - 4, y + 8); ctx.arc(x, y + 8, 17, Math.PI * 1.08, Math.PI * 1.92); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = `hsl(${hue + 60},90%,45%)`; ctx.lineWidth = 1.5; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + i * 5.2, y - 7 + Math.abs(i) * 1.4); ctx.stroke(); }
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y - 1, 4.5, 0, 7); ctx.fill();
+    for (let i = 0; i < 4; i++) { const a = tNow * 2 + i * 1.57; ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(tNow * 5 + i); ctx.fillRect(x + Math.cos(a) * 26 - 1.5, y + Math.sin(a) * 18 - 1.5, 3, 3); ctx.globalAlpha = 1; }
+    return;
+  }
+  glow(x, y, 26, '#cfeaff', 0.3 * (0.5 + tw));
+  ctx.save(); ctx.translate(x, y); ctx.scale(1.45, 1.45); ctx.translate(-x, -y);
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#7a5a3a';
+  if (c.kind === 0) { // spiral conch
+    ctx.fillStyle = '#f6e3c8'; ctx.beginPath(); ctx.ellipse(x, y, 10, 7, -0.4, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#d08f6a'; ctx.beginPath(); ctx.arc(x + 1, y, 4, 0.5, 5); ctx.stroke(); ctx.beginPath(); ctx.arc(x + 1, y, 1.6, 0, 6); ctx.stroke();
+  } else if (c.kind === 1) { // scallop fan
+    ctx.fillStyle = '#ffb08a'; ctx.beginPath(); ctx.moveTo(x - 3, y + 6); ctx.arc(x, y + 6, 12, Math.PI * 1.1, Math.PI * 1.9); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#e07a4f'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x + i * 4, y - 4 + Math.abs(i)); ctx.stroke(); }
+  } else if (c.kind === 2) { // starfish
+    ctx.fillStyle = '#ff7a5c'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.57 + i * 0.628, r = i % 2 ? 4.5 : 12; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd0a8'; for (let i = 0; i < 5; i++) { const a = -1.57 + i * 1.257; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 6, y + Math.sin(a) * 6, 1, 0, 7); ctx.fill(); }
+  } else { // cone shell
+    ctx.fillStyle = '#9ad7ff'; ctx.beginPath(); ctx.moveTo(x - 10, y + 5); ctx.lineTo(x + 8, y - 6); ctx.lineTo(x + 9, y + 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#4a9bd0'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x - 6 + i * 5, y + 4 - i); ctx.lineTo(x - 4 + i * 5, y - 3 - i); ctx.stroke(); }
+  }
+  ctx.fillStyle = '#fff'; ctx.globalAlpha = tw; ctx.fillRect(x + 8, y - 12 - tw * 2, 2, 2); ctx.globalAlpha = 1;
+  ctx.restore();
 }
 function lamp(x, y) { // street light
   glow(x, y + 2, 44, '#ffcf70', 0.14 + 0.03 * Math.sin(tNow * 2 + x));
@@ -364,13 +410,13 @@ const SC = {
     arrows: [{ x: 480, y: 44, label: () => '↑ Plaza', act: () => goto('hub', 775, 525) }],
     solids: [[114, 120, 12, 24], [814, 110, 12, 24], [0, 400, W, 200]],
     portals: [{ x: 440, y: 0, w: 80, h: 22, to: 'hub', sx: 775, sy: 525 }],
-    inter: [gather(200, 250, 'Collect shells'), gather(700, 300, 'Collect shells'), gather(480, 350, 'Collect shells')],
+    inter: [],
     draw() {
       rect(0, 0, W, H, '#f3d9a0'); rect(0, 400, W, 200, '#2d9cdb');
       ctx.strokeStyle = '#fff8'; ctx.lineWidth = 3; for (let i = 0; i < 8; i++) { ctx.beginPath(); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 410 + i * 24 + Math.sin(x / 40 + tNow * 2 + i) * 4); ctx.stroke(); }
       rect(440, 0, 80, 300, '#e6c987');
       [[120, 120], [820, 110]].forEach(p => { rect(p[0] - 5, p[1], 10, 60, '#8b5a2b'); ctx.fillStyle = '#2e9e4f'; for (let a = 0; a < 6; a++) { ctx.beginPath(); ctx.ellipse(p[0] + Math.cos(a) * 24, p[1] + Math.sin(a) * 10, 26, 7, a * 0.5, 0, 7); ctx.fill(); } });
-      SC.beach.inter.forEach(g => { ctx.font = '24px serif'; ctx.textAlign = 'center'; ctx.fillText(g.cd > tNow ? '·' : '🐚', g.x, g.y); });
+      shells.forEach(drawShell);
       shadowTxt('Sunny Shores', 480, 380, 18, '#2a2a2a');
     },
   },
@@ -447,7 +493,11 @@ function updateWorld(dt) {
 function nearest() {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
-  if (scene === 'forest') chests.forEach(c => list.push({ x: c.x, y: c.y, r: 46, label: S.inv.includes(null) ? 'Open the chest' : 'Inventory full!', act() { const l = addLoot(); if (!l) return toast('Your inventory is full! Click an item to cash it in.'); chests.splice(chests.indexOf(c), 1); toast('Found ' + l.name + ' ' + l.icon); } }));
+  if (scene === 'beach') shells.forEach(c => list.push({ x: c.x, y: c.y, r: c.rare ? 50 : 40, label: canAdd(c.rare ? 'rareshell' : 'shell') ? (c.rare ? 'Pick up the RAINBOW PEARL SHELL' : 'Pick up the shell') : 'Inventory full!', act() {
+    const id = c.rare ? 'rareshell' : 'shell'; if (!addItem(id)) return toast('Your inventory is full! Click an item to cash it in.');
+    shells.splice(shells.indexOf(c), 1); toast(c.rare ? 'WOW! Rainbow Pearl Shell - worth 500 points!' : 'Picked up a seashell ' + lootById('shell').icon);
+  } }));
+  if (scene === 'forest') chests.forEach(c => list.push({ x: c.x, y: c.y, r: 46, label: LOOT.some(l => l.w && canAdd(l.id)) ? 'Open the chest' : 'Inventory full!', act() { const l = addLoot(); if (!l) return toast('Your inventory is full! Click an item to cash it in.'); chests.splice(chests.indexOf(c), 1); toast('Found ' + l.name + ' ' + l.icon); } }));
   for (const o of list) { const d = Math.hypot(P.x - o.x, P.y - o.y); if (d < o.r && d < bd) { bd = d; best = o; } }
   return best;
 }

@@ -35,6 +35,8 @@
   .slots { display:flex; flex-direction:column; gap:6px; }
   .slot { width:42px; height:42px; padding:0; border-radius:8px; background:#0e0c18; border:2px solid var(--edge); font-size:22px; line-height:1; display:flex; align-items:center; justify-content:center; }
   .slot:hover { background:#2b2550; border-color:var(--acc); }
+  .slot { position:relative; }
+  .slot .cnt { position:absolute; right:2px; bottom:0; font-size:11px; font-weight:bold; color:#ffd23f; text-shadow:0 1px 2px #000; }
   .slot .n { color:#ffffff33; font-size:14px; }
   .help { font-size:12.5px; color:var(--dim); line-height:1.6; }
   kbd { background:#0e0c18; border:1px solid var(--edge); border-radius:4px; padding:0 5px; color:var(--ink); }
