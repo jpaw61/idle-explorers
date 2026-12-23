@@ -25,6 +25,12 @@ const ITEMS = [
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. For sale for 10 seconds out of every 40!', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
+const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yellow', 'Yellow', '#ffd23f'], ['green', 'Green', '#2ecc71'], ['blue', 'Blue', '#2f7bff'], ['purple', 'Purple', '#7b2fbf'], ['violet', 'Violet', '#a05cff'], ['pink', 'Pink', '#ff6b9d'], ['brown', 'Brown', '#8b5a2b'], ['black', 'Black', '#22222c']], DYE_COST = 50;
+const SLEEP = [['sleepbag', 'Sleeping Bag', null, 150, 'Sleep anywhere (press B). You need a stuffed animal to cuddle. Falling asleep turns day into night, and night into day.'],
+  ['plush_dog', 'Stuffed Dog', '\uD83D\uDC36', 80, 'A floppy-eared snuggle buddy.'], ['plush_cat', 'Stuffed Cat', '\uD83D\uDC31', 80, 'Purrs quietly in your dreams.'],
+  ['plush_hotdog', 'Stuffed Hot Dog', '\uD83C\uDF2D', 80, 'Surprisingly cuddly.'], ['plush_donut', 'Stuffed Donut', '\uD83C\uDF69', 80, 'Soft, round and sprinkled.']];
+const plushes = () => SLEEP.filter(x => x[2] && S.owned[x[0]]);
+const fountainColor = () => S.fountain || '#4fc3ff';
 const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
 const EXCL = [['Neon Pink', '#ff2bd6', 800, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 800, 'This color gives you super vision: press H, G, R, T or Y to see what the Forest, Beach, Stadium, Shop and Arcade are up to. The game also looks extra smooth and sharp.'], ['Blaze Orange', '#ff6a00', 1200, 'This color has no power yet \u2014 it just makes you look amazing in blaze orange.'], ['Royal Purple', '#6a00ff', 2000, 'This color has no power yet \u2014 it just makes you look amazing in royal purple.'], ['Gold', 'shimmer', 4000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 8000, 'This color has no power yet \u2014 it cycles through every color of the rainbow.']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
 const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
@@ -33,6 +39,7 @@ const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',9
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
+S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
@@ -132,8 +139,9 @@ function closeModal() { modal = null; $('#modal').classList.remove('open'); }
 function renderModal() {
   const box = $('#modal .box');
   let h = '<div class="tabs">';
-  if (atShop) h += `<button data-tab="upgrades" class="${modal === 'upgrades' ? 'cur' : ''}">Upgrades</button><button data-tab="buy" class="${modal === 'buy' ? 'cur' : ''}">Clothing</button><button data-tab="sell" class="${modal === 'sell' ? 'cur' : ''}">Sell</button>`;
-  h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${Math.floor(S.points).toLocaleString()} pts</b> <button data-close="1">Close (Q)</button></div>`;
+  if (atShop) h += `<button data-tab="upgrades" class="${modal === 'upgrades' ? 'cur' : ''}">Upgrades</button><button data-tab="buy" class="${modal === 'buy' ? 'cur' : ''}">Clothing</button><button data-tab="items" class="${modal === 'items' ? 'cur' : ''}">Items</button><button data-tab="sell" class="${modal === 'sell' ? 'cur' : ''}">Sell</button>`;
+  if (modal === 'dye') h += `<b style="font-size:18px">\u26F2 The Fountain</b><span class="sp"></span><button data-close="1">Close (Q)</button></div>`;
+  else h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${Math.floor(S.points).toLocaleString()} pts</b> <button data-close="1">Close (Q)</button></div>`;
   if (modal === 'buy' || modal === 'upgrades') {
     const kind = modal === 'upgrades' ? 'boost' : 'cos';
     const rows = ITEMS.filter(i => i.kind === kind && !S.owned[i.id]).map(i => {
@@ -144,6 +152,16 @@ function renderModal() {
     });
     if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
+  } else if (modal === 'items') {
+    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('');
+    h += '<div class="empty" style="padding:12px 0 6px"><b style="color:var(--acc)">Sleeping</b> \u2014 press B anywhere to climb into your sleeping bag (needs a stuffed animal)</div>' + SLEEP.map(x => {
+      const own = !!S.owned[x[0]], sel = S.plush === x[0];
+      const btn = own ? (x[2] ? `<button data-plush="${x[0]}" ${sel ? 'disabled' : ''}>${sel ? 'Cuddling' : 'Cuddle this'}</button>` : '<button disabled>Owned</button>') : `<button data-sbuy="${x[0]}" ${S.points < x[3] ? 'disabled' : ''}>${x[3]} pts</button>`;
+      return `<div class="row"><div class="nm">${x[2] ? x[2] + ' ' : '\uD83D\uDECF\uFE0F '}${x[1]}${own ? ' <span class="tag">owned</span>' : ''}<small>${x[4]}</small></div>${btn}</div>`;
+    }).join('');
+  } else if (modal === 'dye') {
+    const mine = DYES.filter(d => S.dyes[d[0]] > 0);
+    h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? '<div class="row"><div class="nm">Clean the water<small>Back to normal blue (free)</small></div><button data-dyeclear="1">Clean</button></div>' : '');
   } else if (modal === 'sell') {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">Nothing to sell yet.</div>';
@@ -165,6 +183,11 @@ $('#modal').addEventListener('click', e => {
   if (d.tab) { modal = d.tab; }
   if ('color' in d) { S.color = d.color || null; }
   if (d.xcol) { const e = EXCL.find(x => x[1] === d.xcol); if (e) { if (S.owned['col_' + e[1]]) S.color = e[1]; else toast('Buy the ' + e[0] + ' Upgrade in the Shop first'); } }
+  if (d.sbuy) { const x = SLEEP.find(z => z[0] === d.sbuy); if (x && !S.owned[x[0]] && S.points >= x[3]) { S.points -= x[3]; S.owned[x[0]] = true; if (x[2] && !S.plush) S.plush = x[0]; toast('Bought ' + x[1]); } }
+  if (d.plush && S.owned[d.plush]) { S.plush = d.plush; toast('Cuddling the ' + SLEEP.find(z => z[0] === d.plush)[1].replace('Stuffed ', '').toLowerCase() + ' tonight'); }
+  if (d.dyebuy) { const dy = DYES.find(x => x[0] === d.dyebuy); if (dy && S.points >= DYE_COST) { S.points -= DYE_COST; S.dyes[dy[0]] = (S.dyes[dy[0]] || 0) + 1; toast('Bought ' + dy[1] + ' Dye'); } }
+  if (d.dyeuse) { const dy = DYES.find(x => x[0] === d.dyeuse); if (dy && S.dyes[dy[0]] > 0) { S.dyes[dy[0]]--; S.fountain = dy[2]; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } }
+  if (d.dyeclear) { S.fountain = null; toast('The fountain water is clean again'); }
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
   if (d.buy) { const i = item(d.buy); if (i.limited && !limitedLeft()) toast('The Limited Time Shirt is sold out right now'); else if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
@@ -192,6 +215,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !e.repeat && !game && !modal && !mapOpen) { setPause(true); return; }
   if (paused) return;
   if (PEEK[e.code] && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) openPeek(e.code); else if (S.owned['col_#00b3ff']) toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
+  if (e.code === 'KeyB' && !e.repeat && !game && !modal && !mapOpen) { toggleSleep(); return; }
   if (e.code === 'KeyK' && !e.repeat && !game && !modal && !mapOpen) { if (tpAllowed()) openTeleport(); else if (S.owned['col_#ff2bd6']) toast('Wear the Neon Pink color to teleport (Wardrobe > Colors)'); return; }
   if (e.code === 'KeyL' && !e.repeat && (game || modal || mapOpen)) { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else leaveGame(); save(); return; } // L quits/closes anything and saves
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -259,8 +283,8 @@ $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus();
   const gap = '<button class="vk gap" tabindex="-1"></button>';
   box.innerHTML =
     `<div class="vkc three">${gap}${key('KeyW', 'W')}${gap}${key('KeyA', 'A')}${key('KeyS', 'S')}${key('KeyD', 'D')}</div>` +
-    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyL', 'L', '', 'quit')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}` +
-    `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Space', 'Space', 'wide')}</div>` +
+    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyL', 'L', '', 'quit')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}` +
+    `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Space', 'Space', 'wide3')}</div>` +
     `<div class="vkc three">${gap}${key('ArrowUp', '\u2191')}${gap}${key('ArrowLeft', '\u2190')}${key('ArrowDown', '\u2193')}${key('ArrowRight', '\u2192')}</div>`;
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true }));
   const release = b => { const c = b.dataset.k; if (held.delete(c)) { send('keyup', c); b.classList.remove('on'); } };
@@ -392,6 +416,20 @@ function building(x, y, w, h, wall, roof, label, doorX) {
   shadowTxt(label, x + w / 2, y + 15, 15, '#fff');
 }
 const LIGHT_COLS = ['#ffd23f', '#ff6b81', '#4dd8ff', '#9dff6b', '#ff9f43', '#d28bff'];
+function drawFountain() { // the whole pool inside the gray ring is filled with water, with a spout in the middle spraying water
+  const W0 = fountainColor(), c = ctx, cx = 480, cy = 330, R = 96;
+  c.fillStyle = W0; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill();
+  const g = c.createRadialGradient(cx, cy, 8, cx, cy, R); g.addColorStop(0, 'rgba(255,255,255,0.40)'); g.addColorStop(0.55, 'rgba(255,255,255,0.07)'); g.addColorStop(1, 'rgba(0,0,40,0.30)'); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, R - 1, 0, 7); c.stroke();
+  c.lineWidth = 2; for (let i = 0; i < 4; i++) { const ph = ((tNow * 0.4 + i / 4) % 1); c.strokeStyle = 'rgba(255,255,255,' + (0.5 * (1 - ph)) + ')'; c.beginPath(); c.ellipse(cx, cy, 14 + ph * 78, 10 + ph * 58, 0, 0, 7); c.stroke(); }
+  c.fillStyle = '#8b93a1'; c.beginPath(); c.arc(cx, cy, 13, 0, 7); c.fill(); c.strokeStyle = '#5d6572'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#a9b0bd'; c.beginPath(); c.arc(cx, cy, 7, 0, 7); c.fill();
+  for (let i = 0; i < 26; i++) { // spray: droplets fly up from the spout and fall back into the pool
+    const ph = (tNow * 0.7 + i / 26) % 1, a = i * 2.4, spread = Math.sin(ph * Math.PI) * 0.35 + ph * 0.65;
+    const x = cx + Math.cos(a) * spread * 62, y = cy - 6 - Math.sin(ph * Math.PI) * 88 + Math.sin(a) * spread * 16;
+    c.globalAlpha = 0.9 - ph * 0.5; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 4 - ph * 1.4, 0, 7); c.fill(); c.fillStyle = W0; c.globalAlpha *= 0.7; c.beginPath(); c.arc(x, y, 2.8, 0, 7); c.fill();
+  }
+  c.globalAlpha = 1; c.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 7; k++) { c.beginPath(); c.arc(cx + Math.sin(tNow * 6 + k) * 2, cy - 12 - k * 11, 4.6 - k * 0.45, 0, 7); c.fill(); }
+}
 function glow(x, y, r, color, alpha) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.restore(); }
 function tree(x, y, s, lights) {
   ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(x, y + 32 * s, 22 * s, 7 * s, 0, 0, 7); ctx.fill();
@@ -472,10 +510,11 @@ const SC = {
       { x: 185, y: 556, label: () => S.seen.forest ? '↓ Forest' : '↓ ???', act: () => goto('forest', 480, 70) },
       { x: 775, y: 556, label: () => S.seen.beach ? '↓ Beach' : '↓ ???', act: () => goto('beach', 480, 70) },
     ],
-    solids: [[455, 305, 50, 50], [265, 435, 40, 40], [655, 435, 40, 40], [365, 195, 40, 40], [555, 195, 40, 40], [40, 70, 36, 40], [900, 70, 36, 40], [40, 470, 36, 40], [900, 470, 36, 40]].slice(0, 5).concat(HUB_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]), HUB_LAMPS.map(l => [l[0] - 6, l[1] - 5, 12, 8])),
+    solids: [[382, 300, 196, 60], [400, 268, 160, 124], [425, 248, 110, 164], [450, 234, 60, 192], [265, 435, 40, 40], [655, 435, 40, 40], [365, 195, 40, 40], [555, 195, 40, 40], [40, 70, 36, 40], [900, 70, 36, 40], [40, 470, 36, 40], [900, 470, 36, 40]].slice(0, 5).concat(HUB_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]), HUB_LAMPS.map(l => [l[0] - 6, l[1] - 5, 12, 8])),
     portals: [{ x: 130, y: 575, w: 110, h: 25, to: 'forest', sx: 480, sy: 70 }, { x: 720, y: 575, w: 110, h: 25, to: 'beach', sx: 480, sy: 70 }],
     inter: [
       { x: 480, y: 50, r: 64, label: 'Go to the Shop', act() { openModal('buy', true); } },
+      { x: 480, y: 330, r: 150, label: 'Use the fountain (dyes)', act() { openModal('dye', false); } },
       { x: 915, y: 286, r: 60, label: 'Head to the Arcade', act() { goto('arcade', 45, 286); } },
       { x: 45, y: 286, r: 60, label: 'Head to the Stadium', act() { goto('stadium', 915, 286); } },
       { x: 247, y: 455, r: 34, label: 'Sit at the table', sit: [247, 455] },
@@ -493,12 +532,11 @@ const SC = {
       [[450, 0, 60, 250], [0, 268, 320, 36], [640, 268, 320, 36], [140, 470, 200, 40], [140, 470, 80, 130], [620, 470, 200, 40], [740, 470, 80, 130]].forEach(p => ctx.fillRect(...p));
       ctx.fillStyle = '#bfc3cc'; ctx.beginPath(); ctx.arc(480, 330, 170, 0, 7); ctx.fill();
       ctx.strokeStyle = '#9a9eaa'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(480, 330, 170, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(480, 330, 100, 0, 7); ctx.stroke();
-      rect(455, 305, 50, 50, '#7e8794'); ctx.fillStyle = '#5ec8ff'; ctx.beginPath(); ctx.arc(480, 330, 18, 0, 7); ctx.fill();
-      ctx.fillStyle = '#c9f0ff'; ctx.beginPath(); ctx.arc(480 + Math.sin(tNow * 3) * 4, 322, 5, 0, 7); ctx.fill();
+      drawFountain();
       cafeTable(285, 455); cafeTable(675, 455); cafeTable(385, 215); cafeTable(575, 215);
       HUB_LAMPS.forEach(l => lamp(l[0], l[1]));
       HUB_TREES.forEach(t => tree(t[0], t[1], 1, true));
-      glow(480, 330, 60, '#7fdcff', 0.35 + 0.1 * Math.sin(tNow * 2));
+      glow(480, 330, 110, fountainColor(), 0.30 + 0.08 * Math.sin(tNow * 2));
     },
   },
   forest: {
@@ -586,8 +624,8 @@ function updateWorld(dt) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
     if (joy.on) { vx += joy.x; vy += joy.y; }
-    if (vx || vy) P.sit = false;
-    P.moving = !!(vx || vy) && !P.sit;
+    if (vx || vy) { P.sit = false; P.sleep = false; }
+    P.moving = !!(vx || vy) && !P.sit && !P.sleep;
     if (P.moving) {
       const l = Math.hypot(vx, vy), sp = 175 * (isOn('boots') ? 1.4 : 1);
       if (vx) P.look = Math.sign(vx);
@@ -661,9 +699,19 @@ function arrowAt() {
   for (const a of SC[scene].arrows || []) if (a.rect && m.x > a.rect[0] && m.x < a.rect[0] + a.rect[2] && m.y > a.rect[1] && m.y < a.rect[1] + a.rect[3]) return a;
   return null;
 }
+function drawSleeper() {
+  const c = ctx, x = P.x, y = P.y, pl = SLEEP.find(z => z[0] === S.plush);
+  c.fillStyle = '#0004'; c.beginPath(); c.ellipse(x, y + 20, 46, 12, 0, 0, 7); c.fill();
+  c.fillStyle = '#3a5ba8'; c.strokeStyle = '#1d2f63'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 40, y - 4, 80, 30, 14); c.fill(); c.stroke();
+  c.strokeStyle = '#8fb0ff'; c.beginPath(); c.moveTo(x - 20, y + 2); c.lineTo(x + 36, y + 2); c.stroke();
+  drawBlob(ctx, x - 18, y - 4, P.r * 0.95, Object.assign(meLook(), { t: P.t, moving: false, look: 1 }));
+  c.fillStyle = '#3a5ba8'; c.beginPath(); c.roundRect(x - 12, y + 4, 52, 22, 10); c.fill(); c.strokeStyle = '#1d2f63'; c.stroke();
+  if (pl) { c.font = '26px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(pl[2], x + 30, y + 6); }
+  c.fillStyle = '#fff'; c.font = 'bold ' + (14 + Math.round(Math.sin(P.t * 2) * 2)) + 'px sans-serif'; c.textAlign = 'center'; c.fillText('Z', x + 6, y - 36 - (P.t * 14 % 14)); c.font = 'bold 11px sans-serif'; c.fillText('z', x + 22, y - 28 - (P.t * 10 % 10));
+}
 function drawWorld() {
   const sc = SC[scene]; sc.draw();
-  const ents = [{ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); drawBubble(me.text, P.x, P.y - (S.name ? 66 : 48), me.t); } }];
+  const ents = [{ y: P.y, f: () => { if (P.sleep) drawSleeper(); else drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); drawBubble(me.text, P.x, P.y - (S.name ? 66 : 48), me.t); } }];
   bots.forEach(b => { if (b.scene === scene) ents.push({ y: b.y, f: () => {
     drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look });
     shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2);
@@ -1035,6 +1083,22 @@ function peekUpdate() {
 }
 function gfxApply() { const on = superVision(); cv.style.imageRendering = on ? 'auto' : ''; cv.style.filter = on ? 'saturate(1.25) contrast(1.08) brightness(1.03)' : ''; }
 setInterval(gfxApply, 400);
+/* ---- Sleeping bag: press B to sleep anywhere. Each time you go to sleep, day turns into night (or night into day). ---- */
+let isNight = false, nightLevel = 0;
+function toggleSleep() {
+  if (P.sleep) { P.sleep = false; toast('You wake up and crawl out of the sleeping bag'); return; }
+  if (!S.owned.sleepbag) return toast('You need a Sleeping Bag (shop > Items)');
+  const pl = plushes(); if (!pl.length) return toast('You need a stuffed animal to sleep (shop > Items)');
+  if (!pl.some(x => x[0] === S.plush)) S.plush = pl[0][0];
+  P.sleep = true; P.sit = false; P.moving = false; isNight = !isNight; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
+}
+function drawNight(dt) {
+  nightLevel += ((isNight ? 1 : 0) - nightLevel) * Math.min(1, dt * 1.6); if (nightLevel < 0.01) return;
+  const c = mainCtx; c.save(); c.globalAlpha = 0.62 * nightLevel; c.fillStyle = '#0a1040'; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
+  if (scene === 'hub') { c.globalCompositeOperation = 'screen'; ctx = c; HUB_LAMPS.forEach(l => glow(l[0], l[1] - 10, 58, '#ffd98a', 0.40 * nightLevel)); }
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = '#fff'; for (let i = 0; i < 26; i++) { c.globalAlpha = nightLevel * (0.35 + 0.35 * Math.sin(tNow * 2 + i * 7)); const sx = (i * 197) % W, sy = (i * 83) % 70 + 6; c.fillRect(sx, sy, 2, 2); }
+  c.restore();
+}
 /* ---------------- Game plumbing ---------------- */
 function startGame(g) { game = g; keys = {}; $('#quitBtn').style.display = 'block'; g.init && g.init(); }
 function leaveGame() { if (game && game.exit) game.exit(); game = null; keys = {}; $('#quitBtn').style.display = 'none'; const u = $('#gameui'); u.style.display = 'none'; u.innerHTML = ''; }
@@ -1357,7 +1421,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   netUpdate(dt); botUpdate(dt); drawBotScreen(dt); tpUpdate(dt); peekUpdate(); if (me.t > 0) me.t -= dt;
-  if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); }
+  if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); }
   gfxPost();
   tap = {};
   requestAnimationFrame(frame);
