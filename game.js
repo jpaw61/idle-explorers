@@ -264,6 +264,7 @@ addEventListener('keydown', e => {
   if (paused && e.code === 'Escape') { if (typing(e)) { document.activeElement.blur(); return; } setPause(false); return; }
   if (e.code === 'Escape') { if (rps && rps.phase !== 'declined') rpsClose(); else if (placing) cancelPlace(); else if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) { leaveGame(); save(); } return; }
   if (typing(e)) return;
+  if (e.code === 'Backslash' && !e.repeat) { cmdToggle(); return; }
   if (e.code === 'Digit8' && !e.repeat) { rpsStart(); return; }
   if (/^(Digit|Numpad)[09]$/.test(e.code) && !e.repeat) { if (musicAllowed()) { if (e.code.endsWith('9')) MUSIC.toggle(); else MUSIC.next(); } else if (S.owned.musicbox) toast('Wear the Music Box Hat to play music (Wardrobe)'); return; }
   if (paused && !e.repeat && e.code === 'KeyP') { setPause(false); return; }
@@ -346,7 +347,7 @@ $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus();
   box.innerHTML =
     `<div class="vkc three">${gap}${key('KeyW', 'W')}${gap}${key('KeyA', 'A')}${key('KeyS', 'S')}${key('KeyD', 'D')}</div>` +
     `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}${key('KeyO', 'O', '', 'phone')}${key('KeyG', 'G', '', 'get up')}${key('KeyR', 'R', '', 'rotate')}${key('KeyM', 'M', '', 'landmine')}` +
-    `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Digit8', '8', '', 'rock paper scissors')}${key('Space', 'Space', 'wide3')}</div>` +
+    `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Digit8', '8', '', 'rock paper scissors')}${key('Backslash', '&#92;', '', 'command menu')}${key('Space', 'Space', 'wide3')}</div>` +
     `<div class="vkc three">${gap}${key('ArrowUp', '\u2191')}${gap}${key('ArrowLeft', '\u2190')}${key('ArrowDown', '\u2193')}${key('ArrowRight', '\u2192')}</div>`;
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true }));
   const release = b => { const c = b.dataset.k; if (held.delete(c)) { send('keyup', c); b.classList.remove('on'); } };
@@ -1385,6 +1386,60 @@ function shareTick() {
 }
 $('#shareGo').addEventListener('click', () => { shareClaimCode($('#shareIn').value); $('#shareIn').value = ''; });
 $('#shareIn').addEventListener('keydown', e => { if (e.key === 'Enter') { shareClaimCode($('#shareIn').value); $('#shareIn').value = ''; } });
+
+/* ---------------- Command menu (press the backslash key): quick switches and typed commands, open to everyone ---------------- */
+const cmdEl = document.createElement('div'); cmdEl.id = 'cmdMenu';
+cmdEl.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:40;width:min(560px,94vw);background:#1b1730f2;border:3px solid #7a5cff;border-radius:16px;padding:12px 14px;color:#fff;font:600 14px sans-serif;box-shadow:0 8px 30px #000a;display:none';
+cmdEl.innerHTML = '<div style="display:flex;gap:8px;align-items:center"><b style="font-size:16px">Command menu</b><span style="flex:1"></span><small style="opacity:.7">Esc to close</small></div><div id="cmdQuick" style="margin:8px 0"></div><input id="cmdIn" type="text" autocomplete="off" spellcheck="false" placeholder="Type a command, like: \\day  (or: \\help)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:2px solid #7a5cff;background:#0e0c18;color:#fff;font:600 15px monospace"><div id="cmdOut" style="min-height:20px;margin-top:6px;color:#b8f5c8;white-space:pre-wrap;font:600 13px monospace"></div>';
+document.body.appendChild(cmdEl);
+let cmdOpen = false;
+const cmdSay = t => { $('#cmdOut').textContent = t; };
+const customBoosts = () => S.custom.filter(c => S.owned[c.id]).map(c => ({ id: c.id, name: 'Custom +' + fmtAmt(c.amt) }));
+const myBoosts = () => ITEMS.filter(i => i.kind === 'boost' && S.owned[i.id]).map(i => ({ id: i.id, name: i.name })).concat(customBoosts());
+function cmdSetBoost(b, on) { S.on[b.id] = on; save(); renderBoosts(); renderHud(); }
+function cmdQuickRender() {
+  const B = (a, t, on) => `<button data-cmdq="${a}" style="margin:2px;padding:5px 10px;border-radius:10px;border:2px solid #7a5cff;background:${on === true ? '#2f8a4a' : on === false ? '#4a3a6a' : '#3a2f78'};color:#fff;font:700 13px sans-serif;cursor:pointer">${t}</button>`;
+  const bs = myBoosts(), ws = WEAPONS.filter(w => S.owned['w_' + w[0]]);
+  $('#cmdQuick').innerHTML = (bs.length ? '<div><small>Boosts</small><br>' + bs.map(b => B('b:' + b.id, b.name + ': ' + (isOn(b.id) ? 'ON' : 'OFF'), isOn(b.id))).join('') + '</div>' : '<div><small>No boosts yet. Buy them in the shop.</small></div>')
+    + '<div><small>Music</small><br>' + B('m:toggle', 'Play / pause') + B('m:next', 'Next tune') + '</div>'
+    + (ws.length ? '<div><small>Weapon</small><br>' + ws.map(w => B('w:' + w[0], w[2] + ' ' + w[1], S.weapon === w[0])).join('') + '</div>' : '')
+    + '<div><small>Lobby (' + LOBBY.mode + ')</small><br>' + ['public', 'friends', 'private'].map(m => B('l:' + m, m[0].toUpperCase() + m.slice(1), LOBBY.mode === m)).join('') + '</div>';
+}
+function cmdRun(line) {
+  const a = line.trim().replace(/^[\\/]+/, '').toLowerCase().split(/\s+/).filter(Boolean), c = a[0]; if (!c) return;
+  if (c === 'help' || c === '?') return cmdSay('Type a backslash then a command:\n\\day  \\night  \\boosts  \\boost <name|all> on/off\n\\music on/off/next  \\weapon <name>\n\\lobby public/friends/private  \\shop  \\help');
+  if (c === 'day' || c === 'night') { const wantNight = c === 'night'; if (wantNight === isNight) return cmdSay('It is already ' + c + 'time'); setClock(wantNight ? 180 : 0); isNight = wantNight; return cmdSay('Set to ' + c + ' for everyone in your lobby'); }
+  if (c === 'boosts') { const bs = myBoosts(); return cmdSay(bs.length ? bs.map(b => b.name + ': ' + (isOn(b.id) ? 'ON' : 'OFF')).join('\n') : 'You have no boosts yet.'); }
+  if (c === 'boost') {
+    const q = a.slice(1, a.length > 1 && ['on', 'off', 'toggle'].includes(a[a.length - 1]) ? -1 : undefined).join(' '), st = a.length > 1 && ['on', 'off', 'toggle'].includes(a[a.length - 1]) ? a[a.length - 1] : 'toggle';
+    if (!q) return cmdSay('Which boost? Try: boost magnet off, or: boost all on');
+    const bs = myBoosts(), hit = q === 'all' ? bs : bs.filter(b => b.name.toLowerCase().includes(q));
+    if (!hit.length) return cmdSay('You do not have a boost called "' + q + '". Type boosts to see yours.');
+    hit.forEach(b => cmdSetBoost(b, st === 'toggle' ? !isOn(b.id) : st === 'on')); cmdQuickRender();
+    return cmdSay(hit.map(b => b.name + ': ' + (isOn(b.id) ? 'ON' : 'OFF')).join('\n'));
+  }
+  if (c === 'music') {
+    if (!musicAllowed()) return cmdSay(S.owned.musicbox ? 'Wear the Music Box Hat to play music (Wardrobe).' : 'You need the Music Box Hat (shop) to play music.');
+    if (a[1] === 'next') MUSIC.next(); else MUSIC.toggle(); return cmdSay('Music: ' + (a[1] === 'next' ? 'next tune' : 'toggled'));
+  }
+  if (c === 'weapon') {
+    const q = a.slice(1).join(' '), w = WEAPONS.find(x => S.owned['w_' + x[0]] && (x[1].toLowerCase().includes(q) || x[0] === q));
+    if (!q || !w) return cmdSay('Which weapon? You have: ' + (WEAPONS.filter(x => S.owned['w_' + x[0]]).map(x => x[1]).join(', ') || 'none yet'));
+    S.weapon = w[0]; save(); cmdQuickRender(); return cmdSay('Equipped the ' + w[1]);
+  }
+  if (c === 'lobby') { const m = a[1]; if (!['public', 'friends', 'private'].includes(m)) return cmdSay('Lobby is ' + LOBBY.mode + '. Try: lobby public / friends / private'); if (m === LOBBY.mode) return cmdSay('You are already in the ' + m + ' lobby'); return m === 'friends' ? setLobby('friends', LOBBY.code || newCode()) : setLobby(m); }
+  if (c === 'shop') { cmdClose(); return openModal('buy', true); } // takes you to the shop
+  cmdSay('Unknown command "' + c + '". Type help.');
+}
+function cmdToggle() { cmdOpen ? cmdClose() : cmdOpenNow(); }
+function cmdOpenNow() { if (game || paused || modal || placing || P.dead) return; cmdOpen = true; cmdEl.style.display = 'block'; cmdQuickRender(); cmdSay(''); keys = {}; $('#cmdIn').value = ''; $('#cmdIn').focus(); }
+function cmdClose() { cmdOpen = false; cmdEl.style.display = 'none'; const c = document.querySelector('canvas'); c && c.focus(); }
+$('#cmdIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { cmdRun($('#cmdIn').value); $('#cmdIn').value = ''; } else if (e.key === 'Escape' || e.key === '\\') { e.preventDefault(); cmdClose(); } });
+cmdEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-cmdq]'); if (!b) return; const [t, v] = b.dataset.cmdq.split(':');
+  if (t === 'b') { const bb = myBoosts().find(x => x.id === v); if (bb) cmdSetBoost(bb, !isOn(v)); } else if (t === 'm') cmdRun('music ' + v); else if (t === 'w') cmdRun('weapon ' + v); else if (t === 'l') cmdRun('lobby ' + v);
+  cmdQuickRender(); $('#cmdIn').focus();
+});
 
 /* ---------------- Practice bots (fake players, only you see them) ---------------- */
 const bots = [];
