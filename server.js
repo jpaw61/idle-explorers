@@ -46,7 +46,7 @@ wss.on('connection', ws => {
     if (++count > 30) return; // rate limit
     let m; try { m = JSON.parse(data); } catch (e) { return; }
     if (!m || m.t !== 'pos') return;
-    if (SCENES.has(m.scene)) p.scene = m.scene;
+    if (SCENES.has(m.scene) || (typeof m.scene === 'string' && /^house2?:[a-z0-9]{8}$/.test(m.scene))) p.scene = m.scene;
     p.x = num(m.x, 0, 960, p.x); p.y = num(m.y, 0, 600, p.y);
     p.look = m.look === -1 ? -1 : 1; p.moving = m.moving ? 1 : 0;
     p.say = Math.floor(num(m.say, 0, 11, 0)); p.sid = Math.floor(num(m.sid, 0, 1e9, 0)); // quick chat: phrase index + counter, never free text

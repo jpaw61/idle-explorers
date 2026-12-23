@@ -467,7 +467,8 @@ function spawnChests() { // 1 to 5 chests, fresh every time you enter the forest
   const blocked = (x, y) => SC.forest.solids.some(s => Math.hypot(x - clamp(x, s[0], s[0] + s[2]), y - clamp(y, s[1], s[1] + s[3])) < 34) || SC.forest.inter.some(g => Math.hypot(x - g.x, y - g.y) < 70) || chests.some(c => Math.hypot(x - c.x, y - c.y) < 90);
   for (let tries = 0; chests.length < n && tries < 400; tries++) { const x = rand(60, 900), y = rand(130, 540); if (!blocked(x, y)) chests.push({ x, y, t: Math.random() * 9 }); }
 }
-function goto(name, x, y) { if (typeof placing !== 'undefined' && placing) cancelPlace(); if (name === 'forest') spawnChests(); if (name === 'beach') spawnShells(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
+let visiting = null; // when you are inside another player's house: { pid, name, h, fl }
+function goto(name, x, y) { if (name !== 'house' && name !== 'house2') visiting = null; if (typeof placing !== 'undefined' && placing) cancelPlace(); if (name === 'forest') spawnChests(); if (name === 'beach') spawnShells(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
 const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 
 function building(x, y, w, h, wall, roof, label, doorX) {
@@ -1135,6 +1136,9 @@ document.addEventListener('click', e => {
   else if (m === 'copy') { const t = lobbyLink(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Link copied!'), () => { const i = $('#lobbyLinkIn'); if (i) { i.select(); toast('Select the link and copy it'); } }); }
 });
 const myId = Math.random().toString(36).slice(2, 10);
+if (!/^[a-z0-9]{8}$/.test(S.pid || '')) { S.pid = (Math.random().toString(36) + '00000000').slice(2, 10); save(); } // permanent id of this save: it names your house
+// Each house is its own room: players only see each other inside the same house
+const netScene = () => game ? '_game' : (scene === 'house' || scene === 'house2') ? scene + ':' + (visiting ? visiting.pid : S.pid) : scene;
 let serverId = ''; // our id when playing through server.js (the relay uses myId)
 const peers = new Map(); // id -> last time we heard from them
 const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
@@ -1172,8 +1176,8 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   if (o.gone) { peers.delete(o.id); remotes.delete(o.id); return; }
   if (!peers.has(o.id) && peers.size >= 60) return;
   peers.set(o.id, Date.now());
-  const mine = game ? '_game' : scene;
-  if (mine === '_game' || o.scene !== mine || !SC[o.scene]) { remotes.delete(o.id); return; }
+  const mine = netScene();
+  if (mine === '_game' || o.scene !== mine || typeof o.scene !== 'string' || !/^[a-z0-9]+(:[a-z0-9]{8})?$/.test(o.scene) || !SC[o.scene.split(':')[0]]) { remotes.delete(o.id); return; }
   const eq = {}; if (o.eq && typeof o.eq === 'object') { for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k]; if (Number.isInteger(o.eq.dirty)) eq.dirty = o.eq.dirty & 31; }
   const x = clamp(+o.x || 0, 0, W), y = clamp(+o.y || 0, 0, H), name = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
   let r = remotes.get(o.id); if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(o.id, r); }
@@ -1210,7 +1214,7 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
+const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
 let reviveTarget = '', reviveUntil = 0;
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
