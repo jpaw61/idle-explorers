@@ -36,7 +36,8 @@ const SLEEP = [['sleepbag', 'Sleeping Bag', null, 150, 'Sleep anywhere (press B)
   ['plush_dog', 'Stuffed Dog', '\uD83D\uDC36', 80, 'A floppy-eared snuggle buddy.'], ['plush_cat', 'Stuffed Cat', '\uD83D\uDC31', 80, 'Purrs quietly in your dreams.'],
   ['plush_hotdog', 'Stuffed Hot Dog', '\uD83C\uDF2D', 80, 'Surprisingly cuddly.'], ['plush_donut', 'Stuffed Donut', '\uD83C\uDF69', 80, 'Soft, round and sprinkled.']];
 const plushes = () => SLEEP.filter(x => x[2] && S.owned[x[0]]);
-const fountainColor = () => S.fountain || '#4fc3ff';
+const RAINBOW = ['rainbow', 'Rainbow', 'linear-gradient(90deg,#e53935,#ffd23f,#2ecc71,#2f7bff,#a05cff)']; // secret dye: only from the secret menu
+const fountainColor = () => S.fountain === 'rainbow' ? 'hsl(' + Math.floor(tNow * 70) % 360 + ',90%,58%)' : (S.fountain || '#4fc3ff');
 const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
 const EXCL = [['Neon Pink', '#ff2bd6', 800, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 800, 'This color gives you super vision: press H, G, R, T or Y to see what the Forest, Beach, Stadium, Shop and Arcade are up to. The game also looks extra smooth and sharp.'], ['Blaze Orange', '#ff6a00', 1200, 'This color has no power yet \u2014 it just makes you look amazing in blaze orange.'], ['Royal Purple', '#6a00ff', 2000, 'This color has no power yet \u2014 it just makes you look amazing in royal purple.'], ['Gold', 'shimmer', 4000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 8000, 'This color has no power yet \u2014 it cycles through every color of the rainbow.']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
 const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
@@ -177,7 +178,7 @@ function renderModal() {
   } else if (modal === 'furn') {
     h += `<div class="empty" style="padding-bottom:6px">${S.house ? 'Your house starts empty. Buy furniture here, then press X inside your house to place it anywhere you want.' : 'Build a house first (buy the Axe in the Items tab, chop a few trees together and say yes to building). Furniture you buy now will be waiting. Press X inside the house to place it.'}</div>` + FURN.map(f => `<div class="row"><div class="nm">${f[2]} ${f[1]}${S.furn[f[0]] ? ' <span class="tag">owned</span>' : ''}<small>${f[4]}</small></div><button data-fbuy="${f[0]}" ${S.furn[f[0]] || S.points < f[3] ? 'disabled' : ''}>${S.furn[f[0]] ? 'Owned' : f[3] + ' pts'}</button></div>`).join('');
   } else if (modal === 'dye') {
-    const mine = DYES.filter(d => S.dyes[d[0]] > 0);
+    const mine = DYES.concat([RAINBOW]).filter(d => S.dyes[d[0]] > 0);
     h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Needs the Cleaning Brush${S.owned.brush ? ' (you have it, use it as often as you like)' : ' (buy it in the Items tab)'}.</small></div><button data-dyeclear="1" ${S.owned.brush ? '' : 'disabled'}>Clean</button></div>` : '');
   } else if (modal === 'sell') {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
@@ -203,7 +204,7 @@ $('#modal').addEventListener('click', e => {
   if (d.sbuy) { const x = SLEEP.find(z => z[0] === d.sbuy); if (x && !S.owned[x[0]] && S.points >= x[3]) { S.points -= x[3]; S.owned[x[0]] = true; if (x[2] && !S.plush) S.plush = x[0]; toast('Bought ' + x[1]); } }
   if (d.plush && S.owned[d.plush]) { S.plush = d.plush; toast('Cuddling the ' + SLEEP.find(z => z[0] === d.plush)[1].replace('Stuffed ', '').toLowerCase() + ' tonight'); }
   if (d.dyebuy) { const dy = DYES.find(x => x[0] === d.dyebuy); if (dy && S.points >= DYE_COST) { S.points -= DYE_COST; S.dyes[dy[0]] = (S.dyes[dy[0]] || 0) + 1; toast('Bought ' + dy[1] + ' Dye'); } }
-  if (d.dyeuse) { const dy = DYES.find(x => x[0] === d.dyeuse); if (dy && S.dyes[dy[0]] > 0) { S.dyes[dy[0]]--; S.fountain = dy[2]; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } }
+  if (d.dyeuse) { const dy = DYES.concat([RAINBOW]).find(x => x[0] === d.dyeuse); if (dy && S.dyes[dy[0]] > 0) { S.dyes[dy[0]]--; S.fountain = dy[0] === 'rainbow' ? 'rainbow' : dy[2]; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } }
   if (d.phonebuy && !S.owned.phone && S.points >= PHONE_COST) { S.points -= PHONE_COST; S.owned.phone = true; renderInv(); toast('Bought the Phone! Tap it by your items (or press O) to shop online'); }
   if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop trees (press Q next to one)'); }
   if (d.sapbuy && S.points >= SAPLING_COST) { S.points -= SAPLING_COST; S.saplings++; toast('Bought a Sapling'); }
@@ -934,7 +935,7 @@ const tmEnds = c => tmSeq.length >= c.length && tmSeq.slice(-c.length).join() ==
 function toggleInfinity() { if (S.tmBackup == null) { S.tmBackup = S.points; S.points = 1e15; save(); toast('Test mode: infinite points!'); } else { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } secretRender(); }
 /* Secret menu: open the pause menu (P) and press Z X C V B N M in a row */
 const SECRET = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM']; let secSeq = [];
-function secretRender() { const b = $('#secInf'); if (b) b.textContent = S.tmBackup != null ? 'Infinite points: ON (tap to turn off)' : 'Infinite points: OFF (tap to turn on)'; const n = $('#secNight'); if (n) n.textContent = isNight ? 'Make it day' : 'Make it night'; }
+function secretRender() { const b = $('#secInf'); if (b) b.textContent = S.tmBackup != null ? 'Infinite points: ON (tap to turn off)' : 'Infinite points: OFF (tap to turn on)'; const n = $('#secNight'); if (n) n.textContent = isNight ? 'Change to day' : 'Change to night'; }
 function secretKey(code) { secSeq.push(code); secSeq = secSeq.slice(-SECRET.length); if (secSeq.join() === SECRET.join()) { secSeq = []; const c = $('#secret'); c.style.display = c.style.display === 'none' ? '' : 'none'; secretRender(); } }
 function sayPhrase(i) {
   me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5;
@@ -1633,5 +1634,11 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 $('#secInf').addEventListener('click', toggleInfinity);
+$('#secBuy').addEventListener('click', () => {
+  ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
+  S.owned.axe = S.owned.brush = S.owned.phone = true; FURN.forEach(f => { S.furn[f[0]] = true; }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
+  save(); renderBoosts(); renderInv(); toast('Bought everything in the shop!');
+});
 $('#secNight').addEventListener('click', () => { isNight = !isNight; dayT = 0; secretRender(); });
-$('#secCure').addEventListener('click', () => { S.sick = false; S.sickClock = 0; save(); toast('You feel all better'); });
+$('#secSick').addEventListener('click', () => { S.sick = true; S.sickClock = 0; pukeT = 0; save(); toast('You feel sick... sleep in your bed to get better'); });
+$('#secRainbow').addEventListener('click', () => { S.dyes.rainbow = (S.dyes.rainbow || 0) + 1; save(); toast('Got a Rainbow Dye! Pour it in the fountain'); });
