@@ -838,6 +838,7 @@ function updateMonsters(dt) {
   if (P.dead && deadT > 0) { deadT -= dt; if (deadT <= 0) { P.dead = false; invuln = 5; toast('You wake up! Run!'); } }
   for (let i = booms.length - 1; i >= 0; i--) { booms[i].t += dt; if (booms[i].t > 0.7) booms.splice(i, 1); }
   if (!isNight || !MON_SCENES.includes(scene)) { monsters.length = 0; mines.length = 0; mineScene = null; monSpawnT = 0; return; }
+  if (modal || mapOpen || tpOpen || peek) return; // monsters and mines wait while a menu (shop, map...) is open, so you cannot die while shopping
   if (mineScene !== scene) { // landmines are buried on the ground at night (they blink red)
     mineScene = scene; mines.length = 0; const sc0 = SC[scene];
     for (let n = 0, t = 0; n < 5 && t < 200; t++) { const x = rand(40, W - 40), y = rand(130, H - 40); if (Math.hypot(x - P.x, y - P.y) > 160 && !(sc0.solids || []).some(sd => Math.hypot(x - clamp(x, sd[0], sd[0] + sd[2]), y - clamp(y, sd[1], sd[1] + sd[3])) < 30)) { mines.push({ x, y, s: scene, t: Math.random() * 6 }); n++; } }
