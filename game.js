@@ -897,6 +897,14 @@ function drawMonster(mo) {
 let deathFx = null;
 let downT = 0;
 function losePoints() { if (S.tmBackup == null) S.points = Math.max(0, S.points - 100); toast('You lost 100 AFK points'); save(); }
+let rchair = null; // the rocking chair made with the special ability: { x, y, s }
+function healNow() { // the rocking chair fixes you straight away
+  let did = false;
+  if (S.sick) { S.sick = false; S.sickClock = 0; did = true; }
+  if (P.dead) { P.dead = false; downT = 0; deathFx = null; P.sleep = false; did = true; }
+  invuln = Math.max(invuln || 0, 3);
+  toast(did ? 'The rocking chair fixes you right up! You feel great' : 'Rock, rock, rock... you are already in perfect health');
+}
 function gotRevived() { if (!P.dead || downT <= 0) return; downT = 0; P.dead = false; invuln = 5; toast('A friend revived you! No points lost'); }
 function startDeath() { // alone: you lose 100 points and wake in your bed. With other players nearby they have 25 seconds to revive you
   P.dead = true; P.zz = false; P.sit = false; P.sleep = false; P.moving = false; keys = {}; deadT = 0; monsters.length = 0;
@@ -981,6 +989,7 @@ function nearest() {
     if (st) list.push({ x: st.x, y: st.y, r: 120, label: 'Build a house (' + HOUSE_COST + ' pts)', act() { houseOffer = { s: scene, x: st.x, y: st.y }; openModal('house', false); } });
     allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   }
+  if (rchair && rchair.s === scene) list.push({ x: rchair.x, y: rchair.y, r: 60, label: 'Sit in the rocking chair (heals you)', act() { P.x = rchair.x; P.y = rchair.y + 6; P.sit = true; P.couch = false; healNow(); } });
   if (scene === 'beach') shells.forEach(c => list.push({ x: c.x, y: c.y, r: c.rare ? 50 : 40, label: canAdd(c.rare ? 'rareshell' : 'shell') ? (c.rare ? 'Pick up the RAINBOW PEARL SHELL' : 'Pick up the shell') : 'Inventory full!', act() {
     const id = c.rare ? 'rareshell' : 'shell'; if (!addItem(id)) return toast('Your inventory is full! Click an item to cash it in.');
     shells.splice(shells.indexOf(c), 1); toast(c.rare ? 'WOW! Rainbow Pearl Shell - worth 500 points!' : 'Picked up a seashell ' + lootById('shell').icon);
@@ -1055,6 +1064,7 @@ function drawWorld() {
   booms.forEach(b => { if (b.s === scene) ents.push({ y: b.y + 40, f: () => drawBoom(b) }); });
   monsters.forEach(mo => { if (mo.s === scene) ents.push({ y: mo.y, f: () => { drawMonster(mo); if (mo.hp != null && mo.hp < 1) { const c = ctx; c.fillStyle = '#000a'; c.fillRect(mo.x - 14, mo.y - 36, 28, 5); c.fillStyle = '#ff4040'; c.fillRect(mo.x - 13, mo.y - 35, 26 * Math.max(0, mo.hp), 3); } if (mo.hurt > 0) { const c = ctx; c.save(); c.globalAlpha = 0.45; c.fillStyle = '#ff2020'; c.beginPath(); c.arc(mo.x, mo.y, 18, 0, 7); c.fill(); c.restore(); } } }); });
   { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); if (w && !P.dead && !P.sleep && MON_SCENES.includes(scene)) ents.push({ y: P.y + 1, f: () => { const c = ctx, l = P.look || 1, a = swingFx ? (swingFx.t / 0.25) : 0; c.save(); c.translate(P.x + l * 22, P.y - 2); c.rotate(l * (-0.5 + a * 1.6)); c.font = '22px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[2], 0, 0); c.restore(); if (swingFx) { c.save(); c.globalAlpha = 0.7 * (1 - a); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(P.x, P.y, 44, l > 0 ? -1.0 : Math.PI - 0.6, l > 0 ? 0.6 : Math.PI + 1.0); c.stroke(); c.restore(); } } }); } 
+  if (rchair && rchair.s === scene) ents.push({ y: rchair.y + 20, f: () => { const a = Math.sin(performance.now() / 380) * 0.16; ctx.save(); ctx.translate(rchair.x, rchair.y + 22); ctx.rotate(a); ctx.font = '44px serif'; ctx.textAlign = 'center'; ctx.fillText('\uD83E\uDE91', 0, 0); ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -22, 26, 0.35, Math.PI - 0.35); ctx.stroke(); ctx.restore(); } });
   pukes.forEach(q => { if (q.s === scene) ents.push({ y: q.y - 20, f: () => { const a = Math.max(0, Math.min(1, (25 - q.t) / 5)); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#8fbf3a'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 22, 9, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#b6dd5c'; ctx.beginPath(); ctx.ellipse(q.x - 6, q.y - 2, 9, 4, 0, 0, 7); ctx.fill(); ctx.restore(); } }); });
   bots.forEach(b => { if (b.scene === scene) ents.push({ y: b.y, f: () => {
     drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look });
@@ -1407,8 +1417,14 @@ function cmdQuickRender() {
 }
 function cmdRun(line) {
   const a = line.trim().replace(/^[\\/]+/, '').toLowerCase().split(/\s+/).filter(Boolean), c = a[0]; if (!c) return;
-  if (c === 'help' || c === '?') return cmdSay('Type a backslash then a command:\n\\day  \\night  \\boosts  \\boost <name|all> on/off\n\\music on/off/next  \\weapon <name>\n\\lobby public/friends/private  \\shop  \\help');
+  if (c === 'help' || c === '?') return cmdSay('Type a backslash then a command:\n\\day  \\night  \\boosts  \\boost <name|all> on/off\n\\music on/off/next  \\weapon <name>\n\\lobby public/friends/private  \\shop  \\help' + (S.special ? '\n\\chair  (special ability: spawn a rocking chair)' : ''));
   if (c === 'day' || c === 'night') { const wantNight = c === 'night'; if (wantNight === isNight) return cmdSay('It is already ' + c + 'time'); setClock(wantNight ? 180 : 0); isNight = wantNight; return cmdSay('Set to ' + c + ' for everyone in your lobby'); }
+  if (c === 'keva') { if (S.special) return cmdSay('You already have the special ability. Type \\chair'); S.special = true; save(); return cmdSay('Gave special ability! Type \\chair to spawn a rocking chair anywhere. Sit in it to heal instantly.'); }
+  if (c === 'chair') {
+    if (!S.special) return cmdSay('Unknown command "chair". Type help.');
+    if (game || scene === 'arcade' && false) return cmdSay('Not here');
+    rchair = { x: Math.round(P.x + 50 * (P.look || 1)), y: Math.round(P.y), s: scene }; cmdClose(); return toast('A rocking chair appeared! Walk up to it and press Q to sit and heal');
+  }
   if (c === 'boosts') { const bs = myBoosts(); return cmdSay(bs.length ? bs.map(b => b.name + ': ' + (isOn(b.id) ? 'ON' : 'OFF')).join('\n') : 'You have no boosts yet.'); }
   if (c === 'boost') {
     const q = a.slice(1, a.length > 1 && ['on', 'off', 'toggle'].includes(a[a.length - 1]) ? -1 : undefined).join(' '), st = a.length > 1 && ['on', 'off', 'toggle'].includes(a[a.length - 1]) ? a[a.length - 1] : 'toggle';
