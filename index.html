@@ -54,6 +54,18 @@
   .sw-x small { font-size:11px; opacity:.95; }
   .sw-x.lock { filter:saturate(.45) brightness(.7); }
   .sw-x.cur { border-color:var(--acc); box-shadow:0 0 0 3px #ffd23f66; }
+  #bscreen { position:fixed; inset:0; background:#000d; display:none; align-items:center; justify-content:center; z-index:40; }
+  #bscreen.open { display:flex; }
+  .bsbox { width:min(960px, 96vw); } .bshead { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 2px 8px; color:#fff; }
+  #bsc { width:100%; height:auto; display:block; border:3px solid #ff5d6c; border-radius:10px; background:#000; }
+  #botlist button { display:block; width:100%; margin-top:6px; padding:9px; }
+  #pause { position:fixed; inset:0; background:#000b; display:none; align-items:center; justify-content:center; z-index:30; }
+  #pause.open { display:flex; }
+  #pause .pbox { background:#15121f; border:3px solid var(--edge); border-radius:14px; width:min(520px, 94vw); max-height:90vh; overflow:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  #pause .ptitle { font-size:20px; font-weight:bold; color:var(--acc); } #pause .ptitle span { font-size:12px; color:var(--dim); font-weight:normal; }
+  #resumeBtn { padding:12px; font-size:16px; }
+  #pauseCorner { position:absolute; left:56px; bottom:10px; z-index:5; width:38px; height:38px; padding:0; font-size:18px; line-height:1; background:#000a; border:2px solid #ffffff55; border-radius:8px; color:#fff; opacity:.75; }
+  #pauseCorner:hover { opacity:1; border-color:var(--acc); }
   #fsBtn { position:absolute; left:10px; bottom:10px; z-index:5; width:38px; height:38px; padding:0; font-size:20px; line-height:1; background:#000a; border:2px solid #ffffff55; border-radius:8px; color:#fff; opacity:.75; }
   #fsBtn:hover { opacity:1; border-color:var(--acc); }
   .cwrap:fullscreen { background:#000; width:100vw; height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; }
@@ -94,9 +106,30 @@
       <div class="help" style="margin-top:6px;font-size:11.5px">Preset phrases only. Other players and bots see them.</div>
     </div>
     <div class="card">
-      <button id="wardrobeBtn" style="width:100%">Wardrobe</button>
+      <button id="pauseBtn" style="width:100%">Pause menu (P)</button>
     </div>
-    <div class="card help">
+    
+  </aside>
+  <div class="stage">
+    <div class="cwrap" id="cwrap">
+      <div class="cbox">
+        <canvas id="c" width="960" height="600"></canvas>
+        <div id="gameui"></div>
+        <button id="quitBtn" title="Quit the game (L or Esc)">&#x2715; Quit (L)</button>
+        <button id="pauseCorner" title="Pause menu (P)" aria-label="Pause menu">&#x23F8;</button>
+        <button id="fsBtn" title="Full screen" aria-label="Full screen">&#x26F6;</button>
+      </div>
+      <div id="pause"><div class="pbox"><div class="ptitle">Paused <span>(P or L to resume)</span></div>
+<div class="card">
+      <h2>Online</h2>
+      <input id="nameIn" maxlength="16" placeholder="Your name (shows above your head)" autocomplete="off" style="width:100%;padding:6px 8px;border-radius:8px;border:2px solid var(--edge);background:#0e0c18;color:var(--ink);font:inherit">
+      <div id="net" class="help" style="margin-top:6px">Connecting...</div>
+    </div>
+<div class="card">
+      <h2>Boosts (toggle anytime)</h2>
+      <div id="boosts"></div>
+    </div>
+<div class="card help">
       <h2>Controls</h2>
       <kbd>W A S D</kbd> or <kbd>Arrows</kbd> move (both work at once)<br>
       <kbd>Q</kbd> interact with anything<br>
@@ -108,15 +141,14 @@
       <div style="margin-top:10px;display:flex;gap:8px"><button id="botBtn" style="flex:1">Spawn a bot</button><button id="botClr">Clear</button></div>
       <div style="margin-top:4px;font-size:11.5px">Bots are fake players that only you can see.</div>
     </div>
-  </aside>
-  <div class="stage">
-    <div class="cwrap" id="cwrap">
-      <div class="cbox">
-        <canvas id="c" width="960" height="600"></canvas>
-        <div id="gameui"></div>
-        <button id="quitBtn" title="Quit the game (L or Esc)">&#x2715; Quit (L)</button>
-        <button id="fsBtn" title="Full screen" aria-label="Full screen">&#x26F6;</button>
-      </div>
+        <div class="card">
+      <button id="wardrobeBtn" style="width:100%">Wardrobe</button>
+    </div>
+        <div class="card"><h2>Bot screens</h2><div id="botlist" class="help"></div></div>
+        <button id="resumeBtn">Resume</button></div></div>
+      <div id="bscreen"><div class="bsbox"><div class="bshead"><b id="bsTitle"></b><button id="bsClose">Close (L)</button></div><canvas id="bsc" width="960" height="600"></canvas></div></div>
+      <div id="modal"><div class="box"></div></div>
+      <div id="toast"></div>
       <div id="touchbar"><button id="tbQ">Interact (Q)</button><button id="tbF">Map (F)</button><button id="tbZ">Close / Back</button></div>
     </div>
   </div>
@@ -129,20 +161,11 @@
         <div id="rate"></div>
       </div>
     </div>
-    <div class="card">
-      <h2>Online</h2>
-      <input id="nameIn" maxlength="16" placeholder="Your name (shows above your head)" autocomplete="off" style="width:100%;padding:6px 8px;border-radius:8px;border:2px solid var(--edge);background:#0e0c18;color:var(--ink);font:inherit">
-      <div id="net" class="help" style="margin-top:6px">Connecting...</div>
-    </div>
-    <div class="card">
-      <h2>Boosts (toggle anytime)</h2>
-      <div id="boosts"></div>
-    </div>
+    
+    
   </aside>
 </div>
 
-<div id="modal"><div class="box"></div></div>
-<div id="toast"></div>
 <script src="game.js"></script>
 </body>
 </html>

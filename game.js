@@ -5,7 +5,7 @@
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const cv = $('#c'), ctx = cv.getContext('2d');
+const cv = $('#c'); let ctx = cv.getContext('2d'); const mainCtx = ctx; // ctx is swapped briefly to draw bot screens
 const W = 960, H = 600;
 
 /* ---------------- Save / economy ---------------- */
@@ -162,16 +162,23 @@ $('#modal').addEventListener('click', e => {
   if (d.eq) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
   save(); renderBoosts(); renderModal();
 });
-$('#wardrobeBtn').addEventListener('click', () => { if (!game) openModal('wardrobe', false); });
+$('#wardrobeBtn').addEventListener('click', () => { if (!game) { setPause(false); openModal('wardrobe', false); } });
 
 /* ---------------- Input ---------------- */
 let keys = {}, tap = {}; // tap: keys pressed since the last frame, so very quick taps still count
 const m = { x: W / 2, y: H / 2, down: false };
+let paused = false;
+const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) refreshBotList(); if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
+  if (bsOpen && (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'KeyP')) { closeBotScreen(); return; }
+  if (paused && e.code === 'Escape') { if (typing(e)) { document.activeElement.blur(); return; } setPause(false); return; }
   if (e.code === 'Escape') { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) leaveGame(); return; }
   if (typing(e)) return;
+  if (paused && !e.repeat && (e.code === 'KeyL' || e.code === 'KeyP')) { setPause(false); return; }
+  if (e.code === 'KeyP' && !e.repeat && !game && !modal && !mapOpen) { setPause(true); return; }
+  if (paused) return;
   if (e.code === 'KeyL' && !e.repeat && (game || modal || mapOpen)) { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else leaveGame(); save(); return; } // L quits/closes anything and saves
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   tap[e.code] = true;
@@ -226,6 +233,10 @@ const touchEnd = e => {
 };
 cv.addEventListener('touchend', touchEnd, { passive: false });
 cv.addEventListener('touchcancel', touchEnd, { passive: false });
+$('#pauseBtn').addEventListener('click', () => setPause(true));
+$('#pauseCorner').addEventListener('click', () => { if (!game && !modal && !mapOpen) setPause(true); cv.focus(); });
+$('#resumeBtn').addEventListener('click', () => setPause(false));
+$('#pause').addEventListener('mousedown', e => { if (e.target.id === 'pause') setPause(false); });
 $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus(); });
 $('#fsBtn').addEventListener('click', () => {
   const el = $('#cwrap'), d = document, on = d.fullscreenElement || d.webkitFullscreenElement;
@@ -774,6 +785,36 @@ const qc = $('#quickchat'); PHRASES.forEach((t, i) => { const b = document.creat
 $('#botBtn').addEventListener('click', () => { spawnBot(); const c = $('#canvas') || document.querySelector('canvas'); c && c.focus(); });
 $('#botClr').addEventListener('click', () => { bots.length = 0; });
 
+/* ---- Bot screen share: see a bot's (made-up) screen. Bots are fake, so this is generated, not real. ---- */
+const ACTS = ['exploring around', 'looking for chests', 'collecting shells', 'heading to the shop', 'hanging out with you', 'checking the map', 'taking a break', 'practicing in the arcade', 'admiring the trees', 'chasing a high score'];
+let bsOpen = null; const bsc = $('#bsc'), bsx = bsc.getContext('2d');
+function refreshBotList() {
+  const el = $('#botlist'); el.innerHTML = '';
+  if (!bots.length) { el.textContent = 'No bots yet. Press "Spawn a bot" in the Controls below first.'; return; }
+  bots.forEach(b => { const x = document.createElement('button'); x.textContent = '\uD83D\uDCFA Watch ' + b.name + '\u2019s screen'; x.addEventListener('click', () => openBotScreen(b)); el.appendChild(x); });
+}
+function openBotScreen(b) {
+  if (!b.fake) b.fake = { pts: 400 + Math.floor(Math.random() * 19000), rate: 1 + Math.random() * 2, act: pickRand(ACTS), next: 6 };
+  bsOpen = b; $('#bscreen').classList.add('open'); $('#bsTitle').textContent = '\uD83D\uDCFA Screen share \u2014 ' + b.name + ' (a bot)';
+}
+function closeBotScreen() { bsOpen = null; $('#bscreen').classList.remove('open'); }
+$('#bsClose').addEventListener('click', closeBotScreen);
+function drawBotScreen(dt) {
+  const b = bsOpen; if (!b) return;
+  if (!bots.includes(b)) return closeBotScreen();
+  const f = b.fake; f.pts += f.rate * dt; f.next -= dt; if (f.next <= 0) { f.act = pickRand(ACTS); f.next = 6 + Math.random() * 6; }
+  ctx = bsx; try {
+    SC[b.scene].draw();
+    const ents = [], me2 = Object.assign(meLook(), { t: P.t, moving: 0, look: b.x > W / 2 ? 1 : -1 });
+    const yx = clamp(b.x + (b.x < W - 140 ? 70 : -70), 40, W - 40), yy = clamp(b.y + 8, 60, H - 40);
+    for (const o of bots) if (o.scene === b.scene && o !== b) ents.push({ y: o.y, f: () => { drawBlob(bsx, o.x, o.y, P.r, { skin: o.eq.skin, hat: o.eq.hat, glasses: o.eq.glasses, shirt: o.eq.shirt, feet: o.eq.feet, col: o.eq.color, t: o.t, moving: o.moving, look: o.look }); shadowTxt(o.name, o.x, o.y - 42, 13, '#fff'); } });
+    ents.push({ y: yy, f: () => { drawBlob(bsx, yx, yy, P.r, Object.assign(me2, { look: yx > b.x ? -1 : 1 })); shadowTxt(S.name || 'You', yx, yy - 42, 13, '#ffd23f'); } });
+    ents.push({ y: b.y, f: () => { drawBlob(bsx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look }); shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2); } });
+    ents.sort((p, q) => p.y - q.y).forEach(e => e.f());
+    rr(14, 12, 520, 34, 17, '#000c', '#ff5d6c'); txt('\u25CF LIVE  ' + b.name + ' is ' + f.act, 28, 29, 15, '#fff', 'left');
+    rr(W - 230, 12, 216, 56, 12, '#000c', '#ffd23f'); txt('AFK POINTS', W - 122, 28, 12, '#ffd23f'); txt(Math.floor(f.pts).toLocaleString(), W - 122, 52, 22, '#fff');
+  } finally { ctx = mainCtx; }
+}
 /* ---------------- Game plumbing ---------------- */
 function startGame(g) { game = g; keys = {}; $('#quitBtn').style.display = 'block'; g.init && g.init(); }
 function leaveGame() { if (game && game.exit) game.exit(); game = null; keys = {}; $('#quitBtn').style.display = 'none'; const u = $('#gameui'); u.style.display = 'none'; u.innerHTML = ''; }
@@ -1095,8 +1136,8 @@ function Baseball() {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  netUpdate(dt); botUpdate(dt); if (me.t > 0) me.t -= dt;
-  if (game) { tNow += dt; game.update(dt); game.draw(); } else { updateWorld(dt); drawWorld(); }
+  netUpdate(dt); botUpdate(dt); drawBotScreen(dt); if (me.t > 0) me.t -= dt;
+  if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused) updateWorld(dt); drawWorld(); }
   tap = {};
   requestAnimationFrame(frame);
 }
