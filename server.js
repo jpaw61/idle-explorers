@@ -54,6 +54,9 @@ wss.on('connection', ws => {
     const eq = {};
     if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
     if (Number.isInteger(m.eq && m.eq.dirty)) eq.dirty = m.eq.dirty & 31; // bits: hat, glasses, shirt, skin look brown; 16 = knocked down
+    if (typeof m.pid === 'string' && /^[a-z0-9]{8}$/.test(m.pid)) p.pid = m.pid;
+    if ('house' in m) p.house = m.house && typeof m.house === 'object' && ['hub', 'forest', 'beach'].includes(m.house.s) ? { s: m.house.s, x: num(m.house.x, 0, 960, 480), y: num(m.house.y, 0, 600, 300) } : null;
+    if (Array.isArray(m.hf)) p.hf = m.hf.slice(0, 40).filter(a => Array.isArray(a)).map(a => [Math.floor(num(a[0], 0, 15, 0)), Math.round(num(a[1], 0, 960, 0)), Math.round(num(a[2], 0, 600, 0)), a[3] ? 1 : 0, Math.floor(num(a[4], 0, 3, 0))]);
     p.room = typeof m.room === 'string' && /^[A-Z0-9]{4,10}$/.test(m.room) ? m.room : ''; // friends lobby code ('' = public)
     p.rv = typeof m.rv === 'string' && /^[a-z0-9]{1,12}$/.test(m.rv) ? m.rv : ''; // id of a downed player this one is reviving right now
     p.eq = eq; p.last = now;
@@ -69,7 +72,10 @@ setInterval(() => {
     const me = players.get(ws.pid); if (!me || ws.readyState !== 1) continue;
     const o = list.filter(p => p.id !== me.id && p.scene === me.scene && p.scene !== '_game' && (p.room || '') === (me.room || ''))
       .map(p => [p.id, p.name, Math.round(p.x), Math.round(p.y), p.look, p.moving, p.eq, p.say, p.sid, p.rv || '']);
-    ws.send(JSON.stringify({ t: 's', n: list.length, o }));
+    const same = list.filter(p => p.id !== me.id && (p.room || '') === (me.room || ''));
+    const h = same.filter(p => p.pid && p.house && p.house.s === me.scene).map(p => [p.pid, p.name, p.house.s, p.house.x, p.house.y]); // houses standing in my area
+    const vm = /^house2?:([a-z0-9]{8})$/.exec(me.scene), owner = vm && same.find(p => p.pid === vm[1]);
+    ws.send(JSON.stringify({ t: 's', n: list.length, o, h, hf: owner ? { pid: owner.pid, fl: owner.hf || [] } : undefined }));
   }
 }, 100);
 

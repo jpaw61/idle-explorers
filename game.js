@@ -267,7 +267,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat && !game && !modal && !mapOpen && !P.dead) { if (!MON_SCENES.includes(scene)) toast('Landmines can only be buried outside'); else if (S.landmines > 0) { S.landmines--; planted.push({ x: P.x, y: P.y + 10, s: scene, t: 0 }); save(); toast('Landmine buried! (' + S.landmines + ' left)'); } else toast('You have no landmines. Buy some in the shop (Items)'); return; }
   if (e.code === 'KeyO' && !e.repeat && !game && !modal && !mapOpen) { if (S.owned.phone) openModal('buy', true); else toast('Buy the Phone in the shop (Items) to shop online'); return; }
   if (e.code === 'KeyB' && !e.repeat && !game && !modal && !mapOpen) { toggleSleep(); return; }
-  if (e.code === 'KeyX' && !e.repeat && !game && !modal && !mapOpen) { if (placing) cancelPlace(); else if (scene === 'house' || scene === 'house2') openModal('place', false); else toast('Press X inside your house to place furniture'); return; }
+  if (e.code === 'KeyX' && !e.repeat && !game && !modal && !mapOpen) { if (placing) cancelPlace(); else if (visiting) toast('Only the owner can move the furniture'); else if (scene === 'house' || scene === 'house2') openModal('place', false); else toast('Press X inside your house to place furniture'); return; }
   if (e.code === 'KeyK' && !e.repeat && !game && !modal && !mapOpen) { if (tpAllowed()) openTeleport(); else if (S.owned['col_#ff2bd6']) toast('Wear the Neon Pink color to teleport (Wardrobe > Colors)'); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   tap[e.code] = true;
@@ -586,7 +586,12 @@ function drawHouseExt(h) {
 let housePrompted = false, tvOn = false, houseOffer = null, promptScene = '';
 const cutOf = sc => S.cut[sc] || (S.cut[sc] = {});
 const houseRect = h => [h.x - 96, h.y - 68, 192, 136];
-const underHouse = (sc, i) => !!S.house && S.house.s === sc && hit2(houseRect(S.house), TREES[sc].trunk(TREES[sc].list[i]));
+const housesSeen = new Map(); // pid -> { pid, name, h: {s,x,y}, fl, t }: other players' houses we have heard about
+const allHouses = sc => { const a = []; if (S.house && S.house.s === sc) a.push({ h: S.house, own: true }); housesSeen.forEach(v => { if (v.h && v.h.s === sc && Date.now() - v.t < 6000) a.push({ h: v.h, pid: v.pid, name: v.name || 'Someone' }); }); return a; };
+const curFl = () => visiting ? visiting.fl : S.fl; // the furniture of the house you are standing in
+const compactFl = () => S.fl.filter(o => o.pos && (o.pos[2] === 'house' || o.pos[2] === 'house2')).slice(0, 40).map(o => [FURN.findIndex(f => f[0] === o.id), Math.round(o.pos[0]), Math.round(o.pos[1]), o.pos[2] === 'house2' ? 1 : 0, (o.pos[3] | 0) & 3]).filter(a => a[0] >= 0);
+const decodeFl = arr => (Array.isArray(arr) ? arr : []).slice(0, 40).map(a => Array.isArray(a) && FURN[a[0] | 0] ? { id: FURN[a[0] | 0][0], pos: [clamp(+a[1] || 0, 0, W), clamp(+a[2] || 0, 0, H), a[3] ? 'house2' : 'house', (a[4] | 0) & 3] } : null).filter(Boolean);
+const underHouse = (sc, i) => allHouses(sc).some(x => hit2(houseRect(x.h), TREES[sc].trunk(TREES[sc].list[i])));
 const BASE0 = {};
 function drawTrees(sc) {
   const T = TREES[sc], cut = cutOf(sc);
@@ -595,7 +600,7 @@ function drawTrees(sc) {
     if (!cut[i]) tree(t[0], t[1], T.sc, T.lt(i));
     else { rect(t[0] - 8, t[1] + 12, 16, 12, '#6b4a2a'); ctx.strokeStyle = '#8a6a45'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(t[0], t[1] + 12, 8, 4, 0, 0, 7); ctx.stroke(); }
   });
-  if (S.house && S.house.s === sc) drawHouseExt(S.house);
+  allHouses(sc).forEach(x => { drawHouseExt(x.h); if (!x.own) shadowTxt(x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); });
 }
 // where a house could go: 2 or more chopped trees close together, with room for a house
 function houseSite(sc) {
@@ -637,7 +642,7 @@ const FDEF = {
 };
 const fdim = (id, rot) => rot & 1 ? [FDEF[id].h, FDEF[id].w] : [FDEF[id].w, FDEF[id].h];
 function drawFurn(c, id, rot) { const b = FDEF[id], d = fdim(id, rot); c.save(); c.translate(d[0] / 2, d[1] / 2); c.rotate(rot * Math.PI / 2); c.translate(-b.w / 2, -b.h / 2); b.draw(c); c.restore(); } // c is at the top-left corner of the rotated footprint
-const placedIn = fl => S.fl.map((o, k) => [o, k]).filter(([o]) => o.pos && o.pos[2] === fl && FDEF[o.id]).map(([o, k]) => { const id = o.id, pos = o.pos, rot = (pos[3] | 0) & 3, dm = fdim(id, rot); return { k, id, d: { w: dm[0], h: dm[1], draw: c => drawFurn(c, id, rot) }, cx: pos[0], cy: pos[1], x: pos[0] - dm[0] / 2, y: pos[1] - dm[1] / 2 }; });
+const placedIn = (fl, list) => (list || curFl()).map((o, k) => [o, k]).filter(([o]) => o.pos && o.pos[2] === fl && FDEF[o.id]).map(([o, k]) => { const id = o.id, pos = o.pos, rot = (pos[3] | 0) & 3, dm = fdim(id, rot); return { k, id, d: { w: dm[0], h: dm[1], draw: c => drawFurn(c, id, rot) }, cx: pos[0], cy: pos[1], x: pos[0] - dm[0] / 2, y: pos[1] - dm[1] / 2 }; });
 const furnRect = (id, x, y, rot) => { const d = fdim(id, rot | 0); return [x - d[0] / 2, y - d[1] / 2, d[0], d[1]]; };
 const hit2 = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 function furnValid(k, x, y, rot) {
@@ -696,7 +701,7 @@ function drawHouseRoom(up) {
   c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.fillText(up ? 'stairs down' : 'stairs up', 860, 90);
   if (!up) { rect(430, 565, 100, 35, '#6b4a2a'); c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('exit', 480, 588); }
   placedIn(fl).sort((p, q) => p.y + p.d.h - (q.y + q.d.h)).forEach(o => { c.save(); c.translate(o.x, o.y); o.d.draw(c); c.restore(); });
-  if (!S.fl.length) { c.fillStyle = '#fff'; c.font = '15px sans-serif'; c.textAlign = 'center'; c.fillText('An empty house. Buy furniture in the shop (Furniture tab), then press X here to place it.', 400, 330); }
+  if (!curFl().length && !visiting) { c.fillStyle = '#fff'; c.font = '15px sans-serif'; c.textAlign = 'center'; c.fillText('An empty house. Buy furniture in the shop (Furniture tab), then press X here to place it.', 400, 330); }
 }
 
 const SC = {
@@ -766,7 +771,7 @@ const SC = {
       shadowTxt('Sunny Shores', 480, 380, 18, '#2a2a2a');
     },
   },
-  house: { arrows: [], get solids() { return houseSolids(false); }, get portals() { const h = S.house || { s: 'beach', x: 200, y: 264 }; return [{ x: 430, y: 560, w: 100, h: 40, to: h.s, sx: h.x, sy: h.y + 88 }]; }, get inter() { return houseInter(false); }, draw() { drawHouseRoom(false); } },
+  house: { arrows: [], get solids() { return houseSolids(false); }, get portals() { const h = (visiting && visiting.h) || S.house || { s: 'beach', x: 200, y: 264 }; return [{ x: 430, y: 560, w: 100, h: 40, to: h.s, sx: h.x, sy: h.y + 88 }]; }, get inter() { return houseInter(false); }, draw() { drawHouseRoom(false); } },
   house2: { arrows: [], get solids() { return houseSolids(true); }, portals: [], get inter() { return houseInter(true); }, draw() { drawHouseRoom(true); } },
   arcade: {
     edges: { left: ['hub', 905, 286] },
@@ -882,7 +887,7 @@ function startDeath() { // alone: you lose 100 points and wake in your bed. With
   if (remotes.size > 0) { downT = 25; toast('You are down! Another player can revive you (25 seconds)'); } else { losePoints(); deathFx = { ph: 'out', t: 0 }; }
 }
 function respawnInBed() { // you wake up in your own bed (or at the plaza if you have no bed yet)
-  for (const fl of ['house', 'house2']) { const bed = S.house && placedIn(fl).find(o => o.id === 'bed'); if (bed) { goto(fl, bed.cx, bed.cy + 14); P.x = bed.cx; P.y = bed.cy + 14; P.dead = false; P.sleep = true; return; } }
+  for (const fl of ['house', 'house2']) { const bed = S.house && placedIn(fl, S.fl).find(o => o.id === 'bed'); if (bed) { goto(fl, bed.cx, bed.cy + 14); P.x = bed.cx; P.y = bed.cy + 14; P.dead = false; P.sleep = true; return; } }
   goto('hub', 480, 440); P.dead = false; P.sleep = true;
 }
 function drawDeathFade() { if (!deathFx) return; const a = deathFx.ph === 'out' ? Math.min(1, deathFx.t / 0.9) : Math.max(0, 1 - deathFx.t / 1.6); if (a <= 0) return; const c = mainCtx; c.save(); c.globalAlpha = a; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore(); }
@@ -958,7 +963,7 @@ function nearest() {
     });
     const st = houseSite(scene);
     if (st) list.push({ x: st.x, y: st.y, r: 120, label: 'Build a house (' + HOUSE_COST + ' pts)', act() { houseOffer = { s: scene, x: st.x, y: st.y }; openModal('house', false); } });
-    if (S.house && S.house.s === scene) list.push({ x: S.house.x, y: S.house.y + 81, r: 56, label: 'Enter the house', act() { goto('house', 480, 510); } });
+    allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   }
   if (scene === 'beach') shells.forEach(c => list.push({ x: c.x, y: c.y, r: c.rare ? 50 : 40, label: canAdd(c.rare ? 'rareshell' : 'shell') ? (c.rare ? 'Pick up the RAINBOW PEARL SHELL' : 'Pick up the shell') : 'Inventory full!', act() {
     const id = c.rare ? 'rareshell' : 'shell'; if (!addItem(id)) return toast('Your inventory is full! Click an item to cash it in.');
@@ -975,7 +980,7 @@ function interact() {
 }
 for (const n in TREES) { // trees you chopped stop blocking the way, and a house blocks its own spot
   BASE0[n] = SC[n].solids.slice();
-  Object.defineProperty(SC[n], 'solids', { get() { const T = TREES[n], cut = cutOf(n), gone = T.list.filter((t, i) => cut[i] || underHouse(n, i)).map(t => T.trunk(t).join()); const a = BASE0[n].filter(q => !gone.includes(q.join())); if (S.house && S.house.s === n) a.push(houseRect(S.house)); return a; } });
+  Object.defineProperty(SC[n], 'solids', { get() { const T = TREES[n], cut = cutOf(n), gone = T.list.filter((t, i) => cut[i] || underHouse(n, i)).map(t => T.trunk(t).join()); const a = BASE0[n].filter(q => !gone.includes(q.join())); allHouses(n).forEach(x => a.push(houseRect(x.h))); return a; } });
 }
 const MAP = {
   hub: { sx: 480, sy: 470, name: 'Central Plaza', x: 480, y: 290, col: '#bfc3cc', note: 'Shop to the north' },
@@ -1176,6 +1181,12 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   if (o.gone) { peers.delete(o.id); remotes.delete(o.id); return; }
   if (!peers.has(o.id) && peers.size >= 60) return;
   peers.set(o.id, Date.now());
+  if (typeof o.pid === 'string' && /^[a-z0-9]{8}$/.test(o.pid) && o.pid !== S.pid) { // remember this player's house (it may be in another room)
+    const hh = o.house && typeof o.house === 'object' && ['hub', 'forest', 'beach'].includes(o.house.s) ? { s: o.house.s, x: clamp(+o.house.x || 0, 0, W), y: clamp(+o.house.y || 0, 0, H) } : null;
+    const nm = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
+    let v = housesSeen.get(o.pid); if (!v) { v = { pid: o.pid, fl: [] }; housesSeen.set(o.pid, v); }
+    v.name = nm; v.h = hh; v.t = Date.now(); if (Array.isArray(o.hf)) { v.fl = decodeFl(o.hf); if (visiting && visiting.pid === o.pid) visiting.fl = v.fl; }
+  }
   const mine = netScene();
   if (mine === '_game' || o.scene !== mine || typeof o.scene !== 'string' || !/^[a-z0-9]+(:[a-z0-9]{8})?$/.test(o.scene) || !SC[o.scene.split(':')[0]]) { remotes.delete(o.id); return; }
   const eq = {}; if (o.eq && typeof o.eq === 'object') { for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k]; if (Number.isInteger(o.eq.dirty)) eq.dirty = o.eq.dirty & 31; }
@@ -1201,6 +1212,8 @@ function netConnect() {
     let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
     if (d.t === 'hello') { serverId = String(d.id); return; } // the id the Node server gave us
     if (d.t !== 's') return;
+    if (Array.isArray(d.h)) for (const [pid, nm, hs, hx, hy] of d.h) { if (typeof pid !== 'string' || pid === S.pid) continue; let v = housesSeen.get(pid); if (!v) { v = { pid, fl: [] }; housesSeen.set(pid, v); } v.name = String(nm || '').slice(0, 16); v.h = { s: hs, x: clamp(+hx || 0, 0, W), y: clamp(+hy || 0, 0, H) }; v.t = Date.now(); }
+    if (d.hf && visiting && d.hf.pid === visiting.pid) visiting.fl = decodeFl(d.hf.fl);
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
     for (const [id, name, x, y, look, moving, eq, say, sid, rv] of d.o) {
@@ -1214,8 +1227,8 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
-let reviveTarget = '', reviveUntil = 0;
+const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
+let reviveTarget = '', reviveUntil = 0, hfAt = 0;
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
   if (!ws || ws.readyState !== 1) return;
@@ -1227,6 +1240,7 @@ function netUpdate(dt) {
     r.x += (r.tx - r.x) * f; r.y += (r.ty - r.y) * f; if (Math.hypot(r.x - px, r.y - py) > 0.2) r.moving = 1;
   }
 }
+setInterval(() => { const now = Date.now(); for (const [pid, v] of housesSeen) if (now - v.t > 8000) housesSeen.delete(pid); }, 2000);
 const REMOTE_COLS = ['#ff9f43', '#4dd8ff', '#c56cf0', '#ff6b81', '#feca57', '#7bed9f', '#70a1ff'];
 $('#nameIn').value = S.name;
 $('#nameIn').addEventListener('input', e => { S.name = e.target.value.replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16); save(); });
