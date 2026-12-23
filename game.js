@@ -254,8 +254,9 @@ addEventListener('keydown', e => {
   if (tpOpen) { if (['Escape', 'KeyK', 'KeyP'].includes(e.code)) closeTeleport(); else if (!typing(e)) { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } return; }
   if (bsOpen && (e.code === 'Escape' || e.code === 'KeyP')) { closeBotScreen(); return; }
   if (paused && e.code === 'Escape') { if (typing(e)) { document.activeElement.blur(); return; } setPause(false); return; }
-  if (e.code === 'Escape') { if (placing) cancelPlace(); else if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) { leaveGame(); save(); } return; }
+  if (e.code === 'Escape') { if (rps && rps.phase !== 'declined') rpsClose(); else if (placing) cancelPlace(); else if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) { leaveGame(); save(); } return; }
   if (typing(e)) return;
+  if (e.code === 'Digit8' && !e.repeat) { rpsStart(); return; }
   if (/^(Digit|Numpad)[09]$/.test(e.code) && !e.repeat) { if (musicAllowed()) { if (e.code.endsWith('9')) MUSIC.toggle(); else MUSIC.next(); } else if (S.owned.musicbox) toast('Wear the Music Box Hat to play music (Wardrobe)'); return; }
   if (paused && !e.repeat && e.code === 'KeyP') { setPause(false); return; }
   if (paused && !e.repeat) secretKey(e.code);
@@ -337,7 +338,7 @@ $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus();
   box.innerHTML =
     `<div class="vkc three">${gap}${key('KeyW', 'W')}${gap}${key('KeyA', 'A')}${key('KeyS', 'S')}${key('KeyD', 'D')}</div>` +
     `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}${key('KeyO', 'O', '', 'phone')}${key('KeyG', 'G', '', 'get up')}${key('KeyR', 'R', '', 'rotate')}${key('KeyM', 'M', '', 'landmine')}` +
-    `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Space', 'Space', 'wide3')}</div>` +
+    `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Digit8', '8', '', 'rock paper scissors')}${key('Space', 'Space', 'wide3')}</div>` +
     `<div class="vkc three">${gap}${key('ArrowUp', '\u2191')}${gap}${key('ArrowLeft', '\u2190')}${key('ArrowDown', '\u2193')}${key('ArrowRight', '\u2192')}</div>`;
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true }));
   const release = b => { const c = b.dataset.k; if (held.delete(c)) { send('keyup', c); b.classList.remove('on'); } };
@@ -1194,7 +1195,7 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   const x = clamp(+o.x || 0, 0, W), y = clamp(+o.y || 0, 0, H), name = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
   let r = remotes.get(o.id); if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(o.id, r); }
   if (o.rv === myId) gotRevived();
-  const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look: o.look === -1 ? -1 : 1, moving: o.moving ? 1 : 0, eq, id: o.id }); applySay(r, o.say, o.sid, isNew);
+  const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look: o.look === -1 ? -1 : 1, moving: o.moving ? 1 : 0, eq, id: o.id, rps: cleanRps(o.rps) }); applySay(r, o.say, o.sid, isNew);
 }
 if (useRelay) {
   setInterval(() => { // forget players we have not heard from lately, and show the head count
@@ -1217,18 +1218,18 @@ function netConnect() {
     if (d.hf && visiting && d.hf.pid === visiting.pid) visiting.fl = decodeFl(d.hf.fl);
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
-    for (const [id, name, x, y, look, moving, eq, say, sid, rv] of d.o) {
+    for (const [id, name, x, y, look, moving, eq, say, sid, rv, rp] of d.o) {
       if (rv && rv === serverId) gotRevived();
       seen.add(id); let r = remotes.get(id);
       if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(id, r); }
-      const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look, moving, eq, id }); applySay(r, say, sid, isNew);
+      const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look, moving, eq, id, rps: cleanRps(rp) }); applySay(r, say, sid, isNew);
     }
     for (const id of [...remotes.keys()]) if (!seen.has(id)) remotes.delete(id); // left the area or the game: gone
   };
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
+const posMsg = () => ({ rps: rpsOut(), say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
 let reviveTarget = '', reviveUntil = 0, hfAt = 0;
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
@@ -1236,6 +1237,7 @@ setInterval(() => {
   ws.send(JSON.stringify(posMsg()));
 }, 100);
 function netUpdate(dt) {
+  rpsTick(dt);
   for (const r of remotes.values()) {
     r.t += dt; if (r.t2 > 0) r.t2 -= dt; const f = Math.min(1, dt * 10), px = r.x, py = r.y;
     r.x += (r.tx - r.x) * f; r.y += (r.ty - r.y) * f; if (Math.hypot(r.x - px, r.y - py) > 0.2) r.moving = 1;
@@ -1246,6 +1248,85 @@ const REMOTE_COLS = ['#ff9f43', '#4dd8ff', '#c56cf0', '#ff6b81', '#feca57', '#7b
 $('#nameIn').value = S.name;
 $('#nameIn').addEventListener('input', e => { S.name = e.target.value.replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16); save(); });
 netConnect();
+
+/* ---------------- Rock paper scissors: sit at a table next to a friend (or a bot) and press 8 ---------------- */
+const RPS_E = ['\u270A', '\u270B', '\u270C\uFE0F'], RPS_N = ['Rock', 'Paper', 'Scissors'];
+let rps = null; // { kind:'player'|'bot', who, to, name, n, phase:'ask'|'incoming'|'play'|'result'|'declined', out, pk, their, t, res }
+const myRid = () => String(useRelay ? myId : serverId);
+const cleanRps = v => v && typeof v === 'object' && typeof v.to === 'string' && /^[a-z0-9]{1,12}$/.test(v.to) && Number.isInteger(v.n) && v.n >= 0 && v.n < 1e6 && [1, 2, 3].includes(v.st) && Number.isInteger(v.pk) && v.pk >= -1 && v.pk <= 2 ? { to: v.to, n: v.n, st: v.st, pk: v.pk } : null;
+function rpsOut() { return rps && rps.kind === 'player' && rps.out ? { to: rps.to, n: rps.n, st: rps.out, pk: rps.pk } : undefined; }
+function rpsNear() {
+  let best = null, bd = 150;
+  remotes.forEach(r => { const d = Math.hypot(r.x - P.x, r.y - P.y); if (d < bd) { bd = d; best = { kind: 'player', who: r, to: String(r.id), name: r.name || 'Player' }; } });
+  bots.forEach(b => { if (b.scene !== scene) return; const d = Math.hypot(b.x - P.x, b.y - P.y); if (d < bd) { bd = d; best = { kind: 'bot', who: b, name: b.name }; } });
+  return best;
+}
+function rpsStart() {
+  if (game || modal || paused || mapOpen || peek || P.dead) return;
+  if (rps && !['result', 'declined'].includes(rps.phase)) return;
+  if (!P.sit || P.couch) { toast('Sit at a table next to a friend or a bot, then press 8 for rock paper scissors'); return; }
+  const t = rpsNear(); if (!t) { toast('Nobody is sitting next to you. Sit by a friend or a bot and press 8'); return; }
+  rps = Object.assign(t, { n: Math.floor(Math.random() * 99999) + 1, phase: 'ask', out: t.kind === 'player' ? 1 : 0, pk: -1, their: -1, t: 0, res: null });
+  rpsRender();
+}
+function rpsEnd(msg) { if (msg) toast(msg); rps = null; rpsRender(); }
+function rpsAccept() { if (!rps || rps.phase !== 'incoming') return; rps.phase = 'play'; rps.out = 2; rps.t = 0; rps.pk = -1; rpsRender(); }
+function rpsDecline() { if (!rps || rps.phase !== 'incoming') return; rps.phase = 'declined'; rps.out = 3; rps.t = 0; rpsRender(); }
+function rpsPick(i) { if (!rps || rps.phase !== 'play' || rps.pk >= 0 || rps.t < 1.2) return; rps.pk = i; rpsRender(); }
+function rpsClose() { if (!rps) return; if (rps.phase === 'incoming') rpsDecline(); else rpsEnd(); }
+function rpsTick(dt) {
+  if (!rps) { // someone asked us to play?
+    for (const r of remotes.values()) if (r.rps && r.rps.to === myRid() && r.rps.st === 1) { rps = { kind: 'player', who: r, to: String(r.id), name: r.name || 'Player', n: r.rps.n, phase: 'incoming', out: 0, pk: -1, their: -1, t: 0, res: null }; rpsRender(); break; }
+    return;
+  }
+  rps.t += dt; let r = null, ps = null;
+  if (rps.kind === 'player') {
+    for (const x of remotes.values()) if (String(x.id) === rps.to) r = x;
+    if (r && r.rps && r.rps.to === myRid() && r.rps.n === rps.n) ps = r.rps;
+    if (rps.phase === 'result' || rps.phase === 'declined') { // a new request from someone replaces the old result
+      for (const x of remotes.values()) if (x.rps && x.rps.to === myRid() && x.rps.st === 1 && x.rps.n !== rps.n) { rps = { kind: 'player', who: x, to: String(x.id), name: x.name || 'Player', n: x.rps.n, phase: 'incoming', out: 0, pk: -1, their: -1, t: 0, res: null }; rpsRender(); return; }
+    } else if (!r) return rpsEnd('Your friend left the table');
+  } else if (!bots.includes(rps.who) || rps.who.scene !== scene) return rpsEnd();
+  const ph = rps.phase;
+  if (ph === 'ask') {
+    if (rps.kind === 'bot') { if (rps.t > 1) { if (Math.random() < 0.9) { rps.phase = 'play'; rps.t = 0; rpsRender(); } else rpsEnd(rps.name + ' says no thanks'); } }
+    else if (ps && ps.st === 2) { rps.phase = 'play'; rps.t = 0; rps.out = 2; rpsRender(); }
+    else if (ps && ps.st === 3) rpsEnd(rps.name + ' said no thanks');
+    else if (rps.t > 20) rpsEnd('No answer');
+  } else if (ph === 'incoming') {
+    if (!(r && r.rps && r.rps.to === myRid() && r.rps.n === rps.n && r.rps.st === 1)) rpsEnd(); // they took the request back
+    else if (rps.t > 25) rpsDecline();
+  } else if (ph === 'play') {
+    if (rps.kind === 'bot') { if (rps.t > 2 && rps.their < 0) rps.their = Math.floor(Math.random() * 3); } else if (ps && ps.pk >= 0) rps.their = ps.pk;
+    if (rps.t >= 1.2 && !rps.shown) { rps.shown = 1; rpsRender(); }
+    if (rps.pk >= 0 && rps.their >= 0) { rps.phase = 'result'; rps.t = 0; rps.res = (rps.pk - rps.their + 3) % 3; rpsRender(); }
+    else if (rps.t > 40) rpsEnd('Match timed out');
+    else if (rps.kind === 'player' && rps.t > 6 && !ps) rpsEnd('Your friend left the match');
+  } else if (ph === 'declined') { if (rps.t > 1.5) rpsEnd(); }
+  else if (ph === 'result') { if (rps.t > 15) rpsEnd(); }
+}
+const rpsEl = document.createElement('div'); rpsEl.id = 'rps';
+rpsEl.style.cssText = 'position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:60;background:#1b1730;border:3px solid #7a5cff;border-radius:18px;padding:16px 22px;text-align:center;color:#fff;font:600 18px sans-serif;box-shadow:0 8px 30px #000a;max-width:90vw;display:none';
+document.body.appendChild(rpsEl);
+function rpsRender() {
+  if (!rps || rps.phase === 'declined') { rpsEl.style.display = 'none'; rpsEl.dataset.sig = ''; return; }
+  const sig = [rps.phase, rps.pk, rps.their, rps.shown, rps.name].join('|'); if (rpsEl.dataset.sig === sig) return; rpsEl.dataset.sig = sig;
+  const nm = String(rps.name).replace(/[<>&"]/g, ''), B = (a, t, c) => `<button data-rps="${a}" style="margin:6px;padding:10px 18px;border-radius:12px;border:2px solid #7a5cff;background:${c || '#3a2f78'};color:#fff;font:700 17px sans-serif;cursor:pointer">${t}</button>`;
+  let h = '';
+  if (rps.phase === 'ask') h = `Asking <b>${nm}</b> to play rock paper scissors...<br>${B('cancel', 'Cancel')}`;
+  else if (rps.phase === 'incoming') h = `<b>${nm}</b> has requested a rock paper scissors match.<br>Do you accept?<br>${B('accept', 'Accept', '#2f8a4a')}${B('decline', 'Decline', '#8a2f3a')}`;
+  else if (rps.phase === 'play') {
+    if (!rps.shown) h = 'Rock... paper... scissors...';
+    else if (rps.pk < 0) h = `Rock paper scissors... <b>SHOOT!</b><br>` + [0, 1, 2].map(i => B('pick' + i, `<span style="font-size:34px">${RPS_E[i]}</span><br><small>${RPS_N[i]}</small>`)).join('');
+    else h = `You chose ${RPS_E[rps.pk]} ${RPS_N[rps.pk]}.<br>Waiting for <b>${nm}</b>...`;
+  } else if (rps.phase === 'result') h = `<span style="font-size:42px">${RPS_E[rps.pk]} vs ${RPS_E[rps.their]}</span><br>You: ${RPS_N[rps.pk]} &nbsp; ${nm}: ${RPS_N[rps.their]}<br><b style="font-size:24px">${['It is a tie!', 'You win! \uD83C\uDF89', nm + ' wins!'][rps.res]}</b><br>${B('again', 'Play again')}${B('cancel', 'Close')}`;
+  rpsEl.innerHTML = h; rpsEl.style.display = 'block';
+}
+rpsEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-rps]'); if (!b) return; const a = b.dataset.rps;
+  if (a === 'accept') rpsAccept(); else if (a === 'decline') rpsDecline(); else if (a === 'cancel') rpsClose(); else if (a === 'again') rpsStart(); else if (a.startsWith('pick')) rpsPick(+a[4]);
+  const c = document.querySelector('canvas'); c && c.focus();
+});
 
 /* ---------------- Practice bots (fake players, only you see them) ---------------- */
 const bots = [];
