@@ -25,7 +25,7 @@ const ITEMS = [
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. For sale for 10 seconds out of every 40!', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
-const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yellow', 'Yellow', '#ffd23f'], ['green', 'Green', '#2ecc71'], ['blue', 'Blue', '#2f7bff'], ['purple', 'Purple', '#7b2fbf'], ['violet', 'Violet', '#a05cff'], ['pink', 'Pink', '#ff6b9d'], ['brown', 'Brown', '#8b5a2b'], ['black', 'Black', '#22222c']], DYE_COST = 5;
+const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yellow', 'Yellow', '#ffd23f'], ['green', 'Green', '#2ecc71'], ['blue', 'Blue', '#2f7bff'], ['purple', 'Purple', '#7b2fbf'], ['violet', 'Violet', '#a05cff'], ['pink', 'Pink', '#ff6b9d'], ['brown', 'Brown', '#8b5a2b'], ['black', 'Black', '#22222c']], DYE_COST = 5, CLEAN_COST = 5;
 const SLEEP = [['sleepbag', 'Sleeping Bag', null, 150, 'Sleep anywhere (press B). You need a stuffed animal to cuddle. Falling asleep turns day into night, and night into day.'],
   ['plush_dog', 'Stuffed Dog', '\uD83D\uDC36', 80, 'A floppy-eared snuggle buddy.'], ['plush_cat', 'Stuffed Cat', '\uD83D\uDC31', 80, 'Purrs quietly in your dreams.'],
   ['plush_hotdog', 'Stuffed Hot Dog', '\uD83C\uDF2D', 80, 'Surprisingly cuddly.'], ['plush_donut', 'Stuffed Donut', '\uD83C\uDF69', 80, 'Soft, round and sprinkled.']];
@@ -39,7 +39,7 @@ const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',9
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
+S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; S.cleaners = Math.max(0, Math.floor(+S.cleaners || 0)); S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
@@ -153,7 +153,7 @@ function renderModal() {
     if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'items') {
-    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('');
+    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.cleaners ? ' <span class="tag">you have ' + S.cleaners + '</span>' : ''}<small>A brush that scrubs the dye out of the fountain, back to clear blue. It gets lost when you use it. Buy another any time.</small></div><button data-cleanbuy="1" ${S.points < CLEAN_COST ? 'disabled' : ''}>${CLEAN_COST} pts</button></div>`;
     h += '<div class="empty" style="padding:12px 0 6px"><b style="color:var(--acc)">Sleeping</b> \u2014 press B anywhere to climb into your sleeping bag (needs a stuffed animal)</div>' + SLEEP.map(x => {
       const own = !!S.owned[x[0]], sel = S.plush === x[0];
       const btn = own ? (x[2] ? `<button data-plush="${x[0]}" ${sel ? 'disabled' : ''}>${sel ? 'Cuddling' : 'Cuddle this'}</button>` : '<button disabled>Owned</button>') : `<button data-sbuy="${x[0]}" ${S.points < x[3] ? 'disabled' : ''}>${x[3]} pts</button>`;
@@ -161,7 +161,7 @@ function renderModal() {
     }).join('');
   } else if (modal === 'dye') {
     const mine = DYES.filter(d => S.dyes[d[0]] > 0);
-    h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? '<div class="row"><div class="nm">Clean the water<small>Back to normal blue (free)</small></div><button data-dyeclear="1">Clean</button></div>' : '');
+    h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Uses up 1 Cleaning Brush (you have ${S.cleaners}). Buy more in the Items tab.</small></div><button data-dyeclear="1" ${S.cleaners > 0 ? '' : 'disabled'}>Clean</button></div>` : '');
   } else if (modal === 'sell') {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">Nothing to sell yet.</div>';
@@ -187,7 +187,8 @@ $('#modal').addEventListener('click', e => {
   if (d.plush && S.owned[d.plush]) { S.plush = d.plush; toast('Cuddling the ' + SLEEP.find(z => z[0] === d.plush)[1].replace('Stuffed ', '').toLowerCase() + ' tonight'); }
   if (d.dyebuy) { const dy = DYES.find(x => x[0] === d.dyebuy); if (dy && S.points >= DYE_COST) { S.points -= DYE_COST; S.dyes[dy[0]] = (S.dyes[dy[0]] || 0) + 1; toast('Bought ' + dy[1] + ' Dye'); } }
   if (d.dyeuse) { const dy = DYES.find(x => x[0] === d.dyeuse); if (dy && S.dyes[dy[0]] > 0) { S.dyes[dy[0]]--; S.fountain = dy[2]; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } }
-  if (d.dyeclear) { S.fountain = null; toast('The fountain water is clean again'); }
+  if (d.cleanbuy && S.points >= CLEAN_COST) { S.points -= CLEAN_COST; S.cleaners++; toast('Bought a Cleaning Brush'); }
+  if (d.dyeclear) { if (S.cleaners > 0 && S.fountain) { S.cleaners--; S.fountain = null; toast('The fountain water is clean again'); } else if (S.fountain) toast('You need a Cleaning Brush (shop > Items)'); }
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
   if (d.buy) { const i = item(d.buy); if (i.limited && !limitedLeft()) toast('The Limited Time Shirt is sold out right now'); else if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
