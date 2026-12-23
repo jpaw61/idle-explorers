@@ -240,6 +240,28 @@ $('#pauseCorner').addEventListener('click', () => { if (!game && !modal && !mapO
 $('#resumeBtn').addEventListener('click', () => setPause(false));
 $('#pause').addEventListener('mousedown', e => { if (e.target.id === 'pause') setPause(false); });
 $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus(); });
+/* ---- On-screen keyboard: press-and-hold works like the real keys ---- */
+(function () {
+  const wrap = $('#cwrap'), box = $('#vkb'), btn = $('#kbToggle'), held = new Set();
+  const key = (code, label, cls, tip) => `<button class="vk ${cls || ''}" data-k="${code}" title="${tip || label}">${label}${tip ? '<small>' + tip + '</small>' : ''}</button>`;
+  const gap = '<button class="vk gap" tabindex="-1"></button>';
+  box.innerHTML =
+    `<div class="vkc three">${gap}${key('KeyW', 'W')}${gap}${key('KeyA', 'A')}${key('KeyS', 'S')}${key('KeyD', 'D')}</div>` +
+    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyL', 'L', '', 'quit')}${key('KeyP', 'P', '', 'pause')}` +
+    `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Space', 'Space', 'wide')}</div>` +
+    `<div class="vkc three">${gap}${key('ArrowUp', '\u2191')}${gap}${key('ArrowLeft', '\u2190')}${key('ArrowDown', '\u2193')}${key('ArrowRight', '\u2192')}</div>`;
+  const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true }));
+  const release = b => { const c = b.dataset.k; if (held.delete(c)) { send('keyup', c); b.classList.remove('on'); } };
+  box.addEventListener('pointerdown', e => { const b = e.target.closest('.vk'); if (!b || b.classList.contains('gap')) return; e.preventDefault(); const c = b.dataset.k; if (held.has(c)) return; held.add(c); b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (err) {} send('keydown', c); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(t, e => { const b = e.target.closest('.vk'); if (b) release(b); });
+  addEventListener('blur', () => box.querySelectorAll('.vk.on').forEach(release));
+  const render = on => { wrap.classList.toggle('kb-on', on); btn.textContent = on ? '\u2328 \u25BC Hide keyboard' : '\u2328 \u25B2 Keyboard'; localStorage.setItem('idleExplorers.kb', on ? '1' : '0'); };
+  // phones/tablets only (add ?kb=1 to the address to force it on a computer)
+  if (!(matchMedia('(pointer:coarse)').matches || /[?&]kb=1/.test(location.search))) return;
+  wrap.classList.add('kb-avail');
+  render(localStorage.getItem('idleExplorers.kb') !== '0');
+  btn.addEventListener('click', () => { render(!wrap.classList.contains('kb-on')); cv.focus(); });
+})();
 $('#fsBtn').addEventListener('click', () => {
   const el = $('#cwrap'), d = document, on = d.fullscreenElement || d.webkitFullscreenElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen, ex = d.exitFullscreen || d.webkitExitFullscreen;
