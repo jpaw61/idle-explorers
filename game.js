@@ -229,6 +229,7 @@ let paused = false;
 const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) refreshBotList(); if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
+  if (e.code === 'KeyK' && !e.repeat && matchMedia('(pointer:coarse)').matches) secretTapK();
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
   if (peek) { if (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'KeyP' || e.code === peek.code) closePeek(); else if (PEEK[e.code] && superVision()) openPeek(e.code); return; }
   if (tpOpen) { if (['Escape', 'KeyK', 'KeyL', 'KeyP'].includes(e.code)) closeTeleport(); else if (!typing(e)) { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } return; }
@@ -936,6 +937,9 @@ function toggleInfinity() { if (S.tmBackup == null) { S.tmBackup = S.points; S.p
 /* Secret menu: open the pause menu (P) and press Z X C V B N M in a row */
 const SECRET = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM']; let secSeq = [];
 function secretRender() { const b = $('#secInf'); if (b) b.textContent = S.tmBackup != null ? 'Infinite points: ON (tap to turn off)' : 'Infinite points: OFF (tap to turn on)'; const n = $('#secNight'); if (n) n.textContent = isNight ? 'Change to day' : 'Change to night'; }
+// On touch screens: tap the on-screen K five times (within 3 seconds) to open the pause menu with the secret menu showing
+let kHits = [];
+function secretTapK() { const t = performance.now(); kHits = kHits.filter(x => t - x < 3000); kHits.push(t); if (kHits.length >= 5) { kHits = []; if (!paused && !game && !modal && !mapOpen && !tpOpen) setPause(true); $('#secret').style.display = ''; secretRender(); } }
 function secretKey(code) { secSeq.push(code); secSeq = secSeq.slice(-SECRET.length); if (secSeq.join() === SECRET.join()) { secSeq = []; const c = $('#secret'); c.style.display = c.style.display === 'none' ? '' : 'none'; secretRender(); } }
 function sayPhrase(i) {
   me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5;
