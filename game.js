@@ -995,10 +995,13 @@ function musicNote() { const el = $('#nowplay'); if (!el) return; if (!musicAllo
 MUSIC.onchange = musicNote;
 setInterval(() => { if (!musicAllowed() && MUSIC.on) MUSIC.stop(); musicNote(); }, 500);
 /* ---- Electric Blue power: "super vision" = smoother, richer graphics ---- */
+const bloomC = document.createElement('canvas'); bloomC.width = 240; bloomC.height = 150; const bloomX = bloomC.getContext('2d');
 const superVision = () => S.color === '#00b3ff' && !!S.owned['col_#00b3ff'];
 function gfxPost() {
   if (!superVision()) return;
   const c = mainCtx; c.save();
+  bloomX.clearRect(0, 0, 240, 150); bloomX.drawImage(cv, 0, 0, 240, 150); // soft bloom: a small blurred copy added back on top
+  c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.38; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; if ('filter' in c) c.filter = 'blur(4px)'; c.drawImage(bloomC, 0, 0, W, H); c.filter = 'none'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   const v = c.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 0.95); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(8,18,60,0.38)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
   c.globalCompositeOperation = 'screen'; const l = c.createLinearGradient(0, 0, 0, H); l.addColorStop(0, 'rgba(130,205,255,0.16)'); l.addColorStop(1, 'rgba(255,190,140,0.07)'); c.fillStyle = l; c.fillRect(0, 0, W, H);
   c.restore();
@@ -1022,7 +1025,7 @@ function peekUpdate() {
   if (shop) pkx.drawImage(pkoff, 240, 0, 480, 300, 0, 0, W, H); else pkx.drawImage(pkoff, 0, 0);
   pkx.fillStyle = '#000c'; pkx.fillRect(14, 12, 640, 34); pkx.font = 'bold 15px "Trebuchet MS", sans-serif'; pkx.textAlign = 'left'; pkx.textBaseline = 'middle'; pkx.fillStyle = '#00b3ff'; pkx.fillText('\u25C9 SUPER VISION  ' + peek.label + (shop ? ' entrance' : '') + (peek.who.length ? '  \u00B7  here: ' + peek.who.join(', ') : '  \u00B7  nobody here right now'), 26, 29);
 }
-function gfxApply() { const on = superVision(); cv.style.imageRendering = on ? 'auto' : ''; cv.style.filter = on ? 'saturate(1.2) contrast(1.07) brightness(1.04)' : ''; }
+function gfxApply() { const on = superVision(); cv.style.imageRendering = on ? 'auto' : ''; cv.style.filter = on ? 'saturate(1.25) contrast(1.08) brightness(1.03)' : ''; }
 setInterval(gfxApply, 400);
 /* ---------------- Game plumbing ---------------- */
 function startGame(g) { game = g; keys = {}; $('#quitBtn').style.display = 'block'; g.init && g.init(); }
