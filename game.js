@@ -1070,6 +1070,8 @@ const ACTS_GOOD = ['chasing a high score', 'collecting shells', 'opening chests'
 const ACTS_BAD = ['losing a minigame', 'wandering lost', 'popping its bubble', 'just standing around', 'running out of lives', 'missing every pitch'];
 const botActs = b => b.good ? ACTS_GOOD : ACTS_BAD;
 let bsOpen = null; const bsc = $('#bsc'), bsx = bsc.getContext('2d');
+$('#tmAdd').addEventListener('click', () => { S.points += 5e9; save(); renderBoosts(); toast('Test mode: +5,000 million points'); });
+$('#tmReset').addEventListener('click', () => { S.points = 20000; save(); renderBoosts(); toast('Points set back to 20,000'); });
 function refreshBotList() {
   const el = $('#botlist'); el.innerHTML = '';
   if (!bots.length) { el.textContent = 'No bots yet. Press "Spawn a bot" in the Controls below first.'; return; }
