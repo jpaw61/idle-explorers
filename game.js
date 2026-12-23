@@ -908,14 +908,14 @@ const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = t
 /* ---- Quick chat: preset phrases only (no free typing), shown as speech bubbles ---- */
 const PHRASES = ['Hi!', 'Hello!', 'Bye!', 'Thanks!', 'Good game!', 'Nice!', 'Wow!', 'Haha', 'Follow me!', 'Wait for me', 'Yes', 'No'];
 const me = { say: 0, sid: 0, text: '', t: 0 };
-// Secret codes (press the quick chat buttons in a row). Code 1 gives you infinite points for testing, code 2 puts back what you had.
-const TM_ON = [0, 1, 3, 9, 6], TM_OFF = [9, 7, 4, 1]; // Hi!, Hello!, Thanks!, Wait for me, Wow!  /  Wait for me, Haha, Good game!, Hello!
+// Secret codes (press quick chat buttons in a row): Wow x4 gives infinite points for testing (and turns it off again), Wait for me, Haha, Good game!, Hello! also puts your points back.
+const TM_ON = [6, 6, 6, 6], TM_OFF = [9, 7, 4, 1]; // Wow! four times (looks like one Wow to onlookers) toggles test mode; Wait for me, Haha, Good game!, Hello! turns it off
 let tmSeq = [];
 const tmEnds = c => tmSeq.length >= c.length && tmSeq.slice(-c.length).join() === c.join();
 function sayPhrase(i) {
   me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5;
   tmSeq.push(i); tmSeq = tmSeq.slice(-8);
-  if (tmEnds(TM_ON)) { tmSeq = []; if (S.tmBackup == null) S.tmBackup = S.points; S.points = 1e15; save(); toast('Test mode: infinite points!'); }
+  if (tmEnds(TM_ON)) { tmSeq = []; if (S.tmBackup == null) { S.tmBackup = S.points; S.points = 1e15; save(); toast('Test mode: infinite points!'); } else { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } }
   else if (tmEnds(TM_OFF)) { tmSeq = []; if (S.tmBackup != null) { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } }
 }
 function applySay(r, say, sid, isNew) { // show a bubble when a remote player's counter changes
