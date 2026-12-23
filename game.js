@@ -132,7 +132,7 @@ function closeModal() { modal = null; $('#modal').classList.remove('open'); }
 function renderModal() {
   const box = $('#modal .box');
   let h = '<div class="tabs">';
-  if (atShop) h += `<button data-tab="upgrades" class="${modal === 'upgrades' ? 'cur' : ''}">Upgrades</button><button data-tab="buy" class="${modal === 'buy' ? 'cur' : ''}">Items</button><button data-tab="sell" class="${modal === 'sell' ? 'cur' : ''}">Sell</button>`;
+  if (atShop) h += `<button data-tab="upgrades" class="${modal === 'upgrades' ? 'cur' : ''}">Upgrades</button><button data-tab="buy" class="${modal === 'buy' ? 'cur' : ''}">Clothing</button><button data-tab="sell" class="${modal === 'sell' ? 'cur' : ''}">Sell</button>`;
   h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${Math.floor(S.points).toLocaleString()} pts</b> <button data-close="1">Close (Q)</button></div>`;
   if (modal === 'buy' || modal === 'upgrades') {
     const kind = modal === 'upgrades' ? 'boost' : 'cos';
