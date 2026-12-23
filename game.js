@@ -585,6 +585,7 @@ setInterval(() => {
 }, 400);
 function bedSleep(cx, cy) {
   if (P.sleep) { P.sleep = false; toast('You get out of bed'); return; }
+  if (S.sick) { S.sick = false; S.sickClock = 0; toast('You slept in your bed and feel all better!'); }
   couchN = 0; // a proper sleep in the bed takes away the couch tiredness
   P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; dayT = 0; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
 }
@@ -775,9 +776,15 @@ const SC = {
   },
 };
 
+const pukes = []; let pukeT = 0;
 let passOut = 0, couchT = 0, couchN = 0, dayT = 0; // dayT: seconds into the current day or night (each lasts 3 minutes)
 function updateWorld(dt) {
   tNow += dt; P.t += dt; portalCd -= dt; if (mapOpen) return;
+  // sickness: after 10 game days (1 hour of play) you get sick and throw up once a game day (6 min) until you sleep in your bed
+  S.sickClock = (+S.sickClock || 0) + dt;
+  if (!S.sick && S.sickClock >= 3600) { S.sick = true; S.sickClock = 0; pukeT = 0; toast('You feel sick... sleep in your bed to get better'); save(); }
+  if (S.sick) { pukeT += dt; if (pukeT >= 360) { pukeT = 0; pukes.push({ x: P.x + 18, y: P.y + 10, s: scene, t: 0 }); toast('Blegh! You threw up \uD83E\uDD22'); } }
+  for (let i = pukes.length - 1; i >= 0; i--) { pukes[i].t += dt; if (pukes[i].t > 25) pukes.splice(i, 1); }
   dayT += dt; if (dayT >= 180) { dayT = 0; isNight = !isNight; toast(isNight ? 'Night is falling...' : 'The sun comes up!'); }
   const sc = SC[scene];
   if (!modal) {
@@ -893,6 +900,7 @@ function drawSleeper() {
 function drawWorld() {
   const sc = SC[scene]; sc.draw();
   const ents = [{ y: P.y, f: () => { if (P.sleep) drawSleeper(); else drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); drawBubble(me.text, P.x, P.y - (S.name ? 66 : 48), me.t); } }];
+  pukes.forEach(q => { if (q.s === scene) ents.push({ y: q.y - 20, f: () => { const a = Math.max(0, Math.min(1, (25 - q.t) / 5)); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#8fbf3a'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 22, 9, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#b6dd5c'; ctx.beginPath(); ctx.ellipse(q.x - 6, q.y - 2, 9, 4, 0, 0, 7); ctx.fill(); ctx.restore(); } }); });
   bots.forEach(b => { if (b.scene === scene) ents.push({ y: b.y, f: () => {
     drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look });
     shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2);
