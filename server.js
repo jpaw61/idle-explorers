@@ -58,6 +58,7 @@ wss.on('connection', ws => {
     if ('house' in m) p.house = m.house && typeof m.house === 'object' && ['hub', 'forest', 'beach'].includes(m.house.s) ? { s: m.house.s, x: num(m.house.x, 0, 960, 480), y: num(m.house.y, 0, 600, 300) } : null;
     if (Array.isArray(m.hf)) p.hf = m.hf.slice(0, 40).filter(a => Array.isArray(a)).map(a => [Math.floor(num(a[0], 0, 15, 0)), Math.round(num(a[1], 0, 960, 0)), Math.round(num(a[2], 0, 600, 0)), a[3] ? 1 : 0, Math.floor(num(a[4], 0, 3, 0))]);
     p.room = typeof m.room === 'string' && /^[A-Z0-9]{4,10}$/.test(m.room) ? m.room : ''; // friends lobby code ('' = public)
+    p.zz = m.zz ? 1 : 0; p.clk = Array.isArray(m.clk) ? [num(m.clk[0], 0, 360000, 0), num(m.clk[1], 0, 4e12, 0)] : [0, 0]; // asleep flag and day/night clock
     p.rps = m.rps && typeof m.rps === 'object' && typeof m.rps.to === 'string' && /^[a-z0-9]{1,12}$/.test(m.rps.to) ? { to: m.rps.to, n: Math.floor(num(m.rps.n, 0, 999999, 0)), st: Math.floor(num(m.rps.st, 1, 3, 1)), pk: Math.floor(num(m.rps.pk, -1, 2, -1)) } : null; // rock paper scissors state
     p.rv = typeof m.rv === 'string' && /^[a-z0-9]{1,12}$/.test(m.rv) ? m.rv : ''; // id of a downed player this one is reviving right now
     p.eq = eq; p.last = now;
@@ -76,7 +77,8 @@ setInterval(() => {
     const same = list.filter(p => p.id !== me.id && (p.room || '') === (me.room || ''));
     const h = same.filter(p => p.pid && p.house && p.house.s === me.scene).map(p => [p.pid, p.name, p.house.s, p.house.x, p.house.y]); // houses standing in my area
     const vm = /^house2?:([a-z0-9]{8})$/.exec(me.scene), owner = vm && same.find(p => p.pid === vm[1]);
-    ws.send(JSON.stringify({ t: 's', n: list.length, o, h, hf: owner ? { pid: owner.pid, fl: owner.hf || [] } : undefined }));
+    const w = same.map(p => [p.zz | 0, Math.round((p.clk || [0, 0])[0]), Math.round((p.clk || [0, 0])[1])]); // everyone else in the lobby: asleep? and their clock
+    ws.send(JSON.stringify({ t: 's', n: list.length, o, h, w, hf: owner ? { pid: owner.pid, fl: owner.hf || [] } : undefined }));
   }
 }, 100);
 

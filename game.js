@@ -630,11 +630,15 @@ setInterval(() => {
   const st = houseSite(scene);
   if (st && Math.hypot(P.x - st.x, P.y - st.y) < 125) { housePrompted = true; houseOffer = { s: scene, x: st.x, y: st.y }; openModal('house', false); }
 }, 400);
+function sleepToast() {
+  if (!isNight) { toast('Zzz... you take a nap (you can only skip the night at night)'); return; }
+  const c = sleepCount(); toast(c.asleep >= c.need ? 'Zzz...' : 'Zzz... ' + c.asleep + ' of ' + c.need + ' players asleep. The night is skipped when ' + c.need + ' are asleep');
+}
 function bedSleep(cx, cy) {
   if (P.sleep) { P.sleep = false; toast('You get out of bed'); return; }
   if (S.sick) { S.sick = false; S.sickClock = 0; toast('You slept in your bed and feel all better!'); }
   restWasher(); couchN = 0; // a proper sleep in the bed takes away the couch tiredness
-  P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; dayT = 0; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
+  P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; P.zz = true; sleepToast();
 }
 const HOUSE_STAIRS = [790, 100, 140, 150];
 // each piece of furniture: size of its footprint and how to draw it (local coordinates, top-left of the footprint = 0,0)
@@ -892,7 +896,7 @@ let downT = 0;
 function losePoints() { if (S.tmBackup == null) S.points = Math.max(0, S.points - 100); toast('You lost 100 AFK points'); save(); }
 function gotRevived() { if (!P.dead || downT <= 0) return; downT = 0; P.dead = false; invuln = 5; toast('A friend revived you! No points lost'); }
 function startDeath() { // alone: you lose 100 points and wake in your bed. With other players nearby they have 25 seconds to revive you
-  P.dead = true; P.sit = false; P.sleep = false; P.moving = false; keys = {}; deadT = 0; monsters.length = 0;
+  P.dead = true; P.zz = false; P.sit = false; P.sleep = false; P.moving = false; keys = {}; deadT = 0; monsters.length = 0;
   if (remotes.size > 0) { downT = 25; toast('You are down! Another player can revive you (25 seconds)'); } else { losePoints(); deathFx = { ph: 'out', t: 0 }; }
 }
 function respawnInBed() { // you wake up in your own bed (or at the plaza if you have no bed yet)
@@ -926,7 +930,7 @@ function updateWorld(dt) {
   if (!S.sick && S.sickClock >= 3600) { S.sick = true; S.sickClock = 0; pukeT = 0; toast('You feel sick... sleep in your bed to get better'); save(); }
   if (S.sick) { pukeT += dt; if (pukeT >= 360) { pukeT = 0; pukes.push({ x: P.x + 18, y: P.y + 10, s: scene, t: 0 }); toast('Blegh! You threw up \uD83E\uDD22'); } }
   for (let i = pukes.length - 1; i >= 0; i--) { pukes[i].t += dt; if (pukes[i].t > 25) pukes.splice(i, 1); }
-  dayT += dt; if (dayT >= 180) { dayT = 0; isNight = !isNight; toast(isNight ? 'Night is falling...' : 'The sun comes up!'); }
+  worldTick();
   const sc = SC[scene];
   if (!modal) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -936,7 +940,7 @@ function updateWorld(dt) {
     if (passOut > 0) { vx = 0; vy = 0; passOut -= dt; if (passOut <= 0) { P.sleep = false; toast('You wake up, feeling rested'); } }
     else if (P.sit && P.couch) { // napping on the couch: day and night flip 3 times, then you pass out
       couchT += dt;
-      if (couchT >= 4) { couchT = 0; couchN++; isNight = !isNight; dayT = 0; if (couchN >= 3) { couchN = 0; restWasher(); P.sit = false; P.couch = false; P.sleep = true; P.moving = false; passOut = 7; toast('You are SO tired... you fall fast asleep on the floor! Zzz'); } else toast((isNight ? 'Zzz... night falls' : 'Zzz... morning') + ' \u2014 getting tired (' + couchN + '/3)'); }
+      if (couchT >= 4) { couchT = 0; couchN++; if (couchN >= 3) { couchN = 0; restWasher(); P.sit = false; P.couch = false; P.sleep = true; P.zz = true; P.moving = false; passOut = 7; toast('You are SO tired... you fall fast asleep on the floor! Zzz'); } else toast('Zzz... getting tired (' + couchN + '/3)'); }
     }
     if (vx || vy) { P.sit = false; P.sleep = false; P.couch = false; }
     P.moving = !!(vx || vy) && !P.sit && !P.sleep;
@@ -1187,9 +1191,10 @@ function relayPublish(o) {
 }
 function relayPeer(o) { // everything arriving from the relay is untrusted: validate and clamp it
   if (!o || typeof o.id !== 'string' || o.id === myId || o.id.length > 12 || !/^[a-z0-9]+$/.test(o.id)) return;
-  if (o.gone) { peers.delete(o.id); remotes.delete(o.id); return; }
+  if (o.gone) { peers.delete(o.id); remotes.delete(o.id); relayInfo.delete(o.id); return; }
   if (!peers.has(o.id) && peers.size >= 60) return;
   peers.set(o.id, Date.now());
+  relayInfo.set(o.id, { zz: o.zz ? 1 : 0, off: Array.isArray(o.clk) && isFinite(+o.clk[0]) ? clamp(+o.clk[0], 0, 360000) : 0, ts: Array.isArray(o.clk) && isFinite(+o.clk[1]) ? clamp(Math.floor(+o.clk[1]), 0, 4e12) : 0, t: Date.now() });
   if (typeof o.pid === 'string' && /^[a-z0-9]{8}$/.test(o.pid) && o.pid !== S.pid) { // remember this player's house (it may be in another room)
     const hh = o.house && typeof o.house === 'object' && ['hub', 'forest', 'beach'].includes(o.house.s) ? { s: o.house.s, x: clamp(+o.house.x || 0, 0, W), y: clamp(+o.house.y || 0, 0, H) } : null;
     const nm = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
@@ -1222,6 +1227,7 @@ function netConnect() {
     if (d.t === 'hello') { serverId = String(d.id); return; } // the id the Node server gave us
     if (d.t !== 's') return;
     if (Array.isArray(d.h)) for (const [pid, nm, hs, hx, hy] of d.h) { if (typeof pid !== 'string' || pid === S.pid) continue; let v = housesSeen.get(pid); if (!v) { v = { pid, fl: [] }; housesSeen.set(pid, v); } v.name = String(nm || '').slice(0, 16); v.h = { s: hs, x: clamp(+hx || 0, 0, W), y: clamp(+hy || 0, 0, H) }; v.t = Date.now(); }
+    if (Array.isArray(d.w)) { srvW = d.w.slice(0, 100).map(a => [a && a[0] ? 1 : 0, +(a && a[1]) || 0, +(a && a[2]) || 0]); srvWt = Date.now(); }
     if (d.hf && visiting && d.hf.pid === visiting.pid) visiting.fl = decodeFl(d.hf.fl);
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
@@ -1236,7 +1242,7 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ rps: rpsOut(), say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
+const posMsg = () => ({ zz: iSleep() ? 1 : 0, clk: [Math.round(clkOff * 1000), clkTs], rps: rpsOut(), say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
 let reviveTarget = '', reviveUntil = 0, hfAt = 0;
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
@@ -1580,12 +1586,34 @@ function gfxApply() { const on = superVision(); cv.style.imageRendering = on ? '
 setInterval(gfxApply, 400);
 /* ---- Sleeping bag: press B to sleep anywhere. Each time you go to sleep, day turns into night (or night into day). ---- */
 let isNight = false, nightLevel = 0;
+/* ---- Shared day/night clock: everyone in a lobby sees the same time of day.
+   Sleeping works like Minecraft: the night is skipped once enough players are asleep (1 player: just you, 2 players: both, 3 or more: any 3). ---- */
+let clkOff = 0, clkTs = 0, clkInit = false; // clkOff: seconds added to the wall clock; clkTs: when it was last changed (the newest change wins)
+const dayPhase = () => (Date.now() / 1000 + clkOff) % 360; // 0-180 day, 180-360 night
+const setClock = phase => { clkOff = (((phase - (Date.now() / 1000) % 360) % 360) + 360) % 360; clkTs = Date.now(); };
+let srvW = [], srvWt = 0; // other players in the lobby as the Node server reports them: [asleep, clock offset in ms, clock stamp]
+const relayInfo = new Map(); // same thing through the public relay: id -> { zz, off, ts, t }
+const lobbyOthers = () => { if (useRelay) { const now = Date.now(), a = []; for (const [id, v] of relayInfo) { if (now - v.t > 6000) relayInfo.delete(id); else a.push([v.zz, v.off, v.ts]); } return a; } return Date.now() - srvWt < 3000 ? srvW : []; };
+const iSleep = () => !!(P.sleep && P.zz && !P.dead && !deathFx);
+const sleepCount = () => { const o = lobbyOthers(), total = o.length + 1; return { total, need: Math.min(total, 3), asleep: (iSleep() ? 1 : 0) + o.filter(x => x[0]).length }; };
+function worldTick() {
+  const others = lobbyOthers(), now = Date.now();
+  for (const [, off, ts] of others) if (ts > clkTs && ts <= now + 60000) { clkOff = off / 1000; clkTs = ts; }
+  let night = dayPhase() >= 180, skipped = false;
+  if (clkInit && night) { const c = sleepCount(); if (c.asleep >= c.need) { setClock(0); night = false; skipped = true; } }
+  if (!clkInit) { clkInit = true; isNight = night; nightLevel = night ? 1 : 0; lastNight = night; return; }
+  if (night !== isNight) {
+    isNight = night;
+    if (!isNight && iSleep()) { P.sleep = false; passOut = 0; } // morning: everybody wakes up
+    toast(isNight ? 'Night is falling...' : skipped ? 'Everyone slept. Good morning!' : 'The sun comes up!');
+  }
+}
 function toggleSleep() {
   if (P.sleep) { P.sleep = false; toast('You wake up and crawl out of the sleeping bag'); return; }
   if (!S.owned.sleepbag) return toast('You need a Sleeping Bag (shop > Items)');
   const pl = plushes(); if (!pl.length) return toast('You need a stuffed animal to sleep (shop > Items)');
   if (!pl.some(x => x[0] === S.plush)) S.plush = pl[0][0];
-  restWasher(); P.sleep = true; P.sit = false; P.moving = false; isNight = !isNight; dayT = 0; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
+  restWasher(); P.sleep = true; P.zz = true; P.sit = false; P.moving = false; sleepToast();
 }
 function drawNight(dt) {
   nightLevel += ((isNight ? 1 : 0) - nightLevel) * Math.min(1, dt * 1.6); if (nightLevel < 0.01) return;
@@ -1952,7 +1980,7 @@ $('#secBuy').addEventListener('click', () => {
   S.owned.axe = S.owned.cleaner = S.owned.phone = true; WEAPONS.forEach(w => { S.owned['w_' + w[0]] = true; }); if (!S.weapon) S.weapon = 'sword'; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
   save(); renderBoosts(); renderInv(); toast('Bought everything in the shop!');
 });
-$('#secNight').addEventListener('click', () => { isNight = !isNight; dayT = 0; secretRender(); });
+$('#secNight').addEventListener('click', () => { setClock(isNight ? 0 : 180); isNight = !isNight; secretRender(); });
 $('#secDie').addEventListener('click', () => { setPause(false); P.dead = true; P.sit = false; P.sleep = false; P.moving = false; toast('You lie down on the ground... press G to get up'); });
 $('#secDirty').addEventListener('click', () => { ['hat', 'glasses', 'shirt', 'skin'].forEach(sl => { const id = S.eq[sl]; if (id) { S.dirty[id] = true; delete S.cleanDays[id]; } }); save(); toast('The clothes you are wearing are dirty!'); });
 $('#secSick').addEventListener('click', () => { S.sick = true; S.sickClock = 0; pukeT = 0; save(); toast('You feel sick... sleep in your bed to get better'); });
