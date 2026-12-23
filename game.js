@@ -52,7 +52,8 @@ const fmtPts = n => S.tmBackup != null ? '\u221E' : Math.floor(n).toLocaleString
 const TREES_OK = h => ['hub', 'forest', 'beach'].includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.brush = true; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); S.furn = S.furn && typeof S.furn === 'object' ? S.furn : {}; S.furnPos = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in S.furnPos) if (!S.furn[k] || !Array.isArray(S.furnPos[k])) delete S.furnPos[k]; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
+S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.brush = true; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
+S.fl = S.fl.filter(f => f && typeof f.id === 'string' && (f.pos == null || Array.isArray(f.pos))).slice(0, 200); const furnCount = id => S.fl.filter(f => f.id === id).length; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
@@ -175,12 +176,12 @@ function renderModal() {
       return `<div class="row"><div class="nm">${x[2] ? x[2] + ' ' : '\uD83D\uDECF\uFE0F '}${x[1]}${own ? ' <span class="tag">owned</span>' : ''}<small>${x[4]}</small></div>${btn}</div>`;
     }).join('');
   } else if (modal === 'place') {
-    const mine = FURN.filter(f => S.furn[f[0]]);
-    h += '<div class="empty" style="padding-bottom:6px">Pick a piece, then place it anywhere you want in the house. Put it where there is room. If it overlaps something you get a big red cross.</div>' + (mine.length ? mine.map(f => { const pp = S.furnPos[f[0]]; return `<div class="row"><div class="nm">${f[2]} ${f[1]}<small>${pp ? 'Placed ' + (pp[2] === 'house2' ? 'upstairs' : 'downstairs') : 'In storage'}</small></div><span><button data-fplace="${f[0]}">${pp ? 'Move' : 'Place'}</button>${pp ? ` <button data-fstore="${f[0]}">Put away</button>` : ''}</span></div>`; }).join('') : '<div class="empty">You have no furniture yet. Buy some in the shop (Furniture tab).</div>');
+    const mine = S.fl.map((o, k) => [o, k]);
+    h += '<div class="empty" style="padding-bottom:6px">Pick a piece, then place it anywhere you want in the house. Put it where there is room. If it overlaps something you get a big red cross.</div>' + (mine.length ? mine.map(([o, k]) => { const f = FURN.find(z => z[0] === o.id), pp = o.pos; return `<div class="row"><div class="nm">${f[2]} ${f[1]}<small>${pp ? 'Placed ' + (pp[2] === 'house2' ? 'upstairs' : 'downstairs') : 'In storage'}</small></div><span><button data-fplace="${k}">${pp ? 'Move' : 'Place'}</button>${pp ? ` <button data-fstore="${k}">Put away</button>` : ''}</span></div>`; }).join('') : '<div class="empty">You have no furniture yet. Buy some in the shop (Furniture tab).</div>');
   } else if (modal === 'house') {
     h += `<div class="empty" style="padding:8px 0 12px">You cleared some space. Build a nice, cozy two-story house here for ${HOUSE_COST} points?<br>If you say not now, it asks again next time you come back to this spot.</div><div class="row"><div class="nm">\uD83C\uDFE0 Cozy House<small>Two floors. Buy furniture in the shop's Furniture tab to fill it.</small></div><button data-housebuild="1" ${S.points < HOUSE_COST ? 'disabled' : ''}>Build it (${HOUSE_COST} pts)</button></div>`;
   } else if (modal === 'furn') {
-    h += `<div class="empty" style="padding-bottom:6px">${S.house ? 'Your house starts empty. Buy furniture here, then press X inside your house to place it anywhere you want.' : 'Build a house first (buy the Axe in the Items tab, chop a few trees together and say yes to building). Furniture you buy now will be waiting. Press X inside the house to place it.'}</div>` + FURN.map(f => `<div class="row"><div class="nm">${f[2]} ${f[1]}${S.furn[f[0]] ? ' <span class="tag">owned</span>' : ''}<small>${f[4]}</small></div><button data-fbuy="${f[0]}" ${S.furn[f[0]] || S.points < f[3] ? 'disabled' : ''}>${S.furn[f[0]] ? 'Owned' : f[3] + ' pts'}</button></div>`).join('');
+    h += `<div class="empty" style="padding-bottom:6px">${S.house ? 'Your house starts empty. Buy furniture here (as many as you like), then press X inside your house to place it anywhere you want.' : 'Build a house first (buy the Axe in the Items tab, chop a few trees together and say yes to building). Furniture you buy now will be waiting. Press X inside the house to place it.'}</div>` + FURN.map(f => `<div class="row"><div class="nm">${f[2]} ${f[1]}${furnCount(f[0]) ? ' <span class="tag">you have ' + furnCount(f[0]) + '</span>' : ''}<small>${f[4]}</small></div><button data-fbuy="${f[0]}" ${S.points < f[3] ? 'disabled' : ''}>${f[3]} pts</button></div>`).join('');
   } else if (modal === 'dye') {
     const mine = DYES.concat([RAINBOW]).filter(d => S.dyes[d[0]] > 0);
     h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Needs the Cleaning Brush${S.owned.brush ? ' (you have it, use it as often as you like)' : ' (buy it in the Items tab)'}.</small></div><button data-dyeclear="1" ${S.owned.brush ? '' : 'disabled'}>Clean</button></div>` : '');
@@ -212,9 +213,9 @@ $('#modal').addEventListener('click', e => {
   if (d.phonebuy && !S.owned.phone && S.points >= PHONE_COST) { S.points -= PHONE_COST; S.owned.phone = true; renderInv(); toast('Bought the Phone! Tap it by your items (or press O) to shop online'); }
   if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop trees (press Q next to one)'); }
   if (d.sapbuy && S.points >= SAPLING_COST) { S.points -= SAPLING_COST; S.saplings++; toast('Bought a Sapling'); }
-  if (d.fbuy) { const f = FURN.find(x => x[0] === d.fbuy); if (f && !S.furn[f[0]] && S.points >= f[3]) { S.points -= f[3]; S.furn[f[0]] = true; toast('Bought ' + f[1] + (S.house ? '. Press X in your house to place it' : ' (build a house to place it)')); } }
-  if (d.fplace && S.furn[d.fplace] && (scene === 'house' || scene === 'house2')) { closeModal(); startPlacing(d.fplace); return; }
-  if (d.fstore) { delete S.furnPos[d.fstore]; toast('Put away'); }
+  if (d.fbuy) { const f = FURN.find(x => x[0] === d.fbuy); if (f && S.fl.length < 200 && S.points >= f[3]) { S.points -= f[3]; S.fl.push({ id: f[0], pos: null }); toast('Bought ' + f[1] + (S.house ? '. Press X in your house to place it' : ' (build a house to place it)')); } }
+  if (d.fplace != null && S.fl[+d.fplace] && (scene === 'house' || scene === 'house2')) { closeModal(); startPlacing(+d.fplace); return; }
+  if (d.fstore != null && S.fl[+d.fstore]) { S.fl[+d.fstore].pos = null; toast('Put away'); }
   if (d.housebuild) { const st = houseOffer; if (!S.house && st && st.s === scene && S.points >= HOUSE_COST) { S.points -= HOUSE_COST; S.house = { s: st.s, x: st.x, y: st.y }; const T = TREES[st.s]; T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(st.s)[i] = true; }); toast('Your house is built! Walk to the door and press Q'); } save(); renderBoosts(); return closeModal(); }
   if (d.cleanbuy && !S.owned.brush && S.points >= CLEAN_COST) { S.points -= CLEAN_COST; S.owned.brush = true; toast('Bought the Cleaning Brush'); }
   if (d.dyeclear) { if (S.owned.brush && S.fountain) { S.fountain = null; toast('The fountain water is clean again'); } else if (S.fountain) toast('You need the Cleaning Brush (shop > Items)'); }
@@ -247,6 +248,7 @@ addEventListener('keydown', e => {
   if (paused && !e.repeat) secretKey(e.code);
   if (e.code === 'KeyP' && !e.repeat && !game && !modal && !mapOpen) { setPause(true); return; }
   if (paused) return;
+  if (e.code === 'KeyR' && placing) { if (!e.repeat) { placing.rot = (placing.rot + 1) & 3; } return; }
   if (PEEK[e.code] && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) openPeek(e.code); else if (S.owned['col_#00b3ff']) toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
   if (e.code === 'KeyO' && !e.repeat && !game && !modal && !mapOpen) { if (S.owned.phone) openModal('buy', true); else toast('Buy the Phone in the shop (Items) to shop online'); return; }
   if (e.code === 'KeyB' && !e.repeat && !game && !modal && !mapOpen) { toggleSleep(); return; }
@@ -319,7 +321,7 @@ $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus();
   const gap = '<button class="vk gap" tabindex="-1"></button>';
   box.innerHTML =
     `<div class="vkc three">${gap}${key('KeyW', 'W')}${gap}${key('KeyA', 'A')}${key('KeyS', 'S')}${key('KeyD', 'D')}</div>` +
-    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}${key('KeyO', 'O', '', 'phone')}${key('KeyG', 'G', '', 'get up')}` +
+    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}${key('KeyO', 'O', '', 'phone')}${key('KeyG', 'G', '', 'get up')}${key('KeyR', 'R', '', 'rotate')}` +
     `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Space', 'Space', 'wide3')}</div>` +
     `<div class="vkc three">${gap}${key('ArrowUp', '\u2191')}${gap}${key('ArrowLeft', '\u2190')}${key('ArrowDown', '\u2193')}${key('ArrowRight', '\u2192')}</div>`;
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true }));
@@ -610,29 +612,32 @@ const FDEF = {
   bed: { w: 205, h: 118, draw(c) { rect(0, 0, 205, 118, '#8b5a2b'); rect(8, 8, 189, 102, '#fff'); rect(8, 50, 189, 60, '#e06b8b'); rect(16, 16, 50, 28, '#dfe9ff'); c.strokeStyle = '#5a3a1a'; c.lineWidth = 3; c.strokeRect(0, 0, 205, 118); } },
   decor: { w: 70, h: 112, draw(c) { c.strokeStyle = '#7a5a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(12, 70); c.lineTo(4, 110); c.moveTo(58, 70); c.lineTo(66, 110); c.moveTo(35, 70); c.lineTo(35, 100); c.stroke(); rect(5, 0, 60, 72, '#7a5a3a'); const g = c.createLinearGradient(10, 5, 60, 65); g.addColorStop(0, '#ff8fb1'); g.addColorStop(0.5, '#ffd86b'); g.addColorStop(1, '#6bc4ff'); c.fillStyle = g; c.fillRect(10, 5, 50, 62); c.fillStyle = '#fff8'; c.beginPath(); c.arc(35, 36, 12 + Math.sin(tNow * 2) * 2, 0, 7); c.fill(); for (let i = 0; i < 5; i++) { c.fillStyle = 'hsl(' + ((i * 70 + tNow * 80) % 360) + ',90%,65%)'; c.beginPath(); c.arc(12 + i * 12.5, 76, 4, 0, 7); c.fill(); } } },
 };
-const placedIn = fl => FURN.filter(f => S.furn[f[0]] && S.furnPos[f[0]] && S.furnPos[f[0]][2] === fl).map(f => { const d = FDEF[f[0]], pos = S.furnPos[f[0]]; return { id: f[0], d, cx: pos[0], cy: pos[1], x: pos[0] - d.w / 2, y: pos[1] - d.h / 2 }; });
-const furnRect = (id, x, y) => [x - FDEF[id].w / 2, y - FDEF[id].h / 2, FDEF[id].w, FDEF[id].h];
+const fdim = (id, rot) => rot & 1 ? [FDEF[id].h, FDEF[id].w] : [FDEF[id].w, FDEF[id].h];
+function drawFurn(c, id, rot) { const b = FDEF[id], d = fdim(id, rot); c.save(); c.translate(d[0] / 2, d[1] / 2); c.rotate(rot * Math.PI / 2); c.translate(-b.w / 2, -b.h / 2); b.draw(c); c.restore(); } // c is at the top-left corner of the rotated footprint
+const placedIn = fl => S.fl.map((o, k) => [o, k]).filter(([o]) => o.pos && o.pos[2] === fl && FDEF[o.id]).map(([o, k]) => { const id = o.id, pos = o.pos, rot = (pos[3] | 0) & 3, dm = fdim(id, rot); return { k, id, d: { w: dm[0], h: dm[1], draw: c => drawFurn(c, id, rot) }, cx: pos[0], cy: pos[1], x: pos[0] - dm[0] / 2, y: pos[1] - dm[1] / 2 }; });
+const furnRect = (id, x, y, rot) => { const d = fdim(id, rot | 0); return [x - d[0] / 2, y - d[1] / 2, d[0], d[1]]; };
 const hit2 = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
-function furnValid(id, x, y) {
-  const r = furnRect(id, x, y); if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > W || r[1] + r[3] > H || r[1] + r[3] < 204) return false;
+function furnValid(k, x, y, rot) {
+  const id = S.fl[k].id;
+  const r = furnRect(id, x, y, rot); if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > W || r[1] + r[3] > H || r[1] + r[3] < 204) return false;
   if (hit2(r, [786, 86, 148, 168]) || hit2(r, [800, 254, 120, 50])) return false; // the stairs and the spot you arrive on
   if (scene === 'house' && hit2(r, [420, 540, 120, 60])) return false; // the exit door
-  return !placedIn(scene).some(o => o.id !== id && hit2(r, [o.x, o.y, o.d.w, o.d.h]));
+  return !placedIn(scene).some(o => o.k !== k && hit2(r, [o.x, o.y, o.d.w, o.d.h]));
 }
 let placing = null, crossUntil = 0;
-function startPlacing(id) { placing = { id, from: S.furnPos[id] || null }; delete S.furnPos[id]; m.x = P.x; m.y = P.y; crossUntil = 0; toast('Place it anywhere you want! Click or press Q to place it, X to cancel'); }
-function cancelPlace() { if (!placing) return; if (placing.from) S.furnPos[placing.id] = placing.from; placing = null; crossUntil = 0; toast('Cancelled'); save(); }
+function startPlacing(k) { const o = S.fl[k]; placing = { k, id: o.id, from: o.pos, rot: o.pos ? (o.pos[3] | 0) & 3 : 0 }; o.pos = null; m.x = P.x; m.y = P.y; crossUntil = 0; toast('Place it anywhere you want! Click or press Q to place it, R to turn it, X to cancel'); }
+function cancelPlace() { if (!placing) return; if (placing.from && S.fl[placing.k]) S.fl[placing.k].pos = placing.from; placing = null; crossUntil = 0; toast('Cancelled'); save(); }
 function tryPlace() {
   if (!placing) return; const x = Math.round(m.x), y = Math.round(m.y);
-  if (furnValid(placing.id, x, y)) { S.furnPos[placing.id] = [x, y, scene]; placing = null; crossUntil = 0; save(); toast('Placed!'); }
+  if (furnValid(placing.k, x, y, placing.rot)) { S.fl[placing.k].pos = [x, y, scene, placing.rot]; placing = null; crossUntil = 0; save(); toast('Placed!'); }
   else { crossUntil = tNow + 5; toast("You can't put it there, it's overlapping something!"); }
 }
 function drawPlaceOverlay() {
   if (!placing) { if (crossUntil > tNow) crossUntil = 0; return; }
-  const c = ctx, id = placing.id, d = FDEF[id], x = Math.round(m.x), y = Math.round(m.y), ok = furnValid(id, x, y), r = furnRect(id, x, y);
-  c.save(); c.globalAlpha = 0.65; c.translate(r[0], r[1]); d.draw(c); c.restore();
+  const c = ctx, id = placing.id, x = Math.round(m.x), y = Math.round(m.y), ok = furnValid(placing.k, x, y, placing.rot), r = furnRect(id, x, y, placing.rot);
+  c.save(); c.globalAlpha = 0.65; c.translate(r[0], r[1]); drawFurn(c, id, placing.rot); c.restore();
   c.save(); c.strokeStyle = ok ? '#35e06a' : '#ff3b3b'; c.lineWidth = 3; c.setLineDash([8, 5]); c.strokeRect(r[0], r[1], r[2], r[3]); c.restore();
-  rr(250, 12, 460, 26, 8, '#000b'); txt('Place it anywhere you want  ·  click or Q = place  ·  X = cancel', 480, 25, 13, '#fff');
+  rr(200, 12, 560, 26, 8, '#000b'); txt('Place it anywhere you want  ·  click or Q = place  ·  R = rotate  ·  X = cancel', 480, 25, 13, '#fff');
   if (crossUntil > tNow) { c.save(); c.globalAlpha = Math.min(1, (crossUntil - tNow) * 1.2) * 0.85; c.strokeStyle = '#e01616'; c.lineWidth = 34; c.lineCap = 'round'; c.beginPath(); c.moveTo(150, 70); c.lineTo(W - 150, H - 70); c.moveTo(W - 150, 70); c.lineTo(150, H - 70); c.stroke(); c.restore(); }
 }
 function houseSolids(up) {
@@ -662,7 +667,7 @@ function drawHouseRoom(up) {
   c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.fillText(up ? 'stairs down' : 'stairs up', 860, 90);
   if (!up) { rect(430, 565, 100, 35, '#6b4a2a'); c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('exit', 480, 588); }
   placedIn(fl).sort((p, q) => p.y + p.d.h - (q.y + q.d.h)).forEach(o => { c.save(); c.translate(o.x, o.y); o.d.draw(c); c.restore(); });
-  if (!Object.keys(S.furn).length) { c.fillStyle = '#fff'; c.font = '15px sans-serif'; c.textAlign = 'center'; c.fillText('An empty house. Buy furniture in the shop (Furniture tab), then press X here to place it.', 400, 330); }
+  if (!S.fl.length) { c.fillStyle = '#fff'; c.font = '15px sans-serif'; c.textAlign = 'center'; c.fillText('An empty house. Buy furniture in the shop (Furniture tab), then press X here to place it.', 400, 330); }
 }
 
 const SC = {
@@ -1657,7 +1662,7 @@ requestAnimationFrame(frame);
 $('#secInf').addEventListener('click', toggleInfinity);
 $('#secBuy').addEventListener('click', () => {
   ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
-  S.owned.axe = S.owned.brush = S.owned.phone = true; FURN.forEach(f => { S.furn[f[0]] = true; }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
+  S.owned.axe = S.owned.brush = S.owned.phone = true; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
   save(); renderBoosts(); renderInv(); toast('Bought everything in the shop!');
 });
 $('#secNight').addEventListener('click', () => { isNight = !isNight; dayT = 0; secretRender(); });
