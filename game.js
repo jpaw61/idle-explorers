@@ -451,7 +451,10 @@ const SC = {
     ],
     solids: [],
     portals: [{ x: 430, y: 575, w: 100, h: 25, to: 'hub', sx: 60, sy: 286 }],
-    inter: [{ x: 480, y: 330, r: 56, label: 'Step up to the plate (Baseball Challenge)', act() { startGame(Baseball()); } }],
+    inter: [
+      { x: 480, y: 340, r: 64, label: 'Play Baseball (Baseball Challenge)', act() { startGame(Baseball()); } },
+      { x: 480, y: 150, r: 50, label: 'Play Baseball (Baseball Challenge)', act() { startGame(Baseball()); } },
+    ],
     draw() {
       rect(0, 0, W, H, '#3f9b45'); rect(0, 0, W, 90, '#6b4a8c');
       for (let i = 0; i < 90; i++) { ctx.fillStyle = ['#ffd23f', '#ff6b6b', '#4dd8ff', '#fff'][i % 4]; ctx.fillRect((i * 37) % W, 20 + ((i * 53) % 60), 6, 6); }
@@ -460,6 +463,10 @@ const SC = {
       ctx.fillStyle = '#4aa84f'; ctx.beginPath(); ctx.moveTo(480, 200); ctx.lineTo(660, 340); ctx.lineTo(480, 480); ctx.lineTo(300, 340); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fff'; [[480, 150], [720, 340], [240, 340]].forEach(b => ctx.fillRect(b[0] - 9, b[1] - 9, 18, 18));
       ctx.beginPath(); ctx.moveTo(470, 330 - 4); ctx.lineTo(490, 326); ctx.lineTo(494, 340); ctx.lineTo(480, 352); ctx.lineTo(466, 340); ctx.closePath(); ctx.fill();
+      for (const b of [[480, 345], [480, 150]]) { // Q spots: stand on the base and press Q to bat
+        const pu = 0.5 + 0.5 * Math.sin(tNow * 3); glow(b[0], b[1], 46 + pu * 8, '#ffe066', 0.55); ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b[0], b[1], 24 + pu * 3, 0, 7); ctx.stroke();
+        rr(b[0] - 50, b[1] - 52 - pu * 3, 100, 24, 12, '#000b', '#ffe066'); txt('Q: Play Baseball', b[0], b[1] - 40 - pu * 3, 12, '#fff');
+      }
     },
   },
 };
