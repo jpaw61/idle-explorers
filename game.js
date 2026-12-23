@@ -24,8 +24,8 @@ const ITEMS = [
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. Rotates in weekly.', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
-const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Gold', '#e6b422'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
-const EXCL = [['Neon Pink', '#ff2bd6', 800], ['Electric Blue', '#00b3ff', 800], ['Blaze Orange', '#ff6a00', 1200], ['Royal Purple', '#6a00ff', 2000], ['Gold Shimmer', 'shimmer', 4000], ['Rainbow', 'rainbow', 8000]]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
+const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
+const EXCL = [['Neon Pink', '#ff2bd6', 800, 'This color has no power yet \u2014 it just makes you look amazing in hot pink.'], ['Electric Blue', '#00b3ff', 800, 'This color has no power yet \u2014 it just makes you look amazing in electric blue.'], ['Blaze Orange', '#ff6a00', 1200, 'This color has no power yet \u2014 it just makes you look amazing in blaze orange.'], ['Royal Purple', '#6a00ff', 2000, 'This color has no power yet \u2014 it just makes you look amazing in royal purple.'], ['Gold', 'shimmer', 4000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 8000, 'This color has no power yet \u2014 it cycles through every color of the rainbow.']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
 const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
 const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
@@ -63,6 +63,8 @@ function economyTick() {
   economyTick(); save();
 })();
 setInterval(() => { economyTick(); }, 1000);
+// Gold Upgrade perk: while worn, every 30 seconds there is a 10% chance of +500 points
+setInterval(() => { if (S.color === 'shimmer' && S.owned.col_shimmer && Math.random() < 0.1) { S.points += 500; save(); toast('Gold luck! +500 points'); } }, 30000);
 setInterval(save, 3000);
 addEventListener('beforeunload', () => { economyTick(); save(); });
 
@@ -131,13 +133,13 @@ function renderModal() {
       if (i.limited) { const l = limitedLeft(); note = l ? ` <span class="tag">LIMITED · ${Math.ceil(l / 36e5)}h left</span>` : ' <span class="tag">SOLD OUT · back soon</span>'; }
       return `<div class="row"><div class="nm">${i.name}${note}<small>${i.desc}</small></div><button data-buy="${i.id}" ${gone || S.points < i.cost ? 'disabled' : ''}>${i.cost} pts</button></div>`;
     });
-    if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>Exclusive blob color${c[1] === 'rainbow' || c[1] === 'shimmer' ? ' (animated)' : ''}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
+    if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'sell') {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">Nothing to sell yet.</div>';
   } else if (modal === 'colors') {
-    const xs = EXCL.map(c => { const own = !!S.owned['col_' + c[1]], cur = S.color === c[1], bg = c[1] === 'rainbow' ? 'linear-gradient(90deg,#f33,#fc3,#3d6,#3bf,#93f)' : c[1] === 'shimmer' ? 'linear-gradient(135deg,#a67c00,#ffe27a,#a67c00)' : c[1]; return `<button class="sw-x ${cur ? 'cur' : ''} ${own ? '' : 'lock'}" data-xcol="${c[1]}" style="background:${bg}"><b>${c[0]}</b><small>${own ? (cur ? 'Equipped' : 'Owned') : '\uD83D\uDD12 In the Shop'}</small></button>`; }).join('');
+    const xs = EXCL.map(c => { const own = !!S.owned['col_' + c[1]], cur = S.color === c[1], bg = c[1] === 'rainbow' ? 'linear-gradient(90deg,#f33,#fc3,#3d6,#3bf,#93f)' : c[1] === 'shimmer' ? 'linear-gradient(135deg,#a67c00,#ffe27a,#a67c00)' : c[1]; return `<button class="sw-x ${cur ? 'cur' : ''} ${own ? '' : 'lock'}" data-xcol="${c[1]}" title="${c[3]}" style="background:${bg}"><b>${c[0]}</b><small>${own ? (cur ? 'Equipped' : 'Owned') : '\uD83D\uDD12 In the Shop'}</small></button>`; }).join('');
     h += '<div class="empty" style="padding-bottom:6px">Pick a color for your blob. The basic colors are free!</div><div class="swatches">' + COLORS.map(c => { const cur = (S.color || COLORS[0][1]) === c[1]; return `<button class="sw-c ${cur ? 'cur' : ''}" data-color="${c[1] === COLORS[0][1] ? '' : c[1]}" style="background:${c[1]}" title="${c[0]}"></button>`; }).join('') + '</div><div class="empty" style="padding:10px 0 6px"><b style="color:var(--acc)">Exclusive colors</b> \u2014 buy them as upgrades in the Shop, yours forever</div><div class="swatches">' + xs + '</div>';
   } else {
     const cos = ITEMS.filter(i => i.kind === 'cos' && S.owned[i.id]);
