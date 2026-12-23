@@ -15,4 +15,4 @@ Opening `index.html` directly works too, in single-player mode.
 
 ## Controls
 
-WASD or arrow keys move, Q interacts, M opens the map (Z/M/Q/Esc closes it), Esc leaves a minigame.
+WASD or arrow keys move, Q interacts, F opens the map (Z/F/Q/Esc closes it), Esc leaves a minigame.

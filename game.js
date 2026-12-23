@@ -131,7 +131,7 @@ addEventListener('keydown', e => {
   tap[e.code] = true;
   if (e.repeat) { keys[e.code] = true; return; }
   if (e.code === 'KeyZ' && mapOpen) { mapOpen = false; return; }
-  if (e.code === 'KeyM' && !game && !modal) { mapOpen = !mapOpen; return; }
+  if (e.code === 'KeyF' && !game && !modal) { mapOpen = !mapOpen; return; }
   keys[e.code] = true;
   if (e.code === 'KeyQ') {
     if (mapOpen) mapOpen = false;
@@ -449,7 +449,7 @@ function drawMap() {
   const c = MAP[scene]; const bob = Math.sin(tNow * 4) * 4;
   drawBlob(ctx, c.x, c.y - 4 + bob, 20, Object.assign(meLook(), { t: tNow, look: 1 }));
   txt('You are here', c.x, c.y - 52, 13, '#a02020');
-  txt('AFK points: ' + Math.floor(S.points).toLocaleString() + '  (+' + rate().toFixed(0) + '/sec)', 480, 520, 18, '#3a2408'); txt('Click an explored area to travel there', 480, 497, 13, '#7a5a2a'); txt('Z, M, Q or Esc to close', 480, 550, 13, '#7a5a2a');
+  txt('AFK points: ' + Math.floor(S.points).toLocaleString() + '  (+' + rate().toFixed(0) + '/sec)', 480, 520, 18, '#3a2408'); txt('Click an explored area to travel there', 480, 497, 13, '#7a5a2a'); txt('Z, F, Q or Esc to close', 480, 550, 13, '#7a5a2a');
 }
 function drawArrows(sc) {
   for (const a of sc.arrows || []) {
@@ -476,7 +476,7 @@ function drawWorld() {
   if (!mapOpen && !modal) drawArrows(sc);
   if (mapOpen) drawMap();
   else if (o && !modal) { const s = 'Q  ' + o.label; ctx.font = 'bold 16px sans-serif'; const w = ctx.measureText(s).width + 28; rr(480 - w / 2, 540, w, 34, 17, '#000c', '#ffd23f'); txt(s, 480, 557, 16, '#fff'); }
-  rr(10, 10, 300, 26, 8, '#0008'); txt('M map  ·  ' + ({ hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
+  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
 }
 
 /* ---------------- Multiplayer ---------------- */
