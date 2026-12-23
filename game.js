@@ -25,11 +25,14 @@ const ITEMS = [
 ];
 const item = id => ITEMS.find(i => i.id === id);
 const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Gold', '#e6b422'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
-const COLOR_HEX = COLORS.map(c => c[1]);
+const EXCL = [['Neon Pink', '#ff2bd6', 800], ['Electric Blue', '#00b3ff', 800], ['Blaze Orange', '#ff6a00', 1200], ['Royal Purple', '#6a00ff', 2000], ['Gold Shimmer', 'shimmer', 4000], ['Rainbow', 'rainbow', 8000]]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
+const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
+const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
+const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
+S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
 const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1);
@@ -128,12 +131,14 @@ function renderModal() {
       if (i.limited) { const l = limitedLeft(); note = l ? ` <span class="tag">LIMITED · ${Math.ceil(l / 36e5)}h left</span>` : ' <span class="tag">SOLD OUT · back soon</span>'; }
       return `<div class="row"><div class="nm">${i.name}${note}<small>${i.desc}</small></div><button data-buy="${i.id}" ${gone || S.points < i.cost ? 'disabled' : ''}>${i.cost} pts</button></div>`;
     });
+    if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>Exclusive blob color${c[1] === 'rainbow' || c[1] === 'shimmer' ? ' (animated)' : ''}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'sell') {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">Nothing to sell yet.</div>';
   } else if (modal === 'colors') {
-    h += '<div class="empty" style="padding-bottom:6px">Pick a color for your blob. All colors are free!</div><div class="swatches">' + COLORS.map(c => { const cur = (S.color || COLORS[0][1]) === c[1]; return `<button class="sw-c ${cur ? 'cur' : ''}" data-color="${c[1] === COLORS[0][1] ? '' : c[1]}" style="background:${c[1]}" title="${c[0]}"></button>`; }).join('') + '</div>';
+    const xs = EXCL.map(c => { const own = !!S.owned['col_' + c[1]], cur = S.color === c[1], bg = c[1] === 'rainbow' ? 'linear-gradient(90deg,#f33,#fc3,#3d6,#3bf,#93f)' : c[1] === 'shimmer' ? 'linear-gradient(135deg,#a67c00,#ffe27a,#a67c00)' : c[1]; return `<button class="sw-x ${cur ? 'cur' : ''} ${own ? '' : 'lock'}" data-xcol="${c[1]}" style="background:${bg}"><b>${c[0]}</b><small>${own ? (cur ? 'Equipped' : 'Owned') : '\uD83D\uDD12 In the Shop'}</small></button>`; }).join('');
+    h += '<div class="empty" style="padding-bottom:6px">Pick a color for your blob. The basic colors are free!</div><div class="swatches">' + COLORS.map(c => { const cur = (S.color || COLORS[0][1]) === c[1]; return `<button class="sw-c ${cur ? 'cur' : ''}" data-color="${c[1] === COLORS[0][1] ? '' : c[1]}" style="background:${c[1]}" title="${c[0]}"></button>`; }).join('') + '</div><div class="empty" style="padding:10px 0 6px"><b style="color:var(--acc)">Exclusive colors</b> \u2014 buy them as upgrades in the Shop, yours forever</div><div class="swatches">' + xs + '</div>';
   } else {
     const cos = ITEMS.filter(i => i.kind === 'cos' && S.owned[i.id]);
     h += cos.length ? cos.map(i => {
@@ -148,6 +153,8 @@ $('#modal').addEventListener('click', e => {
   if (e.target.id === 'modal' || d.close) return closeModal();
   if (d.tab) { modal = d.tab; }
   if ('color' in d) { S.color = d.color || null; }
+  if (d.xcol) { const e = EXCL.find(x => x[1] === d.xcol); if (e) { if (S.owned['col_' + e[1]]) S.color = e[1]; else toast('Buy the ' + e[0] + ' Upgrade in the Shop first'); } }
+  if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
   if (d.buy) { const i = item(d.buy); if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
   if (d.eq) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
@@ -253,7 +260,7 @@ function drawBlob(c, x, y, r, o) {
       c.bezierCurveTo(r * 0.95, -r * 1.2, r * 1.7, r * 0.1, 0, r * 0.95);
     } else c.ellipse(0, 0, r * sq, r / sq * 0.95, 0, 0, 7);
   };
-  body(); c.fillStyle = o.col || (o.skin === 'heart' ? '#ff4d79' : o.skin === 'brush' ? '#7a5cf0' : '#55d68a'); c.fill();
+  body(); c.fillStyle = o.col ? colFill(o.col, o.t) : (o.skin === 'heart' ? '#ff4d79' : o.skin === 'brush' ? '#7a5cf0' : '#55d68a'); c.fill();
   c.lineWidth = 2; c.strokeStyle = '#0006'; c.stroke();
   c.save(); body(); c.clip();
   if (o.skin === 'brush') { // paint streaks
