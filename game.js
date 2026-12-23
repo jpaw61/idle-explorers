@@ -24,10 +24,10 @@ const ITEMS = [
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. Rotates in weekly.', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
-const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true } };
+const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null] };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.seen = Object.assign({ hub: true }, S.seen || {}); S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
+S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv : [null, null, null]; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
 const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1);
@@ -77,6 +77,28 @@ $('#boosts').addEventListener('click', e => {
   S.on[id] = !S.on[id]; save(); renderBoosts(); renderHud();
 });
 setInterval(renderHud, 250); renderHud(); renderBoosts();
+
+/* ---------------- Inventory (3 slots) ---------------- */
+const LOOT = [
+  { id: 'pouch', name: 'Coin Pouch', icon: '\ud83d\udc5b', value: 40, w: 60 },
+  { id: 'gem', name: 'Shiny Gem', icon: '\ud83d\udc8e', value: 100, w: 30 },
+  { id: 'crown', name: 'Golden Crown', icon: '\ud83d\udc51', value: 250, w: 10 },
+];
+const lootById = id => LOOT.find(l => l.id === id);
+function renderInv() {
+  $('#inv').innerHTML = S.inv.map((id, i) => { const l = id && lootById(id); return `<button class="slot" data-slot="${i}" title="${l ? l.name + ' - click to cash in for ' + l.value + ' pts' : 'Empty slot'}">${l ? l.icon : '<span class="n">' + (i + 1) + '</span>'}</button>`; }).join('');
+}
+function useSlot(i) {
+  const l = S.inv[i] && lootById(S.inv[i]); if (!l) return;
+  S.inv[i] = null; S.points += l.value; save(); renderInv(); toast('Cashed in ' + l.name + ': +' + l.value + ' points');
+}
+function addLoot() { // returns the item added, or null if the inventory is full
+  const i = S.inv.indexOf(null); if (i < 0) return null;
+  let r = Math.random() * 100, pick = LOOT[0]; for (const l of LOOT) { if (r < l.w) { pick = l; break; } r -= l.w; }
+  S.inv[i] = pick.id; save(); renderInv(); return pick;
+}
+$('#inv').addEventListener('click', e => { const b = e.target.closest('[data-slot]'); if (b) useSlot(+b.dataset.slot); });
+renderInv();
 
 /* ---------------- Shop / wardrobe modal ---------------- */
 let modal = null, atShop = false;
@@ -131,6 +153,7 @@ addEventListener('keydown', e => {
   tap[e.code] = true;
   if (e.repeat) { keys[e.code] = true; return; }
   if (e.code === 'KeyZ' && mapOpen) { mapOpen = false; return; }
+  if (!game && !modal && !mapOpen && /^(Digit|Numpad)[1-3]$/.test(e.code)) useSlot(+e.code.slice(-1) - 1);
   if (e.code === 'KeyF' && !game && !modal) { mapOpen = !mapOpen; return; }
   keys[e.code] = true;
   if (e.code === 'KeyQ') {
@@ -228,7 +251,13 @@ const meLook = () => ({ skin: S.eq.skin, hat: S.eq.hat, glasses: S.eq.glasses, s
 const P = { x: 480, y: 440, r: 16, t: 0, moving: false, look: 1, sit: false };
 let mapOpen = false, scene = 'hub', game = null, portalCd = 0, tNow = 0;
 function discover(name) { if (S.seen[name]) return; S.seen[name] = true; S.points += 25; save(); toast('New area discovered: ' + MAP[name].name + '! +25 points'); }
-function goto(name, x, y) { discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
+let chests = [];
+function spawnChests() { // 1 to 5 chests, fresh every time you enter the forest
+  chests = []; const n = 1 + Math.floor(Math.random() * 5);
+  const blocked = (x, y) => SC.forest.solids.some(s => Math.hypot(x - clamp(x, s[0], s[0] + s[2]), y - clamp(y, s[1], s[1] + s[3])) < 34) || SC.forest.inter.some(g => Math.hypot(x - g.x, y - g.y) < 70) || chests.some(c => Math.hypot(x - c.x, y - c.y) < 90);
+  for (let tries = 0; chests.length < n && tries < 400; tries++) { const x = rand(60, 900), y = rand(130, 540); if (!blocked(x, y)) chests.push({ x, y, t: Math.random() * 9 }); }
+}
+function goto(name, x, y) { if (name === 'forest') spawnChests(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
 const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 
 function building(x, y, w, h, wall, roof, label, doorX) {
@@ -327,6 +356,7 @@ const SC = {
       rect(0, 0, W, H, '#2f6b3a'); rect(440, 0, 80, 300, '#6b5a3a'); rect(380, 280, 200, 40, '#6b5a3a');
       [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]].forEach((p, i) => tree(p[0], p[1], 1.2, i % 2 === 0));
       SC.forest.inter.forEach(g => { ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.fillText(g.cd > tNow ? '·' : '🍄', g.x, g.y); });
+      chests.forEach(c => { const x = c.x, y = c.y, tw = 0.6 + 0.4 * Math.sin(tNow * 3 + c.t); glow(x, y - 6, 30, '#ffd23f', 0.25 * tw); ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(x, y + 12, 16, 5, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#8b5a2b'; ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - 14, y - 4, 28, 16, 3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#a8702f'; ctx.beginPath(); ctx.moveTo(x - 14, y - 4); ctx.quadraticCurveTo(x, y - 20, x + 14, y - 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 3, y - 12, 6, 24); ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - 2, y - 2, 4, 5); ctx.fillStyle = '#fff'; ctx.globalAlpha = tw; ctx.fillRect(x + 8, y - 20 - tw * 3, 2, 2); ctx.globalAlpha = 1; });
       shadowTxt('The Whispering Forest', 480, 560, 18, '#cfe');
     },
   },
@@ -417,6 +447,7 @@ function updateWorld(dt) {
 function nearest() {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
+  if (scene === 'forest') chests.forEach(c => list.push({ x: c.x, y: c.y, r: 46, label: S.inv.includes(null) ? 'Open the chest' : 'Inventory full!', act() { const l = addLoot(); if (!l) return toast('Your inventory is full! Click an item to cash it in.'); chests.splice(chests.indexOf(c), 1); toast('Found ' + l.name + ' ' + l.icon); } }));
   for (const o of list) { const d = Math.hypot(P.x - o.x, P.y - o.y); if (d < o.r && d < bd) { bd = d; best = o; } }
   return best;
 }

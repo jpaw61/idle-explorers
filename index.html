@@ -31,6 +31,11 @@
   .tog small { display:block; color:var(--dim); font-size:11px; }
   .sw { width:50px; padding:4px 0; text-align:center; background:#3a3360; border-color:#5a5090; }
   .sw.on { background:#2e8f57; border-color:#55d68a; }
+  .ptsrow { display:flex; gap:12px; align-items:center; }
+  .slots { display:flex; flex-direction:column; gap:6px; }
+  .slot { width:42px; height:42px; padding:0; border-radius:8px; background:#0e0c18; border:2px solid var(--edge); font-size:22px; line-height:1; display:flex; align-items:center; justify-content:center; }
+  .slot:hover { background:#2b2550; border-color:var(--acc); }
+  .slot .n { color:#ffffff33; font-size:14px; }
   .help { font-size:12.5px; color:var(--dim); line-height:1.6; }
   kbd { background:#0e0c18; border:1px solid var(--edge); border-radius:4px; padding:0 5px; color:var(--ink); }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#000d; border:2px solid var(--acc); color:var(--ink); padding:8px 16px; border-radius:20px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:30; max-width:90vw; text-align:center; }
@@ -57,10 +62,13 @@
     <div id="gameui"></div>
   </div>
   <aside>
-    <div class="card">
-      <h2>AFK Points</h2>
-      <div id="pts">0</div>
-      <div id="rate"></div>
+    <div class="card ptsrow">
+      <div id="inv" class="slots"></div>
+      <div>
+        <h2>AFK Points</h2>
+        <div id="pts">0</div>
+        <div id="rate"></div>
+      </div>
     </div>
     <div class="card">
       <h2>Online</h2>
@@ -78,6 +86,7 @@
       <h2>Controls</h2>
       <kbd>W A S D</kbd> or <kbd>Arrows</kbd> move (both work at once)<br>
       <kbd>Q</kbd> interact with anything<br>
+      <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> cash in an inventory slot<br>
       <kbd>F</kbd> open the world map, <kbd>Z</kbd> closes it<br>
       <kbd>Esc</kbd> leave a minigame / close menus<br>
       Shop is straight up from the plaza. Arcade is east, Stadium is west, paths in the south lead to the Forest and Beach.
