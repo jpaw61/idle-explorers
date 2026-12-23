@@ -586,7 +586,7 @@ setInterval(() => {
 function bedSleep(cx, cy) {
   if (P.sleep) { P.sleep = false; toast('You get out of bed'); return; }
   couchN = 0; // a proper sleep in the bed takes away the couch tiredness
-  P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
+  P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; dayT = 0; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
 }
 const HOUSE_STAIRS = [790, 100, 140, 150];
 // each piece of furniture: size of its footprint and how to draw it (local coordinates, top-left of the footprint = 0,0)
@@ -775,9 +775,10 @@ const SC = {
   },
 };
 
-let passOut = 0, couchT = 0, couchN = 0;
+let passOut = 0, couchT = 0, couchN = 0, dayT = 0; // dayT: seconds into the current day or night (each lasts 3 minutes)
 function updateWorld(dt) {
   tNow += dt; P.t += dt; portalCd -= dt; if (mapOpen) return;
+  dayT += dt; if (dayT >= 180) { dayT = 0; isNight = !isNight; toast(isNight ? 'Night is falling...' : 'The sun comes up!'); }
   const sc = SC[scene];
   if (!modal) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -786,7 +787,7 @@ function updateWorld(dt) {
     if (passOut > 0) { vx = 0; vy = 0; passOut -= dt; if (passOut <= 0) { P.sleep = false; toast('You wake up, feeling rested'); } }
     else if (P.sit && P.couch) { // napping on the couch: day and night flip 3 times, then you pass out
       couchT += dt;
-      if (couchT >= 4) { couchT = 0; couchN++; isNight = !isNight; if (couchN >= 3) { couchN = 0; P.sit = false; P.couch = false; P.sleep = true; P.moving = false; passOut = 7; toast('You are SO tired... you fall fast asleep on the floor! Zzz'); } else toast((isNight ? 'Zzz... night falls' : 'Zzz... morning') + ' \u2014 getting tired (' + couchN + '/3)'); }
+      if (couchT >= 4) { couchT = 0; couchN++; isNight = !isNight; dayT = 0; if (couchN >= 3) { couchN = 0; P.sit = false; P.couch = false; P.sleep = true; P.moving = false; passOut = 7; toast('You are SO tired... you fall fast asleep on the floor! Zzz'); } else toast((isNight ? 'Zzz... night falls' : 'Zzz... morning') + ' \u2014 getting tired (' + couchN + '/3)'); }
     }
     if (vx || vy) { P.sit = false; P.sleep = false; P.couch = false; }
     P.moving = !!(vx || vy) && !P.sit && !P.sleep;
@@ -1279,7 +1280,7 @@ function toggleSleep() {
   if (!S.owned.sleepbag) return toast('You need a Sleeping Bag (shop > Items)');
   const pl = plushes(); if (!pl.length) return toast('You need a stuffed animal to sleep (shop > Items)');
   if (!pl.some(x => x[0] === S.plush)) S.plush = pl[0][0];
-  P.sleep = true; P.sit = false; P.moving = false; isNight = !isNight; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
+  P.sleep = true; P.sit = false; P.moving = false; isNight = !isNight; dayT = 0; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
 }
 function drawNight(dt) {
   nightLevel += ((isNight ? 1 : 0) - nightLevel) * Math.min(1, dt * 1.6); if (nightLevel < 0.01) return;
