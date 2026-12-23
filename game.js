@@ -1367,6 +1367,7 @@ function renderShare() {
   el.innerHTML = mine.length ? mine.map(x => `<div class="tog"><div>${x[1]}<small>Give this code to a friend (hover to see it)</small></div><span title="Share code: ${S.shareCodes[x[0]]}" style="font:800 18px monospace;letter-spacing:3px;background:#0e0c18;border:2px solid var(--edge);border-radius:8px;padding:2px 8px">${S.shareCodes[x[0]]}</span></div>`).join('') : '<div class="help">You do not own any items yet. Buy some in the shop first.</div>';
 }
 let shClaim = null, shGrant = null; const shDone = new Set();
+function sendNow() { try { if (useRelay) relayPublish(posMsg()); else if (ws && ws.readyState === 1) ws.send(JSON.stringify(posMsg())); } catch (e) {} } // send right away instead of waiting for the next tick
 function shareOut() { return { sh: shClaim ? [shClaim.c, shClaim.n] : undefined, gv: shGrant ? [shGrant.to, shGrant.key, shGrant.n] : undefined }; }
 function receiveItem(key) {
   const name = shareName(key);
@@ -1378,7 +1379,7 @@ function shareClaimCode(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
   if (code.length !== 3) { toast('Type the 3 letter share code from your friend'); return; }
   if (Object.values(S.shareCodes).includes(code)) { toast('That is one of your own codes. Ask a friend for theirs'); return; }
-  shClaim = { c: code, n: Math.floor(Math.random() * 999999) + 1, until: Date.now() + 5000 }; toast('Asking the other players for that item...');
+  shClaim = { c: code, n: Math.floor(Math.random() * 999999) + 1, until: Date.now() + 5000 }; sendNow();
 }
 function shareTick() {
   const now = Date.now(), others = lobbyOthers(), keys = shareKeys();
@@ -1391,7 +1392,7 @@ function shareTick() {
     const c = o[4]; if (!c || !o[3] || shDone.has(o[3] + ':' + c[1])) continue;
     const key = Object.keys(S.shareCodes).find(k => S.shareCodes[k] === c[0] && S.owned[k] && keys.has(k)); if (!key) continue;
     shDone.add(o[3] + ':' + c[1]); shGrant = { to: o[3], key, n: c[1], until: now + 4000 };
-    delete S.shareCodes[key]; ensureCodes(); renderShare(); toast('You shared the ' + shareName(key) + '! You both keep it, and its code changed'); break;
+    sendNow(); delete S.shareCodes[key]; ensureCodes(); renderShare(); toast('You shared the ' + shareName(key) + '! You both keep it, and its code changed'); break;
   }
 }
 $('#shareGo').addEventListener('click', () => { shareClaimCode($('#shareIn').value); $('#shareIn').value = ''; });
