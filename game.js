@@ -78,7 +78,7 @@ $('#boosts').addEventListener('click', e => {
 });
 setInterval(renderHud, 250); renderHud(); renderBoosts();
 
-/* ---------------- Inventory (3 slots, items stack) ---------------- */
+/* ---------------- Inventory (3 slots, one item per slot) ---------------- */
 const LOOT = [
   { id: 'pouch', name: 'Coin Pouch', icon: '\ud83d\udc5b', value: 40, w: 60 },       // chest loot (w = drop weight)
   { id: 'gem', name: 'Shiny Gem', icon: '\ud83d\udc8e', value: 100, w: 30 },
@@ -86,7 +86,7 @@ const LOOT = [
   { id: 'shell', name: 'Seashell', icon: '\ud83d\udc1a', value: 1 },                 // beach
   { id: 'rareshell', name: 'Rainbow Pearl Shell', icon: '\ud83e\udeaa', value: 500 },
 ];
-const MAX_STACK = 99;
+const MAX_STACK = 1; // one item per slot (older saved stacks still cash in fine)
 const lootById = id => LOOT.find(l => l.id === id);
 const canAdd = id => S.inv.some(e => e && e.id === id && e.n < MAX_STACK) || S.inv.includes(null);
 function renderInv() {
