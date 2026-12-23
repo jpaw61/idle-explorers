@@ -9,7 +9,11 @@ const cv = $('#c'); let ctx = cv.getContext('2d'); const mainCtx = ctx; // ctx i
 const W = 960, H = 600;
 
 /* ---------------- Save / economy ---------------- */
-const KEY = 'idleExplorers.v1';
+// 5 save slots: slot 1 keeps the original key so old progress stays put
+const SLOT_KEY = 'idleExplorers.slot';
+const SLOT = (() => { try { const n = +localStorage.getItem(SLOT_KEY); return n >= 1 && n <= 5 ? n : 1; } catch (e) { return 1; } })();
+const slotKey = n => n === 1 ? 'idleExplorers.v1' : 'idleExplorers.v1.s' + n;
+const KEY = slotKey(SLOT);
 const OFFLINE_CAP = 8 * 3600; // seconds of AFK earnings banked while away
 const ITEMS = [
   { id: 'afk3',    name: 'AFK Booster',        kind: 'boost', cost: 500, desc: '3 points per second instead of 1' },
@@ -226,7 +230,7 @@ $('#wardrobeBtn').addEventListener('click', () => { if (!game) { setPause(false)
 let keys = {}, tap = {}; // tap: keys pressed since the last frame, so very quick taps still count
 const m = { x: W / 2, y: H / 2, down: false };
 let paused = false;
-const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) refreshBotList(); if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
+const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
   if (P.dead && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; toast('You get back up'); return; }
@@ -937,6 +941,16 @@ const me = { say: 0, sid: 0, text: '', t: 0 };
 const TM_ON = [9, 9, 9, 9], TM_OFF = [9, 7, 4, 1]; // Wait for me four times (looks like one to onlookers) toggles test mode; Wait for me, Haha, Good game!, Hello! turns it off
 let tmSeq = [];
 const tmEnds = c => tmSeq.length >= c.length && tmSeq.slice(-c.length).join() === c.join();
+function renderSaves() {
+  const el = $('#savesList'); if (!el) return;
+  el.innerHTML = [1, 2, 3, 4, 5].map(n => {
+    let info = 'Empty \u2014 starts a new game';
+    if (n === SLOT) info = (S.name ? S.name + ' \u00B7 ' : '') + fmtPts(S.points) + ' pts \u00B7 playing now';
+    else { try { const d = JSON.parse(localStorage.getItem(slotKey(n)) || 'null'); if (d) info = (d.name ? d.name + ' \u00B7 ' : '') + (d.tmBackup != null ? '\u221E' : Math.floor(d.points || 0).toLocaleString()) + ' pts'; } catch (e) {} }
+    return `<button data-slot-go="${n}" ${n === SLOT ? 'disabled' : ''} style="width:100%;margin-bottom:6px;text-align:left"><b>Save ${n}</b><br><small>${info}</small></button>`;
+  }).join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-slot-go]'); if (!b) return; const n = +b.dataset.slotGo; if (n === SLOT) return; economyTick(); save(); try { localStorage.setItem(SLOT_KEY, n); } catch (er) {} location.reload(); });
 function toggleInfinity() { if (S.tmBackup == null) { S.tmBackup = S.points; S.points = 1e15; save(); toast('Test mode: infinite points!'); } else { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } secretRender(); }
 /* Secret menu: open the pause menu (P) and press Z X C V B N M in a row */
 const SECRET = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM']; let secSeq = [];
