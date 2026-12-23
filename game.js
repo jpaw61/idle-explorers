@@ -1927,15 +1927,16 @@ $('#secInf').addEventListener('click', toggleInfinity);
 /* secret menu: make your own buff (points per second) that shows up in the shop */
 const cbEl = document.createElement('div');
 cbEl.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:1000;background:#1b1730;border:3px solid #7a5cff;border-radius:18px;padding:18px 22px;text-align:center;color:#fff;font:600 18px sans-serif;box-shadow:0 8px 30px #000a;max-width:90vw;display:none';
-cbEl.innerHTML = 'How many AFK points per second do you want to earn with this buff?<br><input id="cbIn" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 50" style="margin:12px 0 4px;padding:8px 10px;border-radius:10px;border:2px solid #7a5cff;background:#0e0c18;color:#fff;font-size:18px;width:150px;text-align:center"><br><div id="cbErr" style="min-height:24px;margin-bottom:6px;color:#ff8a8a;font-size:16px"></div><button id="cbOk" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#2f8a4a;color:#fff;font:700 16px sans-serif;cursor:pointer">Add buff (Enter)</button> <button id="cbNo" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#3a2f78;color:#fff;font:700 16px sans-serif;cursor:pointer">Cancel</button>';
+cbEl.innerHTML = 'How many AFK points per second do you want to earn with this buff?<br><input id="cbIn" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 50, 5K, 1M" style="margin:12px 0 4px;padding:8px 10px;border-radius:10px;border:2px solid #7a5cff;background:#0e0c18;color:#fff;font-size:18px;width:150px;text-align:center"><br><div id="cbErr" style="min-height:24px;margin-bottom:6px;color:#ff8a8a;font-size:16px"></div><button id="cbOk" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#2f8a4a;color:#fff;font:700 16px sans-serif;cursor:pointer">Add buff (Enter)</button> <button id="cbNo" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#3a2f78;color:#fff;font:700 16px sans-serif;cursor:pointer">Cancel</button>';
 document.body.appendChild(cbEl);
 const cbClose = () => { cbEl.style.display = 'none'; };
 const cbErr = t => { $('#cbErr').textContent = t || ''; };
 function cbAdd() {
   const raw = $('#cbIn').value.trim().replace(/,/g, '');
   if (!raw) { cbErr('Type a number first.'); return; }
-  if (!/^\d*\.?\d+$/.test(raw)) { cbErr(/[a-z]/i.test(raw) ? 'What do you mean by text? Type a number, like 50.' : 'That is not a number. Try something like 50.'); return; }
-  const v = Math.round(parseFloat(raw) * 10) / 10;
+  const mm = /^(\d*\.?\d+)\s*([kmb])?$/i.exec(raw); // K = thousand, M = million, B = billion
+  if (!mm) { cbErr(/[a-z]/i.test(raw) ? 'What do you mean by text? Type a number, like 50, 5K or 1M.' : 'That is not a number. Try something like 50.'); return; }
+  const v = Math.round(parseFloat(mm[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[(mm[2] || '').toLowerCase()] || 1) * 10) / 10;
   if (v > 1e9) { cbErr('Unable to: that is too much! The most is 1,000,000,000.'); return; }
   if (!(v >= 0.1)) { cbErr('Unable to: that is too small. The least is 0.1.'); return; }
   if (S.custom.length >= 30) { toast('That is plenty of custom buffs (max 30). Delete one first'); return; }
