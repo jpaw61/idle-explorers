@@ -39,7 +39,7 @@ const FURN = [['couch', 'Couch', '\uD83D\uDECB\uFE0F', 120, 'A soft purple couch
 // weapons: id, name, icon, price, hits a monster takes before it dies (bare hands: 15 hits, a landmine: 1 hit)
 const WEAPONS = [['knife', 'Knife', '\uD83D\uDD2A', 150, 2], ['ninja', 'Ninja Sword', '\uD83E\uDD77', 400, 3], ['scythe', 'Scythe', '\u26CF\uFE0F', 250, 4], ['sword', 'Sword', '\uD83D\uDDE1\uFE0F', 80, 10]];
 const weaponHits = () => { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); return w ? w[4] : 15; };
-const SLEEP = [['sleepbag', 'Sleeping Bag', null, 150, 'Sleep anywhere (press B). You need a stuffed animal to cuddle. Falling asleep turns day into night, and night into day.'],
+const SLEEP = [['sleepbag', 'Sleeping Bag', null, 150, 'Sleep anywhere (press B). You need a stuffed animal to cuddle.'],
   ['plush_dog', 'Stuffed Dog', '\uD83D\uDC36', 80, 'A floppy-eared snuggle buddy.'], ['plush_cat', 'Stuffed Cat', '\uD83D\uDC31', 80, 'Purrs quietly in your dreams.'],
   ['plush_hotdog', 'Stuffed Hot Dog', '\uD83C\uDF2D', 80, 'Surprisingly cuddly.'], ['plush_donut', 'Stuffed Donut', '\uD83C\uDF69', 80, 'Soft, round and sprinkled.']];
 const plushes = () => SLEEP.filter(x => x[2] && S.owned[x[0]]);
@@ -61,6 +61,7 @@ S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
 // Custom buffs from the secret menu: each adds its own points per second while switched on
+S.shareCodes = S.shareCodes && typeof S.shareCodes === 'object' && !Array.isArray(S.shareCodes) ? S.shareCodes : {};
 S.custom = Array.isArray(S.custom) ? S.custom.filter(c => c && typeof c.id === 'string' && /^cb\d+$/.test(c.id) && typeof c.amt === 'number' && isFinite(c.amt) && c.amt > 0).slice(0, 30) : [];
 const customRate = () => S.custom.reduce((a, c) => a + (isOn(c.id) ? c.amt : 0), 0);
 const fmtAmt = n => (+n).toLocaleString(undefined, { maximumFractionDigits: 1 });
@@ -251,7 +252,7 @@ $('#wardrobeBtn').addEventListener('click', () => { if (!game) { setPause(false)
 let keys = {}, tap = {}; // tap: keys pressed since the last frame, so very quick taps still count
 const m = { x: W / 2, y: H / 2, down: false };
 let paused = false;
-const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); renderLobby(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
+const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); renderLobby(); renderShare(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
   if (P.dead && downT <= 0 && !deathFx && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; deadT = 0; invuln = 5; toast('You get back up'); return; }
@@ -1194,7 +1195,7 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   if (o.gone) { peers.delete(o.id); remotes.delete(o.id); relayInfo.delete(o.id); return; }
   if (!peers.has(o.id) && peers.size >= 60) return;
   peers.set(o.id, Date.now());
-  relayInfo.set(o.id, { zz: o.zz ? 1 : 0, off: Array.isArray(o.clk) && isFinite(+o.clk[0]) ? clamp(+o.clk[0], 0, 360000) : 0, ts: Array.isArray(o.clk) && isFinite(+o.clk[1]) ? clamp(Math.floor(+o.clk[1]), 0, 4e12) : 0, t: Date.now() });
+  relayInfo.set(o.id, { zz: o.zz ? 1 : 0, off: Array.isArray(o.clk) && isFinite(+o.clk[0]) ? clamp(+o.clk[0], 0, 360000) : 0, ts: Array.isArray(o.clk) && isFinite(+o.clk[1]) ? clamp(Math.floor(+o.clk[1]), 0, 4e12) : 0, sh: cleanSh(o.sh), gv: cleanGv(o.gv), t: Date.now() });
   if (typeof o.pid === 'string' && /^[a-z0-9]{8}$/.test(o.pid) && o.pid !== S.pid) { // remember this player's house (it may be in another room)
     const hh = o.house && typeof o.house === 'object' && ['hub', 'forest', 'beach'].includes(o.house.s) ? { s: o.house.s, x: clamp(+o.house.x || 0, 0, W), y: clamp(+o.house.y || 0, 0, H) } : null;
     const nm = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
@@ -1227,7 +1228,7 @@ function netConnect() {
     if (d.t === 'hello') { serverId = String(d.id); return; } // the id the Node server gave us
     if (d.t !== 's') return;
     if (Array.isArray(d.h)) for (const [pid, nm, hs, hx, hy] of d.h) { if (typeof pid !== 'string' || pid === S.pid) continue; let v = housesSeen.get(pid); if (!v) { v = { pid, fl: [] }; housesSeen.set(pid, v); } v.name = String(nm || '').slice(0, 16); v.h = { s: hs, x: clamp(+hx || 0, 0, W), y: clamp(+hy || 0, 0, H) }; v.t = Date.now(); }
-    if (Array.isArray(d.w)) { srvW = d.w.slice(0, 100).map(a => [a && a[0] ? 1 : 0, +(a && a[1]) || 0, +(a && a[2]) || 0]); srvWt = Date.now(); }
+    if (Array.isArray(d.w)) { srvW = d.w.slice(0, 100).map(a => [a && a[0] ? 1 : 0, +(a && a[1]) || 0, +(a && a[2]) || 0, String((a && a[3]) || ''), cleanSh(a && a[4]), cleanGv(a && a[5])]); srvWt = Date.now(); }
     if (d.hf && visiting && d.hf.pid === visiting.pid) visiting.fl = decodeFl(d.hf.fl);
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
@@ -1242,7 +1243,7 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ zz: iSleep() ? 1 : 0, clk: [Math.round(clkOff * 1000), clkTs], rps: rpsOut(), say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
+const posMsg = () => Object.assign(shareOut(), { zz: iSleep() ? 1 : 0, clk: [Math.round(clkOff * 1000), clkTs], rps: rpsOut(), say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
 let reviveTarget = '', reviveUntil = 0, hfAt = 0;
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
@@ -1250,7 +1251,7 @@ setInterval(() => {
   ws.send(JSON.stringify(posMsg()));
 }, 100);
 function netUpdate(dt) {
-  rpsTick(dt);
+  rpsTick(dt); shareTick();
   for (const r of remotes.values()) {
     r.t += dt; if (r.t2 > 0) r.t2 -= dt; const f = Math.min(1, dt * 10), px = r.x, py = r.y;
     r.x += (r.tx - r.x) * f; r.y += (r.ty - r.y) * f; if (Math.hypot(r.x - px, r.y - py) > 0.2) r.moving = 1;
@@ -1340,6 +1341,49 @@ rpsEl.addEventListener('click', e => {
   if (a === 'accept') rpsAccept(); else if (a === 'decline') rpsDecline(); else if (a === 'cancel') rpsClose(); else if (a === 'again') rpsStart(); else if (a.startsWith('pick')) rpsPick(+a[4]);
   const c = document.querySelector('canvas'); c && c.focus();
 });
+
+/* ---------------- Share an item: every item you own has a secret 3-letter code. A friend types it in the pause menu and you both keep the item. ---------------- */
+const SH_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const shareables = () => { const a = []; ITEMS.forEach(i => a.push([i.id, i.name])); EXCL.forEach(c => a.push(['col_' + c[1], c[0] + ' color'])); SLEEP.forEach(x => a.push([x[0], x[1]])); [['axe', 'Axe'], ['cleaner', 'Cleaning Brush'], ['phone', 'Phone']].forEach(x => a.push(x)); WEAPONS.forEach(w => a.push(['w_' + w[0], w[1]])); return a; };
+const shareName = k => { const f = shareables().find(x => x[0] === k); return f ? f[1] : k; };
+const shareKeys = () => new Set(shareables().map(x => x[0]));
+const rollCode = () => { const used = new Set(Object.values(S.shareCodes)); let c; do { c = Array.from({ length: 3 }, () => SH_LETTERS[Math.floor(Math.random() * SH_LETTERS.length)]).join(''); } while (used.has(c)); return c; };
+function ensureCodes() { let ch = false; for (const [k] of shareables()) { if (S.owned[k] && !S.shareCodes[k]) { S.shareCodes[k] = rollCode(); ch = true; } else if (!S.owned[k] && S.shareCodes[k]) { delete S.shareCodes[k]; ch = true; } } if (ch) save(); }
+function renderShare() {
+  const el = $('#shareList'); if (!el) return; ensureCodes();
+  const mine = shareables().filter(x => S.owned[x[0]]);
+  el.innerHTML = mine.length ? mine.map(x => `<div class="tog"><div>${x[1]}<small>Give this code to a friend (hover to see it)</small></div><span title="Share code: ${S.shareCodes[x[0]]}" style="font:800 18px monospace;letter-spacing:3px;background:#0e0c18;border:2px solid var(--edge);border-radius:8px;padding:2px 8px">${S.shareCodes[x[0]]}</span></div>`).join('') : '<div class="help">You do not own any items yet. Buy some in the shop first.</div>';
+}
+let shClaim = null, shGrant = null; const shDone = new Set();
+function shareOut() { return { sh: shClaim ? [shClaim.c, shClaim.n] : undefined, gv: shGrant ? [shGrant.to, shGrant.key, shGrant.n] : undefined }; }
+function receiveItem(key) {
+  const name = shareName(key);
+  if (S.owned[key]) { toast('You already have the ' + name); return; }
+  S.owned[key] = true; const it = item(key); if (it && it.kind === 'boost') S.on[key] = true; if (key.startsWith('w_') && !S.weapon) S.weapon = key.slice(2); if (key === 'phone') renderInv();
+  ensureCodes(); save(); renderBoosts(); renderHud(); renderShare(); toast('Your friend shared the ' + name + ' with you! You both keep it');
+}
+function shareClaimCode(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (code.length !== 3) { toast('Type the 3 letter share code from your friend'); return; }
+  if (Object.values(S.shareCodes).includes(code)) { toast('That is one of your own codes. Ask a friend for theirs'); return; }
+  shClaim = { c: code, n: Math.floor(Math.random() * 999999) + 1, until: Date.now() + 5000 }; toast('Asking the other players for that item...');
+}
+function shareTick() {
+  const now = Date.now(), others = lobbyOthers(), keys = shareKeys();
+  if (shClaim) {
+    if (now > shClaim.until) { toast('Nobody has an item with that code right now'); shClaim = null; }
+    else for (const o of others) { const g = o[5]; if (g && g[0] === myRid() && g[2] === shClaim.n && keys.has(g[1])) { shClaim = null; receiveItem(g[1]); break; } }
+  }
+  if (shGrant && now > shGrant.until) shGrant = null;
+  if (!shGrant) for (const o of others) {
+    const c = o[4]; if (!c || !o[3] || shDone.has(o[3] + ':' + c[1])) continue;
+    const key = Object.keys(S.shareCodes).find(k => S.shareCodes[k] === c[0] && S.owned[k] && keys.has(k)); if (!key) continue;
+    shDone.add(o[3] + ':' + c[1]); shGrant = { to: o[3], key, n: c[1], until: now + 4000 };
+    delete S.shareCodes[key]; ensureCodes(); renderShare(); toast('You shared the ' + shareName(key) + '! You both keep it, and its code changed'); break;
+  }
+}
+$('#shareGo').addEventListener('click', () => { shareClaimCode($('#shareIn').value); $('#shareIn').value = ''; });
+$('#shareIn').addEventListener('keydown', e => { if (e.key === 'Enter') { shareClaimCode($('#shareIn').value); $('#shareIn').value = ''; } });
 
 /* ---------------- Practice bots (fake players, only you see them) ---------------- */
 const bots = [];
@@ -1593,7 +1637,9 @@ const dayPhase = () => (Date.now() / 1000 + clkOff) % 360; // 0-180 day, 180-360
 const setClock = phase => { clkOff = (((phase - (Date.now() / 1000) % 360) % 360) + 360) % 360; clkTs = Date.now(); };
 let srvW = [], srvWt = 0; // other players in the lobby as the Node server reports them: [asleep, clock offset in ms, clock stamp]
 const relayInfo = new Map(); // same thing through the public relay: id -> { zz, off, ts, t }
-const lobbyOthers = () => { if (useRelay) { const now = Date.now(), a = []; for (const [id, v] of relayInfo) { if (now - v.t > 6000) relayInfo.delete(id); else a.push([v.zz, v.off, v.ts]); } return a; } return Date.now() - srvWt < 3000 ? srvW : []; };
+const cleanSh = v => Array.isArray(v) && typeof v[0] === 'string' && /^[A-Z]{3}$/.test(v[0]) && Number.isInteger(v[1]) ? [v[0], v[1]] : null;
+const cleanGv = v => Array.isArray(v) && typeof v[0] === 'string' && /^[a-z0-9]{1,12}$/.test(v[0]) && typeof v[1] === 'string' && /^[a-z0-9_]{1,24}$/.test(v[1]) && Number.isInteger(v[2]) ? [v[0], v[1], v[2]] : null;
+const lobbyOthers = () => { if (useRelay) { const now = Date.now(), a = []; for (const [id, v] of relayInfo) { if (now - v.t > 6000) relayInfo.delete(id); else a.push([v.zz, v.off, v.ts, id, v.sh, v.gv]); } return a; } return Date.now() - srvWt < 3000 ? srvW : []; };
 const iSleep = () => !!(P.sleep && P.zz && !P.dead && !deathFx);
 const sleepCount = () => { const o = lobbyOthers(), total = o.length + 1; return { total, need: Math.min(total, 3), asleep: (iSleep() ? 1 : 0) + o.filter(x => x[0]).length }; };
 function worldTick() {
