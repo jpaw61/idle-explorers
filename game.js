@@ -29,7 +29,7 @@ const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yell
 const FOREST_TREES = [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]];
 const BEACH_TREES = [[110, 205], [190, 170], [275, 210], [140, 285], [250, 290]]; // the grove next to the beach: chop them all to make room for a house
 const FURN = [['couch', 'Couch', '\uD83D\uDECB\uFE0F', 120, 'A soft purple couch for the living room. Press Q to sit.'], ['washer', 'Washing Machine', '\uD83E\uDDFA', 150, 'Keeps your clothes fresh. Press Q to do the laundry.'],
-  ['bed', 'Bed', '\uD83D\uDECF\uFE0F', 150, 'Goes upstairs. Press Q to sleep in it (flips day and night, no stuffed animal needed).'], ['tv', 'TV', '\uD83D\uDCFA', 200, 'A big TV in the living room. Press Q to turn it on and off.'],
+  ['bed', 'Bed', '\uD83D\uDECF\uFE0F', 150, 'Press Q to sleep in it (flips day and night, no stuffed animal needed).'], ['tv', 'TV', '\uD83D\uDCFA', 200, 'A big TV in the living room. Press Q to turn it on and off.'],
   ['plant', 'Plant', '\uD83E\uDEB4', 40, 'A leafy plant to brighten up the house.'], ['headphones', 'Headphone Stand', '\uD83C\uDFA7', 60, 'Headphones on a little table.'],
   ['piggy', 'Piggy Bank', '\uD83D\uDC37', 50, 'A pink piggy bank on a shelf. Press Q to shake it.'], ['decor', 'Decoration', '\uD83D\uDDBC\uFE0F', 30, 'Pictures and string lights for the upstairs room.']];
 const SLEEP = [['sleepbag', 'Sleeping Bag', null, 150, 'Sleep anywhere (press B). You need a stuffed animal to cuddle. Falling asleep turns day into night, and night into day.'],
@@ -43,9 +43,10 @@ const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
 const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
+const TREES_OK = h => ['hub', 'forest', 'beach'].includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.brush = true; delete S.cleaners; S.beachCut = S.beachCut && typeof S.beachCut === 'object' ? S.beachCut : {}; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = !!S.house; S.furn = S.furn && typeof S.furn === 'object' ? S.furn : {}; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
+S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.brush = true; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); S.furn = S.furn && typeof S.furn === 'object' ? S.furn : {}; S.furnPos = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in S.furnPos) if (!S.furn[k] || !Array.isArray(S.furnPos[k])) delete S.furnPos[k]; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
@@ -146,7 +147,8 @@ function renderModal() {
   const box = $('#modal .box');
   let h = '<div class="tabs">';
   if (atShop) h += `<button data-tab="upgrades" class="${modal === 'upgrades' ? 'cur' : ''}">Upgrades</button><button data-tab="buy" class="${modal === 'buy' ? 'cur' : ''}">Clothing</button><button data-tab="items" class="${modal === 'items' ? 'cur' : ''}">Items</button><button data-tab="furn" class="${modal === 'furn' ? 'cur' : ''}">Furniture</button><button data-tab="sell" class="${modal === 'sell' ? 'cur' : ''}">Sell</button>`;
-  if (modal === 'house') h += `<b style="font-size:18px">\uD83C\uDFE0 Build a house?</b><span class="sp"></span><button data-close="1">Not now</button></div>`;
+  if (modal === 'place') h += `<b style="font-size:18px">\uD83D\uDECB\uFE0F Place furniture</b><span class="sp"></span><button data-close="1">Close (Q)</button></div>`;
+  else if (modal === 'house') h += `<b style="font-size:18px">\uD83C\uDFE0 Build a house?</b><span class="sp"></span><button data-close="1">Not now</button></div>`;
   else if (modal === 'dye') h += `<b style="font-size:18px">\u26F2 The Fountain</b><span class="sp"></span><button data-close="1">Close (Q)</button></div>`;
   else h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${Math.floor(S.points).toLocaleString()} pts</b> <button data-close="1">Close (Q)</button></div>`;
   if (modal === 'buy' || modal === 'upgrades') {
@@ -160,16 +162,19 @@ function renderModal() {
     if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'items') {
-    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop the trees next to the beach (press Q beside a tree). It's free to chop. Clear them all to build a house.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.brush ? ' <span class="tag">owned</span>' : ''}<small>A brush that scrubs the dye out of the fountain, back to clear blue. Buy it once and use it as many times as you like.</small></div><button data-cleanbuy="1" ${S.owned.brush || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.brush ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
+    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.brush ? ' <span class="tag">owned</span>' : ''}<small>A brush that scrubs the dye out of the fountain, back to clear blue. Buy it once and use it as many times as you like.</small></div><button data-cleanbuy="1" ${S.owned.brush || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.brush ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
     h += '<div class="empty" style="padding:12px 0 6px"><b style="color:var(--acc)">Sleeping</b> \u2014 press B anywhere to climb into your sleeping bag (needs a stuffed animal)</div>' + SLEEP.map(x => {
       const own = !!S.owned[x[0]], sel = S.plush === x[0];
       const btn = own ? (x[2] ? `<button data-plush="${x[0]}" ${sel ? 'disabled' : ''}>${sel ? 'Cuddling' : 'Cuddle this'}</button>` : '<button disabled>Owned</button>') : `<button data-sbuy="${x[0]}" ${S.points < x[3] ? 'disabled' : ''}>${x[3]} pts</button>`;
       return `<div class="row"><div class="nm">${x[2] ? x[2] + ' ' : '\uD83D\uDECF\uFE0F '}${x[1]}${own ? ' <span class="tag">owned</span>' : ''}<small>${x[4]}</small></div>${btn}</div>`;
     }).join('');
+  } else if (modal === 'place') {
+    const mine = FURN.filter(f => S.furn[f[0]]);
+    h += '<div class="empty" style="padding-bottom:6px">Pick a piece, then place it anywhere you want in the house. Put it where there is room. If it overlaps something you get a big red cross.</div>' + (mine.length ? mine.map(f => { const pp = S.furnPos[f[0]]; return `<div class="row"><div class="nm">${f[2]} ${f[1]}<small>${pp ? 'Placed ' + (pp[2] === 'house2' ? 'upstairs' : 'downstairs') : 'In storage'}</small></div><span><button data-fplace="${f[0]}">${pp ? 'Move' : 'Place'}</button>${pp ? ` <button data-fstore="${f[0]}">Put away</button>` : ''}</span></div>`; }).join('') : '<div class="empty">You have no furniture yet. Buy some in the shop (Furniture tab).</div>');
   } else if (modal === 'house') {
-    h += `<div class="empty" style="padding:8px 0 12px">You cleared the trees. Build a nice, cozy two-story house here for ${HOUSE_COST} points?<br>If you say not now, it asks again next time you come back to this spot.</div><div class="row"><div class="nm">\uD83C\uDFE0 Cozy House<small>Two floors. Buy furniture in the shop's Furniture tab to fill it.</small></div><button data-housebuild="1" ${S.points < HOUSE_COST ? 'disabled' : ''}>Build it (${HOUSE_COST} pts)</button></div>`;
+    h += `<div class="empty" style="padding:8px 0 12px">You cleared some space. Build a nice, cozy two-story house here for ${HOUSE_COST} points?<br>If you say not now, it asks again next time you come back to this spot.</div><div class="row"><div class="nm">\uD83C\uDFE0 Cozy House<small>Two floors. Buy furniture in the shop's Furniture tab to fill it.</small></div><button data-housebuild="1" ${S.points < HOUSE_COST ? 'disabled' : ''}>Build it (${HOUSE_COST} pts)</button></div>`;
   } else if (modal === 'furn') {
-    h += `<div class="empty" style="padding-bottom:6px">${S.house ? 'Everything you buy is placed in your house automatically.' : 'Build a house on the beach first (buy the Axe in the Items tab and chop the trees). Furniture you buy now will be waiting for it.'}</div>` + FURN.map(f => `<div class="row"><div class="nm">${f[2]} ${f[1]}${S.furn[f[0]] ? ' <span class="tag">owned</span>' : ''}<small>${f[4]}</small></div><button data-fbuy="${f[0]}" ${S.furn[f[0]] || S.points < f[3] ? 'disabled' : ''}>${S.furn[f[0]] ? 'Owned' : f[3] + ' pts'}</button></div>`).join('');
+    h += `<div class="empty" style="padding-bottom:6px">${S.house ? 'Your house starts empty. Buy furniture here, then press X inside your house to place it anywhere you want.' : 'Build a house first (buy the Axe in the Items tab, chop a few trees together and say yes to building). Furniture you buy now will be waiting. Press X inside the house to place it.'}</div>` + FURN.map(f => `<div class="row"><div class="nm">${f[2]} ${f[1]}${S.furn[f[0]] ? ' <span class="tag">owned</span>' : ''}<small>${f[4]}</small></div><button data-fbuy="${f[0]}" ${S.furn[f[0]] || S.points < f[3] ? 'disabled' : ''}>${S.furn[f[0]] ? 'Owned' : f[3] + ' pts'}</button></div>`).join('');
   } else if (modal === 'dye') {
     const mine = DYES.filter(d => S.dyes[d[0]] > 0);
     h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Needs the Cleaning Brush${S.owned.brush ? ' (you have it, use it as often as you like)' : ' (buy it in the Items tab)'}.</small></div><button data-dyeclear="1" ${S.owned.brush ? '' : 'disabled'}>Clean</button></div>` : '');
@@ -198,10 +203,12 @@ $('#modal').addEventListener('click', e => {
   if (d.plush && S.owned[d.plush]) { S.plush = d.plush; toast('Cuddling the ' + SLEEP.find(z => z[0] === d.plush)[1].replace('Stuffed ', '').toLowerCase() + ' tonight'); }
   if (d.dyebuy) { const dy = DYES.find(x => x[0] === d.dyebuy); if (dy && S.points >= DYE_COST) { S.points -= DYE_COST; S.dyes[dy[0]] = (S.dyes[dy[0]] || 0) + 1; toast('Bought ' + dy[1] + ' Dye'); } }
   if (d.dyeuse) { const dy = DYES.find(x => x[0] === d.dyeuse); if (dy && S.dyes[dy[0]] > 0) { S.dyes[dy[0]]--; S.fountain = dy[2]; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } }
-  if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop the trees next to the beach'); }
+  if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop trees (press Q next to one)'); }
   if (d.sapbuy && S.points >= SAPLING_COST) { S.points -= SAPLING_COST; S.saplings++; toast('Bought a Sapling'); }
-  if (d.fbuy) { const f = FURN.find(x => x[0] === d.fbuy); if (f && !S.furn[f[0]] && S.points >= f[3]) { S.points -= f[3]; S.furn[f[0]] = true; toast('Bought ' + f[1] + (S.house ? ' (it is in your house now)' : ' (build a house to place it)')); } }
-  if (d.housebuild) { if (!S.house && beachCleared() && S.points >= HOUSE_COST) { S.points -= HOUSE_COST; S.house = true; toast('Your house is built! Walk to the door and press Q'); } save(); renderBoosts(); return closeModal(); }
+  if (d.fbuy) { const f = FURN.find(x => x[0] === d.fbuy); if (f && !S.furn[f[0]] && S.points >= f[3]) { S.points -= f[3]; S.furn[f[0]] = true; toast('Bought ' + f[1] + (S.house ? '. Press X in your house to place it' : ' (build a house to place it)')); } }
+  if (d.fplace && S.furn[d.fplace] && (scene === 'house' || scene === 'house2')) { closeModal(); startPlacing(d.fplace); return; }
+  if (d.fstore) { delete S.furnPos[d.fstore]; toast('Put away'); }
+  if (d.housebuild) { const st = houseOffer; if (!S.house && st && st.s === scene && S.points >= HOUSE_COST) { S.points -= HOUSE_COST; S.house = { s: st.s, x: st.x, y: st.y }; const T = TREES[st.s]; T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(st.s)[i] = true; }); toast('Your house is built! Walk to the door and press Q'); } save(); renderBoosts(); return closeModal(); }
   if (d.cleanbuy && !S.owned.brush && S.points >= CLEAN_COST) { S.points -= CLEAN_COST; S.owned.brush = true; toast('Bought the Cleaning Brush'); }
   if (d.dyeclear) { if (S.owned.brush && S.fountain) { S.fountain = null; toast('The fountain water is clean again'); } else if (S.fountain) toast('You need the Cleaning Brush (shop > Items)'); }
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
@@ -224,7 +231,7 @@ addEventListener('keydown', e => {
   if (tpOpen) { if (['Escape', 'KeyK', 'KeyL', 'KeyP'].includes(e.code)) closeTeleport(); else if (!typing(e)) { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } return; }
   if (bsOpen && (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'KeyP')) { closeBotScreen(); return; }
   if (paused && e.code === 'Escape') { if (typing(e)) { document.activeElement.blur(); return; } setPause(false); return; }
-  if (e.code === 'Escape') { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) leaveGame(); return; }
+  if (e.code === 'Escape') { if (placing) cancelPlace(); else if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) leaveGame(); return; }
   if (typing(e)) return;
   if (/^(Digit|Numpad)[09]$/.test(e.code) && !e.repeat) { if (musicAllowed()) { if (e.code.endsWith('9')) MUSIC.toggle(); else MUSIC.next(); } else if (S.owned.musicbox) toast('Wear the Music Box Hat to play music (Wardrobe)'); return; }
   if (paused && !e.repeat && (e.code === 'KeyL' || e.code === 'KeyP')) { setPause(false); return; }
@@ -232,6 +239,7 @@ addEventListener('keydown', e => {
   if (paused) return;
   if (PEEK[e.code] && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) openPeek(e.code); else if (S.owned['col_#00b3ff']) toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
   if (e.code === 'KeyB' && !e.repeat && !game && !modal && !mapOpen) { toggleSleep(); return; }
+  if (e.code === 'KeyX' && !e.repeat && !game && !modal && !mapOpen) { if (placing) cancelPlace(); else if (scene === 'house' || scene === 'house2') openModal('place', false); else toast('Press X inside your house to place furniture'); return; }
   if (e.code === 'KeyK' && !e.repeat && !game && !modal && !mapOpen) { if (tpAllowed()) openTeleport(); else if (S.owned['col_#ff2bd6']) toast('Wear the Neon Pink color to teleport (Wardrobe > Colors)'); return; }
   if (e.code === 'KeyL' && !e.repeat && (game || modal || mapOpen)) { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else leaveGame(); save(); return; } // L quits/closes anything and saves
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -245,6 +253,7 @@ addEventListener('keydown', e => {
     if (mapOpen) mapOpen = false;
     else if (modal) closeModal();
     else if (game) game.q && game.q();
+    else if (placing) tryPlace();
     else interact();
   }
   if (game && game.key) game.key(e.code);
@@ -258,7 +267,7 @@ cv.addEventListener('mousemove', setMouse);
 function mapClick() {
   for (const key in MAP) { const n = MAP[key]; if (S.seen[key] && Math.hypot(m.x - n.x, m.y - n.y) < 46) { mapOpen = false; if (key !== scene) goto(key, n.sx, n.sy); return; } }
 }
-cv.addEventListener('mousedown', e => { cv.focus(); setMouse(e); if (mapOpen) return mapClick();
+cv.addEventListener('mousedown', e => { cv.focus(); setMouse(e); if (placing) return tryPlace(); if (mapOpen) return mapClick();
   if (!game && !modal) { const a = arrowAt(); if (a) return a.act(); } m.down = true; if (game && game.down) game.down(); });
 addEventListener('mouseup', () => { m.down = false; });
 
@@ -281,6 +290,7 @@ const touchEnd = e => {
   e.preventDefault(); const was = tstart; tstart = null; joy.on = false; joy.x = joy.y = 0;
   if (game) { m.down = false; return; }
   if (was && !was.moved && performance.now() - was.t < 450) { // a tap: press arrows and map nodes
+    if (placing) return tryPlace();
     if (mapOpen) return mapClick();
     if (!modal) { const a = arrowAt(); if (a) a.act(); }
   }
@@ -299,7 +309,7 @@ $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus();
   const gap = '<button class="vk gap" tabindex="-1"></button>';
   box.innerHTML =
     `<div class="vkc three">${gap}${key('KeyW', 'W')}${gap}${key('KeyA', 'A')}${key('KeyS', 'S')}${key('KeyD', 'D')}</div>` +
-    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyL', 'L', '', 'quit')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}` +
+    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyL', 'L', '', 'quit')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}` +
     `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Space', 'Space', 'wide3')}</div>` +
     `<div class="vkc three">${gap}${key('ArrowUp', '\u2191')}${gap}${key('ArrowLeft', '\u2190')}${key('ArrowDown', '\u2193')}${key('ArrowRight', '\u2192')}</div>`;
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true }));
@@ -421,7 +431,7 @@ function spawnChests() { // 1 to 5 chests, fresh every time you enter the forest
   const blocked = (x, y) => SC.forest.solids.some(s => Math.hypot(x - clamp(x, s[0], s[0] + s[2]), y - clamp(y, s[1], s[1] + s[3])) < 34) || SC.forest.inter.some(g => Math.hypot(x - g.x, y - g.y) < 70) || chests.some(c => Math.hypot(x - c.x, y - c.y) < 90);
   for (let tries = 0; chests.length < n && tries < 400; tries++) { const x = rand(60, 900), y = rand(130, 540); if (!blocked(x, y)) chests.push({ x, y, t: Math.random() * 9 }); }
 }
-function goto(name, x, y) { if (name === 'forest') spawnChests(); if (name === 'beach') spawnShells(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
+function goto(name, x, y) { if (typeof placing !== 'undefined' && placing) cancelPlace(); if (name === 'forest') spawnChests(); if (name === 'beach') spawnShells(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
 const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 
 function building(x, y, w, h, wall, roof, label, doorX) {
@@ -502,6 +512,11 @@ function lamp(x, y) { // street light
 }
 function flowers(x, y) { for (let i = 0; i < 5; i++) { const fx = x + ((i * 13) % 17) - 8, fy = y + ((i * 7) % 11) - 5; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(fx, fy, 3, 0, 7); ctx.fill(); ctx.fillStyle = ['#ff6b81', '#ffd23f', '#c56cf0', '#4dd8ff', '#ff9f43'][i]; ctx.beginPath(); ctx.arc(fx, fy, 1.7, 0, 7); ctx.fill(); } }
 const HUB_TREES = [[58, 100], [918, 100], [58, 500], [918, 500], [170, 120], [790, 120], [330, 80], [630, 80], [105, 410], [855, 410]];
+const TREES = { // every tree you can chop with the axe, by area
+  hub: { list: HUB_TREES, sc: 1, lt: () => true, trunk: t => [t[0] - 8, t[1] + 6, 16, 26] },
+  forest: { list: FOREST_TREES, sc: 1.2, lt: i => i % 2 === 0, trunk: t => [t[0] - 6, t[1], 12, 24] },
+  beach: { list: BEACH_TREES, sc: 1.2, lt: () => false, trunk: t => [t[0] - 6, t[1], 12, 24] },
+};
 const HUB_LAMPS = [[634, 419], [480, 508], [326, 419], [326, 241], [634, 241], [435, 70], [525, 70], [200, 255], [760, 255]];
 const HUB_FLOWERS = [[200, 180], [250, 120], [740, 170], [800, 200], [120, 350], [840, 350], [300, 545], [660, 545], [80, 230], [880, 230], [560, 60], [400, 40]];
 function cafeTable(cx, cy) { // small round outdoor restaurant table, whitewashed wood, no umbrella
@@ -518,16 +533,9 @@ function checker(a, b, size) { rect(0, 0, W, H, a); ctx.fillStyle = b; for (let 
 const gather = (x, y, label, emoji) => ({ x, y, r: 48, label, cd: 0, emoji, act() { if (this.cd > tNow) return toast('Nothing left here. Check back soon!'); this.cd = tNow + 20; pay(8 + Math.floor(Math.random() * 8)); } });
 
 /* ---------------- Beach grove, the house and its furniture ---------------- */
-const beachCleared = () => BEACH_TREES.every((t, i) => S.beachCut[i]);
-function beachSolids() {
-  const a = [[114, 120, 12, 24], [814, 110, 12, 24], [0, 400, W, 200]];
-  BEACH_TREES.forEach((t, i) => { if (!S.beachCut[i]) a.push([t[0] - 6, t[1], 12, 24]); });
-  if (S.house) a.push([104, 196, 192, 136]);
-  return a;
-}
-function drawBeachSite() {
-  const c = ctx;
-  if (S.house) {
+function drawHouseExt(h) {
+  const c = ctx; c.save(); c.translate(h.x - 200, h.y - 264);
+  {
     rect(96, 322, 208, 10, '#0003');
     rect(110, 245, 180, 85, '#f1dcb4'); rect(120, 195, 160, 52, '#ead0a2'); c.strokeStyle = '#8a6a45'; c.lineWidth = 3; c.strokeRect(110, 245, 180, 85); c.strokeRect(120, 195, 160, 52);
     rect(248, 148, 20, 40, '#8a3a2a'); c.fillStyle = '#b5442f'; c.beginPath(); c.moveTo(94, 202); c.lineTo(200, 140); c.lineTo(306, 202); c.closePath(); c.fill(); c.strokeStyle = '#7a2a1c'; c.stroke();
@@ -536,60 +544,111 @@ function drawBeachSite() {
     c.fillStyle = '#e8c8a0'; c.fillRect(176, 328, 48, 6);
     if (nightLevel > 0.05) glow(200, 255, 120, '#ffcf70', 0.28 * nightLevel);
   }
-  BEACH_TREES.forEach((t, i) => { if (!S.beachCut[i]) tree(t[0], t[1], 1.2, false); else if (!S.house) { rect(t[0] - 8, t[1] + 12, 16, 12, '#6b4a2a'); c.strokeStyle = '#8a6a45'; c.lineWidth = 2; c.beginPath(); c.ellipse(t[0], t[1] + 12, 8, 4, 0, 0, 7); c.stroke(); } });
+  c.restore();
 }
-let housePrompted = false, tvOn = false;
+let housePrompted = false, tvOn = false, houseOffer = null, promptScene = '';
+const cutOf = sc => S.cut[sc] || (S.cut[sc] = {});
+const houseRect = h => [h.x - 96, h.y - 68, 192, 136];
+const underHouse = (sc, i) => !!S.house && S.house.s === sc && hit2(houseRect(S.house), TREES[sc].trunk(TREES[sc].list[i]));
+const BASE0 = {};
+function drawTrees(sc) {
+  const T = TREES[sc], cut = cutOf(sc);
+  T.list.forEach((t, i) => {
+    if (underHouse(sc, i)) return;
+    if (!cut[i]) tree(t[0], t[1], T.sc, T.lt(i));
+    else { rect(t[0] - 8, t[1] + 12, 16, 12, '#6b4a2a'); ctx.strokeStyle = '#8a6a45'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(t[0], t[1] + 12, 8, 4, 0, 0, 7); ctx.stroke(); }
+  });
+  if (S.house && S.house.s === sc) drawHouseExt(S.house);
+}
+// where a house could go: 2 or more chopped trees close together, with room for a house
+function houseSite(sc) {
+  const T = TREES[sc]; if (!T || S.house) return null;
+  const cut = cutOf(sc), idx = T.list.map((t, i) => i).filter(i => cut[i]);
+  const trunks = T.list.map(t => T.trunk(t).join());
+  for (const a of idx) {
+    const mem = idx.filter(b => Math.hypot(T.list[a][0] - T.list[b][0], T.list[a][1] - T.list[b][1]) < 200);
+    if (mem.length < 2) continue;
+    const cx = mem.reduce((q, i) => q + T.list[i][0], 0) / mem.length, cy = mem.reduce((q, i) => q + T.list[i][1], 0) / mem.length;
+    const h = { x: Math.round(clamp(cx, 110, W - 110)), y: Math.round(clamp(cy + 30, 150, sc === 'beach' ? 290 : 440)) }, r = houseRect(h);
+    if (!BASE0[sc].some(q => !trunks.includes(q.join()) && hit2(r, q))) return h;
+  }
+  return null;
+}
 setInterval(() => {
-  if (scene !== 'beach') { housePrompted = false; return; }
-  if (housePrompted || modal || game || paused || mapOpen || tpOpen || S.house || !beachCleared()) return;
-  if (Math.hypot(P.x - 200, P.y - 265) < 125) { housePrompted = true; openModal('house', false); }
+  if (scene !== promptScene) { promptScene = scene; housePrompted = false; }
+  if (housePrompted || modal || game || paused || mapOpen || tpOpen || S.house || !TREES[scene]) return;
+  const st = houseSite(scene);
+  if (st && Math.hypot(P.x - st.x, P.y - st.y) < 125) { housePrompted = true; houseOffer = { s: scene, x: st.x, y: st.y }; openModal('house', false); }
 }, 400);
-function bedSleep() {
+function bedSleep(cx, cy) {
   if (P.sleep) { P.sleep = false; toast('You get out of bed'); return; }
-  P.x = 180; P.y = 300; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
+  P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
 }
 const HOUSE_STAIRS = [790, 100, 140, 150];
+// each piece of furniture: size of its footprint and how to draw it (local coordinates, top-left of the footprint = 0,0)
+const FDEF = {
+  couch: { w: 268, h: 92, draw(c) { rect(14, 0, 240, 34, '#5a3a8c'); rect(14, 30, 240, 62, '#6f4aa8'); rect(0, 16, 30, 76, '#5a3a8c'); rect(238, 16, 30, 76, '#5a3a8c'); c.strokeStyle = '#3d2763'; c.lineWidth = 2; c.strokeRect(14, 30, 240, 62); c.beginPath(); c.moveTo(94, 34); c.lineTo(94, 90); c.moveTo(174, 34); c.lineTo(174, 90); c.stroke(); } },
+  tv: { w: 160, h: 115, draw(c) { rect(0, 73, 160, 42, '#5b4030'); rect(20, 0, 120, 70, '#111'); c.fillStyle = tvOn ? 'hsl(' + (tNow * 60 % 360) + ',70%,55%)' : '#1b1f2a'; c.fillRect(25, 5, 110, 60); if (tvOn) { c.fillStyle = '#fff6'; c.fillRect(40 + Math.sin(tNow * 3) * 30 + 30, 20, 22, 30); } rect(70, 70, 20, 5, '#333'); } },
+  plant: { w: 44, h: 84, draw(c) { c.fillStyle = '#2e9e4f'; [[-14, -34], [0, -44], [14, -32], [-6, -24], [8, -22]].forEach(l => { c.beginPath(); c.ellipse(22 + l[0], 62 + l[1], 9, 18, l[0] * 0.04, 0, 7); c.fill(); }); rect(7, 56, 30, 26, '#b5651d'); rect(3, 52, 38, 7, '#8a4a12'); } },
+  washer: { w: 90, h: 110, draw(c) { rect(3, 5, 84, 104, '#e8edf2'); c.strokeStyle = '#9aa4b0'; c.lineWidth = 3; c.strokeRect(3, 5, 84, 104); c.fillStyle = '#6fb3ff'; c.beginPath(); c.arc(45, 63, 28, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#ffffff88'; c.beginPath(); c.arc(35 + Math.sin(tNow * 5) * 4, 55, 8, 0, 7); c.fill(); rect(11, 13, 14, 8, '#e53935'); rect(31, 13, 14, 8, '#3b82f6'); } },
+  headphones: { w: 76, h: 60, draw(c) { rect(3, 36, 70, 10, '#7a5a3a'); rect(8, 46, 6, 14, '#5a3f28'); rect(62, 46, 6, 14, '#5a3f28'); rect(36, 4, 4, 32, '#333'); rect(24, 0, 28, 5, '#333'); c.strokeStyle = '#222'; c.lineWidth = 5; c.beginPath(); c.arc(38, 19, 16, Math.PI * 0.05, Math.PI * 0.95, true); c.stroke(); c.fillStyle = '#e53935'; c.fillRect(19, 14, 8, 16); c.fillRect(49, 14, 8, 16); } },
+  piggy: { w: 130, h: 38, draw(c) { rect(0, 30, 130, 8, '#7a5a3a'); c.fillStyle = '#ff9db8'; c.beginPath(); c.ellipse(65, 14, 22, 16, 0, 0, 7); c.fill(); c.beginPath(); c.arc(86, 10, 8, 0, 7); c.fill(); c.fillStyle = '#e06f93'; c.beginPath(); c.arc(94, 10, 3, 0, 7); c.fill(); c.fillRect(53, 26, 6, 6); c.fillRect(70, 26, 6, 6); c.fillStyle = '#000'; c.fillRect(60, 0, 10, 2); } },
+  bed: { w: 205, h: 118, draw(c) { rect(0, 0, 205, 118, '#8b5a2b'); rect(8, 8, 189, 102, '#fff'); rect(8, 50, 189, 60, '#e06b8b'); rect(16, 16, 50, 28, '#dfe9ff'); c.strokeStyle = '#5a3a1a'; c.lineWidth = 3; c.strokeRect(0, 0, 205, 118); } },
+  decor: { w: 70, h: 112, draw(c) { c.strokeStyle = '#7a5a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(12, 70); c.lineTo(4, 110); c.moveTo(58, 70); c.lineTo(66, 110); c.moveTo(35, 70); c.lineTo(35, 100); c.stroke(); rect(5, 0, 60, 72, '#7a5a3a'); const g = c.createLinearGradient(10, 5, 60, 65); g.addColorStop(0, '#ff8fb1'); g.addColorStop(0.5, '#ffd86b'); g.addColorStop(1, '#6bc4ff'); c.fillStyle = g; c.fillRect(10, 5, 50, 62); c.fillStyle = '#fff8'; c.beginPath(); c.arc(35, 36, 12 + Math.sin(tNow * 2) * 2, 0, 7); c.fill(); for (let i = 0; i < 5; i++) { c.fillStyle = 'hsl(' + ((i * 70 + tNow * 80) % 360) + ',90%,65%)'; c.beginPath(); c.arc(12 + i * 12.5, 76, 4, 0, 7); c.fill(); } } },
+};
+const placedIn = fl => FURN.filter(f => S.furn[f[0]] && S.furnPos[f[0]] && S.furnPos[f[0]][2] === fl).map(f => { const d = FDEF[f[0]], pos = S.furnPos[f[0]]; return { id: f[0], d, cx: pos[0], cy: pos[1], x: pos[0] - d.w / 2, y: pos[1] - d.h / 2 }; });
+const furnRect = (id, x, y) => [x - FDEF[id].w / 2, y - FDEF[id].h / 2, FDEF[id].w, FDEF[id].h];
+const hit2 = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+function furnValid(id, x, y) {
+  const r = furnRect(id, x, y); if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > W || r[1] + r[3] > H || r[1] + r[3] < 204) return false;
+  if (hit2(r, [786, 86, 148, 168]) || hit2(r, [800, 254, 120, 50])) return false; // the stairs and the spot you arrive on
+  if (scene === 'house' && hit2(r, [420, 540, 120, 60])) return false; // the exit door
+  return !placedIn(scene).some(o => o.id !== id && hit2(r, [o.x, o.y, o.d.w, o.d.h]));
+}
+let placing = null, crossUntil = 0;
+function startPlacing(id) { placing = { id, from: S.furnPos[id] || null }; delete S.furnPos[id]; m.x = P.x; m.y = P.y; crossUntil = 0; toast('Place it anywhere you want! Click or press Q to place it, X to cancel'); }
+function cancelPlace() { if (!placing) return; if (placing.from) S.furnPos[placing.id] = placing.from; placing = null; crossUntil = 0; toast('Cancelled'); save(); }
+function tryPlace() {
+  if (!placing) return; const x = Math.round(m.x), y = Math.round(m.y);
+  if (furnValid(placing.id, x, y)) { S.furnPos[placing.id] = [x, y, scene]; placing = null; crossUntil = 0; save(); toast('Placed!'); }
+  else { crossUntil = tNow + 5; toast("You can't put it there, it's overlapping something!"); }
+}
+function drawPlaceOverlay() {
+  if (!placing) { if (crossUntil > tNow) crossUntil = 0; return; }
+  const c = ctx, id = placing.id, d = FDEF[id], x = Math.round(m.x), y = Math.round(m.y), ok = furnValid(id, x, y), r = furnRect(id, x, y);
+  c.save(); c.globalAlpha = 0.65; c.translate(r[0], r[1]); d.draw(c); c.restore();
+  c.save(); c.strokeStyle = ok ? '#35e06a' : '#ff3b3b'; c.lineWidth = 3; c.setLineDash([8, 5]); c.strokeRect(r[0], r[1], r[2], r[3]); c.restore();
+  rr(250, 12, 460, 26, 8, '#000b'); txt('Place it anywhere you want  ·  click or Q = place  ·  X = cancel', 480, 25, 13, '#fff');
+  if (crossUntil > tNow) { c.save(); c.globalAlpha = Math.min(1, (crossUntil - tNow) * 1.2) * 0.85; c.strokeStyle = '#e01616'; c.lineWidth = 34; c.lineCap = 'round'; c.beginPath(); c.moveTo(150, 70); c.lineTo(W - 150, H - 70); c.moveTo(W - 150, 70); c.lineTo(150, H - 70); c.stroke(); c.restore(); }
+}
 function houseSolids(up) {
   const a = [[0, 0, W, 196], HOUSE_STAIRS];
-  if (!up) {
-    if (S.furn.couch) a.push([330, 250, 240, 80]); if (S.furn.tv) a.push([400, 150, 160, 50]); if (S.furn.plant) a.push([92, 228, 36, 32]);
-    if (S.furn.washer) a.push([665, 105, 90, 110]); if (S.furn.headphones) a.push([212, 212, 76, 26]);
-  } else if (S.furn.bed) a.push([78, 210, 205, 120]);
+  placedIn(up ? 'house2' : 'house').forEach(o => a.push([o.x, o.y, o.d.w, o.d.h]));
   return a;
 }
 function houseInter(up) {
   const a = [{ x: 860, y: 275, r: 70, label: up ? 'Go downstairs' : 'Go upstairs', act() { goto(up ? 'house' : 'house2', 860, 280); } }];
-  if (!up) {
-    if (S.furn.couch) a.push({ x: 450, y: 295, r: 95, label: 'Sit on the couch', sit: [450, 295] });
-    if (S.furn.tv) a.push({ x: 480, y: 222, r: 70, label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } });
-    if (S.furn.washer) a.push({ x: 710, y: 235, r: 60, label: 'Do the laundry', act() { toast('Your clothes are fresh and clean!'); } });
-    if (S.furn.piggy) a.push({ x: 180, y: 215, r: 60, label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } });
-  } else if (S.furn.bed) a.push({ x: 180, y: 300, r: 110, label: P.sleep ? 'Get out of bed' : 'Sleep in the bed', act: bedSleep });
+  placedIn(up ? 'house2' : 'house').forEach(o => {
+    const base = { x: o.cx, y: o.cy, r: Math.max(o.d.w, o.d.h) / 2 + 50 };
+    if (o.id === 'couch') a.push(Object.assign(base, { label: 'Sit on the couch', sit: [o.cx, o.cy] }));
+    else if (o.id === 'tv') a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } }));
+    else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() { toast('Your clothes are fresh and clean!'); } }));
+    else if (o.id === 'piggy') a.push(Object.assign(base, { label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } }));
+    else if (o.id === 'bed') a.push(Object.assign(base, { label: P.sleep ? 'Get out of bed' : 'Sleep in the bed', act() { bedSleep(o.cx, o.cy); } }));
+  });
   return a;
 }
 function drawHouseRoom(up) {
-  const c = ctx;
+  const c = ctx, fl = up ? 'house2' : 'house';
   rect(0, 0, W, 200, up ? '#d9c8ea' : '#efd9b4'); rect(0, 190, W, 10, '#8a6a45'); rect(0, 200, W, 400, up ? '#a97d55' : '#b98b5a');
   c.strokeStyle = '#0002'; c.lineWidth = 2; for (let y = 240; y < H; y += 40) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
   [[290, 35], [590, 35]].forEach(w => { c.fillStyle = isNight ? '#1b2250' : '#bfe6ff'; c.fillRect(w[0], w[1], 90, 90); c.strokeStyle = '#6b4a2a'; c.lineWidth = 5; c.strokeRect(w[0], w[1], 90, 90); c.beginPath(); c.moveTo(w[0] + 45, w[1]); c.lineTo(w[0] + 45, w[1] + 90); c.moveTo(w[0], w[1] + 45); c.lineTo(w[0] + 90, w[1] + 45); c.stroke(); });
   c.fillStyle = up ? '#c98aa8' : '#c0675a'; c.beginPath(); c.ellipse(480, 400, 170, 70, 0, 0, 7); c.fill();
-  // stairs
   for (let i = 0; i < 6; i++) rect(800, 100 + i * 24, 120, 22, i % 2 ? '#8a6a45' : '#a37c52'); c.strokeStyle = '#5a4025'; c.lineWidth = 3; c.strokeRect(800, 100, 120, 144);
   c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.fillText(up ? 'stairs down' : 'stairs up', 860, 90);
   if (!up) { rect(430, 565, 100, 35, '#6b4a2a'); c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('exit', 480, 588); }
-  const F = S.furn;
-  if (!up) {
-    if (F.piggy) { rect(120, 128, 130, 8, '#7a5a3a'); c.fillStyle = '#ff9db8'; c.beginPath(); c.ellipse(185, 112, 22, 16, 0, 0, 7); c.fill(); c.beginPath(); c.arc(206, 108, 8, 0, 7); c.fill(); c.fillStyle = '#e06f93'; c.beginPath(); c.arc(214, 108, 3, 0, 7); c.fill(); c.fillRect(173, 124, 6, 6); c.fillRect(190, 124, 6, 6); c.fillStyle = '#000'; c.fillRect(185, 98, 10, 2); }
-    if (F.headphones) { rect(215, 222, 70, 10, '#7a5a3a'); rect(220, 232, 6, 14, '#5a3f28'); rect(274, 232, 6, 14, '#5a3f28'); rect(248, 190, 4, 32, '#333'); rect(236, 186, 28, 5, '#333'); c.strokeStyle = '#222'; c.lineWidth = 5; c.beginPath(); c.arc(250, 205, 16, Math.PI * 0.05, Math.PI * 0.95, true); c.stroke(); c.fillStyle = '#e53935'; c.fillRect(231, 200, 8, 16); c.fillRect(261, 200, 8, 16); }
-    if (F.plant) { c.fillStyle = '#2e9e4f'; [[-14, -34], [0, -44], [14, -32], [-6, -24], [8, -22]].forEach(l => { c.beginPath(); c.ellipse(110 + l[0], 238 + l[1], 9, 18, l[0] * 0.04, 0, 7); c.fill(); }); rect(95, 232, 30, 26, '#b5651d'); rect(91, 228, 38, 7, '#8a4a12'); }
-    if (F.washer) { rect(668, 110, 84, 104, '#e8edf2'); c.strokeStyle = '#9aa4b0'; c.lineWidth = 3; c.strokeRect(668, 110, 84, 104); c.fillStyle = '#6fb3ff'; c.beginPath(); c.arc(710, 168, 28, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#ffffff88'; c.beginPath(); c.arc(700 + Math.sin(tNow * 5) * 4, 160, 8, 0, 7); c.fill(); rect(676, 118, 14, 8, '#e53935'); rect(696, 118, 14, 8, '#3b82f6'); }
-    if (F.tv) { rect(400, 158, 160, 42, '#5b4030'); rect(420, 85, 120, 70, '#111'); c.fillStyle = tvOn ? 'hsl(' + (tNow * 60 % 360) + ',70%,55%)' : '#1b1f2a'; c.fillRect(425, 90, 110, 60); if (tvOn) { c.fillStyle = '#fff6'; c.fillRect(440 + Math.sin(tNow * 3) * 30 + 30, 105, 22, 30); } rect(470, 155, 20, 5, '#333'); }
-    if (F.couch) { rect(330, 232, 240, 34, '#5a3a8c'); rect(330, 262, 240, 62, '#6f4aa8'); rect(316, 248, 30, 76, '#5a3a8c'); rect(554, 248, 30, 76, '#5a3a8c'); c.strokeStyle = '#3d2763'; c.lineWidth = 2; c.strokeRect(330, 262, 240, 62); c.beginPath(); c.moveTo(410, 266); c.lineTo(410, 322); c.moveTo(490, 266); c.lineTo(490, 322); c.stroke(); }
-  } else {
-    if (F.decor) { [[130, 50, 60, 48, '#e8a0b8'], [215, 60, 44, 36, '#9ad0e8'], [420, 45, 56, 56, '#f0d070'], [520, 55, 46, 40, '#a0d8a0']].forEach(f => { rect(f[0] - 4, f[1] - 4, f[2] + 8, f[3] + 8, '#7a5a3a'); rect(f[0], f[1], f[2], f[3], f[4]); }); c.strokeStyle = '#555'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= W; x += 20) c.lineTo(x, 150 + Math.sin(x / 40) * 10); c.stroke(); for (let x = 20; x < W; x += 60) { const y = 150 + Math.sin(x / 40) * 10; c.fillStyle = 'hsl(' + ((x * 3 + tNow * 80) % 360) + ',90%,65%)'; c.beginPath(); c.arc(x, y + 6, 6, 0, 7); c.fill(); } }
-    if (F.bed) { rect(78, 212, 205, 118, '#8b5a2b'); rect(86, 220, 189, 102, '#fff'); rect(86, 262, 189, 60, '#e06b8b'); rect(94, 228, 50, 28, '#dfe9ff'); c.strokeStyle = '#5a3a1a'; c.lineWidth = 3; c.strokeRect(78, 212, 205, 118); }
-    if (!F.bed && !F.decor) { c.fillStyle = '#fff'; c.font = '14px sans-serif'; c.fillText('Buy a Bed and Decoration in the shop (Furniture tab)', 400, 300); }
-  }
+  placedIn(fl).sort((p, q) => p.y + p.d.h - (q.y + q.d.h)).forEach(o => { c.save(); c.translate(o.x, o.y); o.d.draw(c); c.restore(); });
+  if (!Object.keys(S.furn).length) { c.fillStyle = '#fff'; c.font = '15px sans-serif'; c.textAlign = 'center'; c.fillText('An empty house. Buy furniture in the shop (Furniture tab), then press X here to place it.', 400, 330); }
 }
 
 const SC = {
@@ -627,7 +686,7 @@ const SC = {
       drawFountain();
       cafeTable(285, 455); cafeTable(675, 455); cafeTable(385, 215); cafeTable(575, 215);
       HUB_LAMPS.forEach(l => lamp(l[0], l[1]));
-      HUB_TREES.forEach(t => tree(t[0], t[1], 1, true));
+      drawTrees('hub');
       glow(480, 330, 110, fountainColor(), 0.30 + 0.08 * Math.sin(tNow * 2));
     },
   },
@@ -638,7 +697,7 @@ const SC = {
     inter: [gather(470, 300, 'Pick mushrooms'), gather(190, 520, 'Pick mushrooms'), gather(830, 300, 'Pick mushrooms')],
     draw() {
       rect(0, 0, W, H, '#2f6b3a'); rect(440, 0, 80, 300, '#6b5a3a'); rect(380, 280, 200, 40, '#6b5a3a');
-      FOREST_TREES.forEach((p, i) => tree(p[0], p[1], 1.2, i % 2 === 0));
+      drawTrees('forest');
       SC.forest.inter.forEach(g => { ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.fillText(g.cd > tNow ? '·' : '🍄', g.x, g.y); });
       chests.forEach(c => { const x = c.x, y = c.y, tw = 0.6 + 0.4 * Math.sin(tNow * 3 + c.t); glow(x, y - 6, 30, '#ffd23f', 0.25 * tw); ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(x, y + 12, 16, 5, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#8b5a2b'; ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - 14, y - 4, 28, 16, 3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#a8702f'; ctx.beginPath(); ctx.moveTo(x - 14, y - 4); ctx.quadraticCurveTo(x, y - 20, x + 14, y - 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 3, y - 12, 6, 24); ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - 2, y - 2, 4, 5); ctx.fillStyle = '#fff'; ctx.globalAlpha = tw; ctx.fillRect(x + 8, y - 20 - tw * 3, 2, 2); ctx.globalAlpha = 1; });
       shadowTxt('The Whispering Forest', 480, 560, 18, '#cfe');
@@ -646,7 +705,7 @@ const SC = {
   },
   beach: {
     arrows: [{ x: 480, y: 44, label: () => '↑ Plaza', act: () => goto('hub', 775, 525) }],
-    get solids() { return beachSolids(); },
+    solids: [[114, 120, 12, 24], [814, 110, 12, 24], [0, 400, W, 200]].concat(BEACH_TREES.map(t => [t[0] - 6, t[1], 12, 24])),
     portals: [{ x: 440, y: 0, w: 80, h: 22, to: 'hub', sx: 775, sy: 525 }],
     inter: [],
     draw() {
@@ -654,12 +713,12 @@ const SC = {
       ctx.strokeStyle = '#fff8'; ctx.lineWidth = 3; for (let i = 0; i < 8; i++) { ctx.beginPath(); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 410 + i * 24 + Math.sin(x / 40 + tNow * 2 + i) * 4); ctx.stroke(); }
       rect(440, 0, 80, 300, '#e6c987');
       [[120, 120], [820, 110]].forEach(p => { rect(p[0] - 5, p[1], 10, 60, '#8b5a2b'); ctx.fillStyle = '#2e9e4f'; for (let a = 0; a < 6; a++) { ctx.beginPath(); ctx.ellipse(p[0] + Math.cos(a) * 24, p[1] + Math.sin(a) * 10, 26, 7, a * 0.5, 0, 7); ctx.fill(); } });
-      drawBeachSite();
+      drawTrees('beach');
       shells.forEach(drawShell);
       shadowTxt('Sunny Shores', 480, 380, 18, '#2a2a2a');
     },
   },
-  house: { arrows: [], get solids() { return houseSolids(false); }, portals: [{ x: 430, y: 560, w: 100, h: 40, to: 'beach', sx: 200, sy: 352 }], get inter() { return houseInter(false); }, draw() { drawHouseRoom(false); } },
+  house: { arrows: [], get solids() { return houseSolids(false); }, get portals() { const h = S.house || { s: 'beach', x: 200, y: 264 }; return [{ x: 430, y: 560, w: 100, h: 40, to: h.s, sx: h.x, sy: h.y + 88 }]; }, get inter() { return houseInter(false); }, draw() { drawHouseRoom(false); } },
   house2: { arrows: [], get solids() { return houseSolids(true); }, portals: [], get inter() { return houseInter(true); }, draw() { drawHouseRoom(true); } },
   arcade: {
     edges: { left: ['hub', 905, 286] },
@@ -742,13 +801,17 @@ function updateWorld(dt) {
 function nearest() {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
-  if (scene === 'beach') {
-    BEACH_TREES.forEach((t, i) => {
-      if (!S.beachCut[i] && S.owned.axe) list.push({ x: t[0], y: t[1] + 20, r: 48, label: 'Chop the tree', act() { S.beachCut[i] = true; save(); toast(beachCleared() ? 'The area is cleared! Stand in it to build a house' : 'Chop! (free)'); } });
-      else if (S.beachCut[i] && !S.house && S.saplings > 0) list.push({ x: t[0], y: t[1] + 20, r: 48, label: 'Plant a sapling', act() { delete S.beachCut[i]; S.saplings--; save(); toast('You planted a sapling. A tree grows here again'); } });
+  const TT = TREES[scene];
+  if (TT) {
+    const cut = cutOf(scene);
+    TT.list.forEach((t, i) => {
+      if (underHouse(scene, i)) return;
+      if (!cut[i]) { if (S.owned.axe) list.push({ x: t[0], y: t[1] + 20, r: 48, label: 'Chop the tree', act() { cut[i] = true; save(); toast(houseSite(scene) ? 'You cleared some space! Stand there to build a house' : 'Chop! (free)'); } }); }
+      else if (S.saplings > 0) list.push({ x: t[0], y: t[1] + 20, r: 48, label: 'Plant a sapling', act() { delete cut[i]; S.saplings--; save(); toast('You planted a sapling. A tree grows here again'); } });
     });
-    if (beachCleared() && !S.house) list.push({ x: 200, y: 265, r: 120, label: 'Build a house (' + HOUSE_COST + ' pts)', act() { openModal('house', false); } });
-    if (S.house) list.push({ x: 200, y: 345, r: 56, label: 'Enter the house', act() { goto('house', 480, 510); } });
+    const st = houseSite(scene);
+    if (st) list.push({ x: st.x, y: st.y, r: 120, label: 'Build a house (' + HOUSE_COST + ' pts)', act() { houseOffer = { s: scene, x: st.x, y: st.y }; openModal('house', false); } });
+    if (S.house && S.house.s === scene) list.push({ x: S.house.x, y: S.house.y + 81, r: 56, label: 'Enter the house', act() { goto('house', 480, 510); } });
   }
   if (scene === 'beach') shells.forEach(c => list.push({ x: c.x, y: c.y, r: c.rare ? 50 : 40, label: canAdd(c.rare ? 'rareshell' : 'shell') ? (c.rare ? 'Pick up the RAINBOW PEARL SHELL' : 'Pick up the shell') : 'Inventory full!', act() {
     const id = c.rare ? 'rareshell' : 'shell'; if (!addItem(id)) return toast('Your inventory is full! Click an item to cash it in.');
@@ -762,6 +825,10 @@ function interact() {
   const o = nearest(); if (!o) return;
   if (o.sit) { P.x = o.sit[0]; P.y = o.sit[1]; P.sit = true; P.look = 1; toast('Sitting. Move to stand up. Points keep ticking!'); }
   else o.act();
+}
+for (const n in TREES) { // trees you chopped stop blocking the way, and a house blocks its own spot
+  BASE0[n] = SC[n].solids.slice();
+  Object.defineProperty(SC[n], 'solids', { get() { const T = TREES[n], cut = cutOf(n), gone = T.list.filter((t, i) => cut[i] || underHouse(n, i)).map(t => T.trunk(t).join()); const a = BASE0[n].filter(q => !gone.includes(q.join())); if (S.house && S.house.s === n) a.push(houseRect(S.house)); return a; } });
 }
 const MAP = {
   hub: { sx: 480, sy: 470, name: 'Central Plaza', x: 480, y: 290, col: '#bfc3cc', note: 'Shop to the north' },
@@ -1524,7 +1591,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   netUpdate(dt); botUpdate(dt); drawBotScreen(dt); tpUpdate(dt); peekUpdate(); if (me.t > 0) me.t -= dt;
-  if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); }
+  if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); }
   gfxPost();
   tap = {};
   requestAnimationFrame(frame);
