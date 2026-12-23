@@ -1416,6 +1416,7 @@ function cmdQuickRender() {
     + '<div><small>Lobby (' + LOBBY.mode + ')</small><br>' + ['public', 'friends', 'private'].map(m => B('l:' + m, m[0].toUpperCase() + m.slice(1), LOBBY.mode === m)).join('') + '</div>';
 }
 function cmdRun(line) {
+  if (LOBBY.mode === 'public') return cmdClose();
   const a = line.trim().replace(/^[\\/]+/, '').toLowerCase().split(/\s+/).filter(Boolean), c = a[0]; if (!c) return;
   if (c === 'help' || c === '?') return cmdSay('Type a backslash then a command:\n\\day  \\night  \\boosts  \\boost <name|all> on/off\n\\music on/off/next  \\weapon <name>\n\\lobby public/friends/private  \\shop  \\help' + (S.special ? '\n\\chair  (special ability: spawn a rocking chair)' : ''));
   if (c === 'day' || c === 'night') { const wantNight = c === 'night'; if (wantNight === isNight) return cmdSay('It is already ' + c + 'time'); setClock(wantNight ? 180 : 0); isNight = wantNight; return cmdSay('Set to ' + c + ' for everyone in your lobby'); }
@@ -1448,7 +1449,8 @@ function cmdRun(line) {
   cmdSay('Unknown command "' + c + '". Type help.');
 }
 function cmdToggle() { cmdOpen ? cmdClose() : cmdOpenNow(); }
-function cmdOpenNow() { if (game || paused || modal || placing || P.dead) return; cmdOpen = true; cmdEl.style.display = 'block'; cmdQuickRender(); cmdSay(''); keys = {}; $('#cmdIn').value = ''; $('#cmdIn').focus(); }
+function cmdOpenNow() { if (game || paused || modal || placing || P.dead) return;
+  if (LOBBY.mode === 'public') { toast('The command menu only works in Private and Friends lobbies (pause menu > Lobby)'); return; } cmdOpen = true; cmdEl.style.display = 'block'; cmdQuickRender(); cmdSay(''); keys = {}; $('#cmdIn').value = ''; $('#cmdIn').focus(); }
 function cmdClose() { cmdOpen = false; cmdEl.style.display = 'none'; const c = document.querySelector('canvas'); c && c.focus(); }
 $('#cmdIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { cmdRun($('#cmdIn').value); $('#cmdIn').value = ''; } else if (e.key === 'Escape' || e.key === '\\') { e.preventDefault(); cmdClose(); } });
 cmdEl.addEventListener('click', e => {
