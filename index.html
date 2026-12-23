@@ -44,6 +44,8 @@
   .sw-c { width:54px; height:54px; border-radius:50%; border:4px solid #ffffff33; padding:0; }
   .sw-c:hover { transform:scale(1.08); }
   .sw-c.cur { border-color:var(--acc); box-shadow:0 0 0 3px #ffd23f66; }
+  .qc { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .qc button { padding:7px 4px; font-size:12.5px; }
   .help { font-size:12.5px; color:var(--dim); line-height:1.6; }
   kbd { background:#0e0c18; border:1px solid var(--edge); border-radius:4px; padding:0 5px; color:var(--ink); }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#000d; border:2px solid var(--acc); color:var(--ink); padding:8px 16px; border-radius:20px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:30; max-width:90vw; text-align:center; }
@@ -86,6 +88,11 @@
     <div class="card">
       <h2>Boosts (toggle anytime)</h2>
       <div id="boosts"></div>
+    </div>
+    <div class="card">
+      <h2>Quick chat</h2>
+      <div id="quickchat" class="qc"></div>
+      <div class="help" style="margin-top:6px;font-size:11.5px">Preset phrases only. Other players and bots see them.</div>
     </div>
     <div class="card">
       <button id="wardrobeBtn" style="width:100%">Wardrobe</button>

@@ -35,7 +35,7 @@ const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/g
 wss.on('connection', ws => {
   if (players.size >= MAX_PLAYERS) { ws.close(1013, 'full'); return; }
   const id = nextId++;
-  const p = { id, name: '', scene: 'hub', x: 480, y: 330, look: 1, moving: 0, eq: {}, last: Date.now() };
+  const p = { id, name: '', scene: 'hub', x: 480, y: 330, look: 1, moving: 0, eq: {}, say: 0, sid: 0, last: Date.now() };
   players.set(id, p); ws.pid = id; ws.alive = true;
   let count = 0, windowStart = Date.now();
   ws.send(JSON.stringify({ t: 'hello', id, name: p.name }));
@@ -49,6 +49,7 @@ wss.on('connection', ws => {
     if (SCENES.has(m.scene)) p.scene = m.scene;
     p.x = num(m.x, 0, 960, p.x); p.y = num(m.y, 0, 600, p.y);
     p.look = m.look === -1 ? -1 : 1; p.moving = m.moving ? 1 : 0;
+    p.say = Math.floor(num(m.say, 0, 11, 0)); p.sid = Math.floor(num(m.sid, 0, 1e9, 0)); // quick chat: phrase index + counter, never free text
     p.name = cleanName(m.name); // empty = no name tag
     const eq = {};
     if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
@@ -64,7 +65,7 @@ setInterval(() => {
   for (const ws of wss.clients) {
     const me = players.get(ws.pid); if (!me || ws.readyState !== 1) continue;
     const o = list.filter(p => p.id !== me.id && p.scene === me.scene && p.scene !== '_game')
-      .map(p => [p.id, p.name, Math.round(p.x), Math.round(p.y), p.look, p.moving, p.eq]);
+      .map(p => [p.id, p.name, Math.round(p.x), Math.round(p.y), p.look, p.moving, p.eq, p.say, p.sid]);
     ws.send(JSON.stringify({ t: 's', n: list.length, o }));
   }
 }, 100);

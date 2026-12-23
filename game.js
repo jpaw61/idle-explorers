@@ -559,14 +559,15 @@ function arrowAt() {
 }
 function drawWorld() {
   const sc = SC[scene]; sc.draw();
-  const ents = [{ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); } }];
+  const ents = [{ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); drawBubble(me.text, P.x, P.y - (S.name ? 66 : 48), me.t); } }];
   bots.forEach(b => { if (b.scene === scene) ents.push({ y: b.y, f: () => {
     drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look });
-    shadowTxt(b.name, b.x, b.y - 42, 13, '#fff');
+    shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2);
   } }); });
   remotes.forEach(r => ents.push({ y: r.y, f: () => {
     drawBlob(ctx, r.x, r.y, P.r, { skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: r.eq.color, t: r.t, moving: r.moving, look: r.look });
     if (r.name) shadowTxt(r.name, r.x, r.y - 42, 13, '#fff'); // only players who typed a name get one
+    drawBubble(r.text, r.x, r.y - (r.name ? 66 : 48), r.t2);
   } }));
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
   const o = nearest();
@@ -581,6 +582,20 @@ S.name = typeof S.name === 'string' ? S.name : '';
 const remotes = new Map(); // id -> { x, y, tx, ty, name, look, moving, eq, t }
 let ws = null, retry = 1000, online = 0;
 const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = txt; el.style.color = ok ? 'var(--good)' : 'var(--dim)'; } };
+/* ---- Quick chat: preset phrases only (no free typing), shown as speech bubbles ---- */
+const PHRASES = ['Hi!', 'Hello!', 'Bye!', 'Thanks!', 'Good game!', 'Nice!', 'Wow!', 'Haha', 'Follow me!', 'Wait for me', 'Yes', 'No'];
+const me = { say: 0, sid: 0, text: '', t: 0 };
+function sayPhrase(i) { me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5; }
+function applySay(r, say, sid, isNew) { // show a bubble when a remote player's counter changes
+  if (!Number.isInteger(sid)) return;
+  if (isNew) { r.sid = sid; return; }
+  if (sid !== r.sid) { r.sid = sid; if (Number.isInteger(say) && PHRASES[say]) { r.text = PHRASES[say]; r.t2 = 3.5; } }
+}
+function drawBubble(text, x, y, t) {
+  if (!text || t <= 0) return;
+  const w = Math.max(40, text.length * 8 + 22), a = Math.min(1, t * 2);
+  ctx.save(); ctx.globalAlpha = a; rr(x - w / 2, y - 14, w, 26, 13, '#fff', '#222'); txt(text, x, y, 14, '#222'); ctx.restore();
+}
 /* ---- Relay mode: no game server needed (this is how the public website works). Players swap positions through a
    free public MQTT-over-WebSocket relay, using a tiny built-in client. Local `npm start` uses the Node server instead. ---- */
 const useRelay = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]relay=1/.test(location.search);
@@ -627,7 +642,7 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   const eq = {}; if (o.eq && typeof o.eq === 'object') for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k];
   const x = clamp(+o.x || 0, 0, W), y = clamp(+o.y || 0, 0, H), name = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
   let r = remotes.get(o.id); if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(o.id, r); }
-  Object.assign(r, { tx: x, ty: y, name, look: o.look === -1 ? -1 : 1, moving: o.moving ? 1 : 0, eq, id: o.id });
+  const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look: o.look === -1 ? -1 : 1, moving: o.moving ? 1 : 0, eq, id: o.id }); applySay(r, o.say, o.sid, isNew);
 }
 if (useRelay) {
   setInterval(() => { // forget players we have not heard from lately, and show the head count
@@ -646,17 +661,17 @@ function netConnect() {
     if (d.t !== 's') return;
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
-    for (const [id, name, x, y, look, moving, eq] of d.o) {
+    for (const [id, name, x, y, look, moving, eq, say, sid] of d.o) {
       seen.add(id); let r = remotes.get(id);
       if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(id, r); }
-      Object.assign(r, { tx: x, ty: y, name, look, moving, eq, id });
+      const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look, moving, eq, id }); applySay(r, say, sid, isNew);
     }
     for (const id of [...remotes.keys()]) if (!seen.has(id)) remotes.delete(id); // left the area or the game: gone
   };
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color }), name: S.name });
+const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color }), name: S.name });
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
   if (!ws || ws.readyState !== 1) return;
@@ -664,7 +679,7 @@ setInterval(() => {
 }, 100);
 function netUpdate(dt) {
   for (const r of remotes.values()) {
-    r.t += dt; const f = Math.min(1, dt * 10), px = r.x, py = r.y;
+    r.t += dt; if (r.t2 > 0) r.t2 -= dt; const f = Math.min(1, dt * 10), px = r.x, py = r.y;
     r.x += (r.tx - r.x) * f; r.y += (r.ty - r.y) * f; if (Math.hypot(r.x - px, r.y - py) > 0.2) r.moving = 1;
   }
 }
@@ -686,9 +701,16 @@ function spawnBot() {
   for (const k in EQV) if (k !== 'color' && Math.random() < 0.5) eq[k] = pickRand(EQV[k]);
   bots.push({ name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
 }
+let lastHeard = 0;
+function botSay(b, i) { b.text = PHRASES[i]; b.t2 = 3.5; }
 function botUpdate(dt) {
+  if (me.sid !== lastHeard) { lastHeard = me.sid; // bots answer a greeting now and then
+    const reply = { 0: [1, 0], 1: [0, 1], 2: [2], 3: [5], 4: [5, 6] }[me.say];
+    if (reply) for (const b of bots) if (b.scene === scene && Math.random() < 0.7) setTimeout(() => botSay(b, pickRand(reply)), 700 + Math.random() * 1200);
+  }
   for (const b of bots) {
-    b.t += dt;
+    b.t += dt; if (b.t2 > 0) b.t2 -= dt;
+    if (b.scene === scene && Math.random() < dt / 9) botSay(b, pickRand([0, 1, 5, 6, 7, 8, 9]));
     if (b.scene !== scene) { b.moving = 0; continue; } // bots stay in the area they were spawned in
     if (b.wait > 0) { b.wait -= dt; b.moving = 0; if (b.wait <= 0) [b.tx, b.ty] = botSpot(b.scene); continue; }
     const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
@@ -698,6 +720,7 @@ function botUpdate(dt) {
     b.x = nx; b.y = ny; b.moving = 1; if (Math.abs(dx) > 2) b.look = Math.sign(dx);
   }
 }
+const qc = $('#quickchat'); PHRASES.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', () => { sayPhrase(i); document.querySelector('canvas').focus(); }); qc.appendChild(b); });
 $('#botBtn').addEventListener('click', () => { spawnBot(); const c = $('#canvas') || document.querySelector('canvas'); c && c.focus(); });
 $('#botClr').addEventListener('click', () => { bots.length = 0; });
 
@@ -1022,7 +1045,7 @@ function Baseball() {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  netUpdate(dt); botUpdate(dt);
+  netUpdate(dt); botUpdate(dt); if (me.t > 0) me.t -= dt;
   if (game) { tNow += dt; game.update(dt); game.draw(); } else { updateWorld(dt); drawWorld(); }
   tap = {};
   requestAnimationFrame(frame);
