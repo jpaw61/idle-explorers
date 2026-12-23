@@ -59,16 +59,20 @@
   .bsbox { width:min(960px, 96vw); } .bshead { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 2px 8px; color:#fff; }
   #bsc { width:100%; height:auto; display:block; border:3px solid #ff5d6c; border-radius:10px; background:#000; }
   #botlist button { display:block; width:100%; margin-top:6px; padding:9px; }
+  #peek { position:fixed; inset:0; background:#000d; display:none; align-items:center; justify-content:center; z-index:44; }
+  #peek.open { display:flex; }
+  #pkc { width:100%; height:auto; display:block; border:3px solid #00b3ff; border-radius:10px; background:#000; }
   #tp { position:fixed; inset:0; background:#000d; display:none; align-items:center; justify-content:center; z-index:45; }
   #tp.open { display:flex; }
   #tpc { width:100%; height:auto; display:block; border:3px solid #ff2bd6; border-radius:10px; background:#000; touch-action:none; cursor:crosshair; }
   #vkb { display:none; margin-top:8px; padding:8px 10px; background:var(--panel); border:2px solid var(--edge); border-radius:10px; gap:18px; justify-content:center; align-items:flex-end; flex-wrap:wrap; user-select:none; -webkit-user-select:none; touch-action:none; }
   .cwrap.kb-on #vkb { display:flex; } .cwrap.kb-on #touchbar { display:none !important; }
-  .vkc { display:grid; gap:4px; } .vkc.three { grid-template-columns:repeat(3, 36px); } .vkc.act { grid-template-columns:repeat(6, 40px); }
+  .vkc { display:grid; gap:4px; } .vkc.three { grid-template-columns:repeat(3, 36px); } .vkc.act { grid-template-columns:repeat(7, 40px); }
   .vk { height:34px; padding:0; font-size:14px; font-weight:bold; border-radius:7px; background:#2d2750; border:2px solid var(--edge); color:var(--ink); }
   .vk small { display:block; font-size:8px; font-weight:normal; opacity:.75; margin-top:-2px; }
   .vk.on, .vk:active { background:var(--acc); color:#222; border-color:#fff; }
   .vk.wide { grid-column:span 2; } .vk.gap { visibility:hidden; pointer-events:none; }
+  #nowplay { display:none; position:absolute; left:50%; bottom:10px; transform:translateX(-50%); z-index:4; max-width:70%; padding:6px 14px; background:#000b; border:2px solid var(--acc); border-radius:18px; color:#fff; font-size:13px; font-weight:bold; pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #kbToggle { display:none; } .cwrap.kb-avail #kbToggle { display:block; }
   #kbToggle { position:absolute; right:10px; bottom:10px; z-index:5; height:38px; padding:0 12px; font-size:14px; font-weight:bold; background:#000a; border:2px solid #ffffff55; border-radius:8px; color:#fff; opacity:.8; }
   #kbToggle:hover { opacity:1; border-color:var(--acc); }
@@ -131,6 +135,7 @@
         <div id="gameui"></div>
         <button id="quitBtn" title="Quit the game (L or Esc)">&#x2715; Quit (L)</button>
         <button id="pauseCorner" title="Pause menu (P)" aria-label="Pause menu">&#x23F8;</button>
+        <div id="nowplay"></div>
         <button id="kbToggle" title="Show or hide the on-screen keyboard"></button>
         <button id="fsBtn" title="Full screen" aria-label="Full screen">&#x26F6;</button>
       </div>
@@ -161,6 +166,7 @@
     </div>
         <div class="card"><h2>Bot screens</h2><div id="botlist" class="help"></div></div>
         <button id="resumeBtn">Resume</button></div></div>
+      <div id="peek"><div class="bsbox"><div class="bshead"><b>&#x25C9; Super vision <small style="font-weight:normal;opacity:.8">(H forest &middot; G beach &middot; R stadium &middot; T shop &middot; Y arcade)</small></b><button id="pkClose">Close (L)</button></div><canvas id="pkc" width="960" height="600"></canvas></div></div>
       <div id="tp"><div class="bsbox"><div class="bshead"><b>&#x2728; Teleport &mdash; click anywhere to jump there <small style="font-weight:normal;opacity:.8">(drag, arrows or WASD to scroll)</small></b><button id="tpClose">Close (K)</button></div><canvas id="tpc" width="960" height="600"></canvas></div></div>
       <div id="bscreen"><div class="bsbox"><div class="bshead"><b id="bsTitle"></b><button id="bsClose">Close (L)</button></div><canvas id="bsc" width="960" height="600"></canvas></div></div>
       <div id="modal"><div class="box"></div></div>
