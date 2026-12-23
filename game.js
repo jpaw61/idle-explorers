@@ -29,7 +29,7 @@ const ITEMS = [
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. For sale for 10 seconds out of every 40!', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
-const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yellow', 'Yellow', '#ffd23f'], ['green', 'Green', '#2ecc71'], ['blue', 'Blue', '#2f7bff'], ['purple', 'Purple', '#7b2fbf'], ['violet', 'Violet', '#a05cff'], ['pink', 'Pink', '#ff6b9d'], ['brown', 'Brown', '#8b5a2b'], ['black', 'Black', '#22222c']], DYE_COST = 5, CLEAN_COST = 10, AXE_COST = 100, PHONE_COST = 5000, SAPLING_COST = 20, HOUSE_COST = 50;
+const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yellow', 'Yellow', '#ffd23f'], ['green', 'Green', '#2ecc71'], ['blue', 'Blue', '#2f7bff'], ['purple', 'Purple', '#7b2fbf'], ['violet', 'Violet', '#a05cff'], ['pink', 'Pink', '#ff6b9d'], ['brown', 'Brown', '#8b5a2b'], ['black', 'Black', '#22222c']], DYE_COST = 5, CLEAN_COST = 10, AXE_COST = 100, PHONE_COST = 5000, SAPLING_COST = 20, HOUSE_COST = 50, MINE_COST = 40;
 const FOREST_TREES = [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]];
 const BEACH_TREES = [[110, 205], [190, 170], [275, 210], [140, 285], [250, 290]]; // the grove next to the beach: chop them all to make room for a house
 const FURN = [['couch', 'Couch', '\uD83D\uDECB\uFE0F', 120, 'A soft purple couch for the living room. Press Q to sit.'], ['washer', 'Washing Machine', '\uD83E\uDDFA', 150, 'Keeps your clothes fresh. Press Q to do the laundry.'],
@@ -52,7 +52,7 @@ const fmtPts = n => S.tmBackup != null ? '\u221E' : Math.floor(n).toLocaleString
 const TREES_OK = h => ['hub', 'forest', 'beach'].includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; S.cleanDays = S.cleanDays && typeof S.cleanDays === 'object' ? S.cleanDays : {}; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
+S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; S.landmines = Math.max(0, Math.floor(+S.landmines || 0)); S.cleanDays = S.cleanDays && typeof S.cleanDays === 'object' ? S.cleanDays : {}; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
 S.fl = S.fl.filter(f => f && typeof f.id === 'string' && (f.pos == null || Array.isArray(f.pos))).slice(0, 200); const furnCount = id => S.fl.filter(f => f.id === id).length; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -169,7 +169,7 @@ function renderModal() {
     if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'items') {
-    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + (S.owned.phone ? '' : `<div class="row"><div class="nm">\uD83D\uDCF1 Phone<small>Online shopping! Press O anywhere to open the shop.</small></div><button data-phonebuy="1" ${S.points < PHONE_COST ? 'disabled' : ''}>${PHONE_COST.toLocaleString()} pts</button></div>`) + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.cleaner ? ' <span class="tag">' + (S.brushDirty ? 'dirty - wash it!' : 'owned') + '</span>' : ''}<small>Scrubs the dye out of the fountain, back to clear blue. It only works once, then it is dirty: wash it in the washing machine (house) to use it again.</small></div><button data-cleanbuy="1" ${S.owned.cleaner || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.cleaner ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
+    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + (S.owned.phone ? '' : `<div class="row"><div class="nm">\uD83D\uDCF1 Phone<small>Online shopping! Press O anywhere to open the shop.</small></div><button data-phonebuy="1" ${S.points < PHONE_COST ? 'disabled' : ''}>${PHONE_COST.toLocaleString()} pts</button></div>`) + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83D\uDCA3 Landmine${S.landmines ? ' <span class="tag">you have ' + S.landmines + '</span>' : ''}<small>Press M to bury one where you stand. Monsters that step on it blow up. It will not hurt you.</small></div><button data-minebuy="1" ${S.points < MINE_COST ? 'disabled' : ''}>${MINE_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.cleaner ? ' <span class="tag">' + (S.brushDirty ? 'dirty - wash it!' : 'owned') + '</span>' : ''}<small>Scrubs the dye out of the fountain, back to clear blue. It only works once, then it is dirty: wash it in the washing machine (house) to use it again.</small></div><button data-cleanbuy="1" ${S.owned.cleaner || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.cleaner ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
     h += '<div class="empty" style="padding:12px 0 6px"><b style="color:var(--acc)">Sleeping</b> \u2014 press B anywhere to climb into your sleeping bag (needs a stuffed animal)</div>' + SLEEP.map(x => {
       const own = !!S.owned[x[0]], sel = S.plush === x[0];
       const btn = own ? (x[2] ? `<button data-plush="${x[0]}" ${sel ? 'disabled' : ''}>${sel ? 'Cuddling' : 'Cuddle this'}</button>` : '<button disabled>Owned</button>') : `<button data-sbuy="${x[0]}" ${S.points < x[3] ? 'disabled' : ''}>${x[3]} pts</button>`;
@@ -213,6 +213,7 @@ $('#modal').addEventListener('click', e => {
   if (d.dyeuse) { const dy = DYES.concat([RAINBOW]).find(x => x[0] === d.dyeuse); if (dy && S.dyes[dy[0]] > 0) { S.dyes[dy[0]]--; S.fountain = dy[0] === 'rainbow' ? 'rainbow' : dy[2]; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } }
   if (d.phonebuy && !S.owned.phone && S.points >= PHONE_COST) { S.points -= PHONE_COST; S.owned.phone = true; renderInv(); toast('Bought the Phone! Tap it by your items (or press O) to shop online'); }
   if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop trees (press Q next to one)'); }
+  if (d.minebuy && S.points >= MINE_COST) { S.points -= MINE_COST; S.landmines++; toast('Bought a Landmine. Press M to bury it'); }
   if (d.sapbuy && S.points >= SAPLING_COST) { S.points -= SAPLING_COST; S.saplings++; toast('Bought a Sapling'); }
   if (d.fbuy) { const f = FURN.find(x => x[0] === d.fbuy); if (f && S.fl.length < 200 && S.points >= f[3]) { S.points -= f[3]; S.fl.push({ id: f[0], pos: null }); toast('Bought ' + f[1] + (S.house ? '. Press X in your house to place it' : ' (build a house to place it)')); } }
   if (d.fplace != null && S.fl[+d.fplace] && (scene === 'house' || scene === 'house2')) { closeModal(); startPlacing(+d.fplace); return; }
@@ -241,7 +242,7 @@ let paused = false;
 const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
-  if (P.dead && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; toast('You get back up'); return; }
+  if (P.dead && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; deadT = 0; invuln = 5; toast('You get back up'); return; }
   if (e.code === 'KeyK' && !e.repeat && matchMedia('(pointer:coarse)').matches) secretTapK();
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
   if (peek) { if (e.code === 'Escape' || e.code === 'KeyP' || e.code === peek.code) closePeek(); else if (PEEK[e.code] && superVision()) openPeek(e.code); return; }
@@ -257,6 +258,7 @@ addEventListener('keydown', e => {
   if (paused) return;
   if (e.code === 'KeyR' && placing) { if (!e.repeat) { placing.rot = (placing.rot + 1) & 3; } return; }
   if (PEEK[e.code] && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) openPeek(e.code); else if (S.owned['col_#00b3ff']) toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
+  if (e.code === 'KeyM' && !e.repeat && !game && !modal && !mapOpen && !P.dead) { if (!MON_SCENES.includes(scene)) toast('Landmines can only be buried outside'); else if (S.landmines > 0) { S.landmines--; planted.push({ x: P.x, y: P.y + 10, s: scene, t: 0 }); save(); toast('Landmine buried! (' + S.landmines + ' left)'); } else toast('You have no landmines. Buy some in the shop (Items)'); return; }
   if (e.code === 'KeyO' && !e.repeat && !game && !modal && !mapOpen) { if (S.owned.phone) openModal('buy', true); else toast('Buy the Phone in the shop (Items) to shop online'); return; }
   if (e.code === 'KeyB' && !e.repeat && !game && !modal && !mapOpen) { toggleSleep(); return; }
   if (e.code === 'KeyX' && !e.repeat && !game && !modal && !mapOpen) { if (placing) cancelPlace(); else if (scene === 'house' || scene === 'house2') openModal('place', false); else toast('Press X inside your house to place furniture'); return; }
@@ -328,7 +330,7 @@ $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus();
   const gap = '<button class="vk gap" tabindex="-1"></button>';
   box.innerHTML =
     `<div class="vkc three">${gap}${key('KeyW', 'W')}${gap}${key('KeyA', 'A')}${key('KeyS', 'S')}${key('KeyD', 'D')}</div>` +
-    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}${key('KeyO', 'O', '', 'phone')}${key('KeyG', 'G', '', 'get up')}${key('KeyR', 'R', '', 'rotate')}` +
+    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}${key('KeyO', 'O', '', 'phone')}${key('KeyG', 'G', '', 'get up')}${key('KeyR', 'R', '', 'rotate')}${key('KeyM', 'M', '', 'landmine')}` +
     `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Space', 'Space', 'wide3')}</div>` +
     `<div class="vkc three">${gap}${key('ArrowUp', '\u2191')}${gap}${key('ArrowLeft', '\u2190')}${key('ArrowDown', '\u2193')}${key('ArrowRight', '\u2192')}</div>`;
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true }));
@@ -812,6 +814,55 @@ const SC = {
 
 const pukes = []; let pukeT = 0;
 let passOut = 0, couchT = 0, couchN = 0, dayT = 0; // dayT: seconds into the current day or night (each lasts 3 minutes)
+/* ---- Night monsters: zombies, ghosts and guard dogs chase you outside at night. If one catches you, you faint for a few seconds. ---- */
+const MON = { zombie: { sp: 70, r: 16 }, ghost: { sp: 95, r: 15 }, dog: { sp: 130, r: 14 } };
+const MON_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium'];
+const monsters = [], mines = [], booms = [], planted = []; let monSpawnT = 0, invuln = 0, deadT = 0, mineScene = null;
+function updateMonsters(dt) {
+  if (invuln > 0) invuln -= dt;
+  if (P.dead && deadT > 0) { deadT -= dt; if (deadT <= 0) { P.dead = false; invuln = 5; toast('You wake up! Run!'); } }
+  for (let i = booms.length - 1; i >= 0; i--) { booms[i].t += dt; if (booms[i].t > 0.7) booms.splice(i, 1); }
+  if (!isNight || !MON_SCENES.includes(scene)) { monsters.length = 0; mines.length = 0; mineScene = null; monSpawnT = 0; return; }
+  if (mineScene !== scene) { // landmines are buried on the ground at night (they blink red)
+    mineScene = scene; mines.length = 0; const sc0 = SC[scene];
+    for (let n = 0, t = 0; n < 5 && t < 200; t++) { const x = rand(40, W - 40), y = rand(130, H - 40); if (Math.hypot(x - P.x, y - P.y) > 160 && !(sc0.solids || []).some(sd => Math.hypot(x - clamp(x, sd[0], sd[0] + sd[2]), y - clamp(y, sd[1], sd[1] + sd[3])) < 30)) { mines.push({ x, y, s: scene, t: Math.random() * 6 }); n++; } }
+  }
+  for (let i = mines.length - 1; i >= 0; i--) { const mi = mines[i]; mi.t += dt; if (invuln <= 0 && !P.dead && Math.hypot(P.x - mi.x, P.y - mi.y) < P.r + 8) { booms.push({ x: mi.x, y: mi.y, s: scene, t: 0 }); mines.splice(i, 1); P.dead = true; P.sit = false; P.sleep = false; P.moving = false; deadT = 6; keys = {}; toast('BOOM! You stepped on a landmine! You faint...'); monsters.length = 0; } }
+  for (let i = monsters.length - 1; i >= 0; i--) if (monsters[i].s !== scene) monsters.splice(i, 1);
+  monSpawnT += dt;
+  if (monsters.length < 4 && monSpawnT >= 4) { monSpawnT = 0; for (let t = 0; t < 20; t++) { const x = Math.random() < 0.5 ? rand(30, W - 30) : (Math.random() < 0.5 ? 30 : W - 30), y = Math.random() < 0.5 ? rand(120, H - 30) : (Math.random() < 0.5 ? 120 : H - 30); if (Math.hypot(x - P.x, y - P.y) > 280) { monsters.push({ k: pickRand(['zombie', 'ghost', 'dog']), x, y, s: scene, t: Math.random() * 9 }); break; } } }
+  for (let i = planted.length - 1; i >= 0; i--) { const pl = planted[i]; pl.t += dt; const j = monsters.findIndex(mo => mo.s === pl.s && Math.hypot(mo.x - pl.x, mo.y - pl.y) < MON[mo.k].r + 10); if (j >= 0) { monsters.splice(j, 1); booms.push({ x: pl.x, y: pl.y, s: pl.s, t: 0 }); planted.splice(i, 1); toast('BOOM! Your landmine blew up a monster!'); } }
+  for (const mo of monsters) {
+    mo.t += dt; if (P.dead || P.sit && false) continue;
+    const d = Math.hypot(P.x - mo.x, P.y - mo.y) || 1, sp = MON[mo.k].sp;
+    mo.x += (P.x - mo.x) / d * sp * dt; mo.y += (P.y - mo.y) / d * sp * dt; mo.look = P.x > mo.x ? 1 : -1;
+    if (invuln <= 0 && !P.dead && d < P.r + MON[mo.k].r) { P.dead = true; P.sit = false; P.sleep = false; P.moving = false; deadT = 6; keys = {}; toast(mo.k === 'zombie' ? 'A zombie got you! You faint...' : mo.k === 'ghost' ? 'A ghost spooked you! You faint...' : 'A guard dog got you! You faint...'); monsters.length = 0; }
+  }
+}
+function drawMine(mi) { const c = ctx; c.save(); c.translate(mi.x, mi.y); c.fillStyle = '#2a2a30'; c.strokeStyle = '#111'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 10, 6, 0, 0, 7); c.fill(); c.stroke(); const on = Math.sin(mi.t * 5) > 0; c.fillStyle = on ? '#ff2020' : '#661010'; c.beginPath(); c.arc(0, -2, 2.5, 0, 7); c.fill(); if (on) { c.globalAlpha = 0.35; c.fillStyle = '#ff4040'; c.beginPath(); c.arc(0, -2, 8, 0, 7); c.fill(); } c.restore(); }
+function drawBoom(b) { const c = ctx, k = b.t / 0.7; c.save(); c.globalAlpha = 1 - k; c.fillStyle = '#ffb02e'; c.beginPath(); c.arc(b.x, b.y, 12 + k * 46, 0, 7); c.fill(); c.fillStyle = '#fff3a0'; c.beginPath(); c.arc(b.x, b.y, 6 + k * 24, 0, 7); c.fill(); c.restore(); }
+function drawMonster(mo) {
+  const c = ctx, k = mo.k, bob = Math.sin(mo.t * 6) * 2, l = mo.look || 1; c.save(); c.translate(mo.x, mo.y + bob);
+  c.fillStyle = '#0005'; c.beginPath(); c.ellipse(0, 16, 15, 5, 0, 0, 7); c.fill();
+  if (k === 'zombie') {
+    c.fillStyle = '#6b8e4e'; c.strokeStyle = '#2d4a1e'; c.lineWidth = 2; c.beginPath(); c.roundRect(-11, -12, 22, 28, 8); c.fill(); c.stroke();
+    c.fillStyle = '#7da35b'; c.beginPath(); c.arc(0, -17, 11, 0, 7); c.fill(); c.stroke();
+    c.strokeStyle = '#111'; c.lineWidth = 2; for (const sx of [-4, 4]) { c.beginPath(); c.moveTo(sx - 2.5, -20); c.lineTo(sx + 2.5, -15); c.moveTo(sx + 2.5, -20); c.lineTo(sx - 2.5, -15); c.stroke(); }
+    c.fillStyle = '#6b8e4e'; c.fillRect(l * 10, -8 + Math.sin(mo.t * 6) * 2, l * 16, 6); c.fillStyle = '#7a5a3a'; c.fillRect(-8, 2, 16, 8);
+  } else if (k === 'ghost') {
+    c.globalAlpha = 0.72 + 0.12 * Math.sin(mo.t * 4); c.fillStyle = '#eaf2ff'; c.strokeStyle = '#9fb4e0'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-13, 16); c.lineTo(-13, -6); c.arc(0, -6, 13, Math.PI, 0); c.lineTo(13, 16); for (let i = 0; i < 4; i++) c.lineTo(13 - (i + 1) * 6.5, 16 + (i % 2 ? 0 : 5)); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#223'; c.beginPath(); c.ellipse(-5, -6, 2.6, 4, 0, 0, 7); c.ellipse(5, -6, 2.6, 4, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(0, 4, 3, 4.5, 0, 0, 7); c.fill();
+  } else {
+    c.scale(l, 1); c.fillStyle = '#5a3a1e'; c.strokeStyle = '#2b1608'; c.lineWidth = 2;
+    c.beginPath(); c.roundRect(-16, -6, 28, 16, 7); c.fill(); c.stroke(); c.beginPath(); c.arc(14, -6, 9, 0, 7); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(10, -13); c.lineTo(12, -22); c.lineTo(17, -13); c.fill(); c.stroke();
+    c.fillRect(-13, 8, 4, 9 + Math.sin(mo.t * 12) * 3); c.fillRect(7, 8, 4, 9 - Math.sin(mo.t * 12) * 3);
+    c.strokeStyle = '#5a3a1e'; c.lineWidth = 4; c.beginPath(); c.moveTo(-16, -2); c.lineTo(-22, -10 + Math.sin(mo.t * 10) * 3); c.stroke();
+    c.fillStyle = '#ff3030'; c.beginPath(); c.arc(17, -8, 2, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(17, -2, 3, 3);
+  }
+  c.restore();
+}
 let lastNight = false;
 function newDay() { // worn clothes use up one clean day; at zero they get dirty (and turn brown)
   const worn = ['hat', 'glasses', 'shirt', 'skin'].filter(sl => S.eq[sl]); if (!worn.length) return; let dirtied = 0, left = 99;
@@ -820,6 +871,7 @@ function newDay() { // worn clothes use up one clean day; at zero they get dirty
 const restWasher = () => { S.washerUsed = false; };
 function updateWorld(dt) {
   if (lastNight && !isNight) newDay(); lastNight = isNight;
+  if (!game && !paused) updateMonsters(dt);
   tNow += dt; P.t += dt; portalCd -= dt; if (mapOpen) return;
   // sickness: after 10 game days (1 hour of play) you get sick and throw up once a game day (6 min) until you sleep in your bed
   S.sickClock = (+S.sickClock || 0) + dt;
@@ -942,6 +994,10 @@ function drawSleeper() {
 function drawWorld() {
   const sc = SC[scene]; sc.draw();
   const ents = [{ y: P.y, f: () => { if (P.dead) { ctx.save(); ctx.translate(P.x, P.y + 14); ctx.rotate(Math.PI / 2); drawBlob(ctx, 0, 0, P.r, Object.assign(meLook(), { t: 0, moving: false, look: 0, closed: true })); ctx.restore(); } else if (P.sleep) drawSleeper(); else drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); drawBubble(me.text, P.x, P.y - (S.name ? 66 : 48), me.t); } }];
+  planted.forEach(pl => { if (pl.s === scene) ents.push({ y: pl.y - 30, f: () => { const c = ctx; c.save(); c.translate(pl.x, pl.y); c.fillStyle = '#3a4a3a'; c.strokeStyle = '#111'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 10, 6, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = Math.sin(pl.t * 3) > 0 ? '#30ff60' : '#146628'; c.beginPath(); c.arc(0, -2, 2.5, 0, 7); c.fill(); c.restore(); } }); });
+  mines.forEach(mi => { if (mi.s === scene) ents.push({ y: mi.y - 30, f: () => drawMine(mi) }); });
+  booms.forEach(b => { if (b.s === scene) ents.push({ y: b.y + 40, f: () => drawBoom(b) }); });
+  monsters.forEach(mo => { if (mo.s === scene) ents.push({ y: mo.y, f: () => drawMonster(mo) }); });
   pukes.forEach(q => { if (q.s === scene) ents.push({ y: q.y - 20, f: () => { const a = Math.max(0, Math.min(1, (25 - q.t) / 5)); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#8fbf3a'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 22, 9, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#b6dd5c'; ctx.beginPath(); ctx.ellipse(q.x - 6, q.y - 2, 9, 4, 0, 0, 7); ctx.fill(); ctx.restore(); } }); });
   bots.forEach(b => { if (b.scene === scene) ents.push({ y: b.y, f: () => {
     drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look });
