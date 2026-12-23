@@ -163,6 +163,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
   if (e.code === 'Escape') { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) leaveGame(); return; }
   if (typing(e)) return;
+  if (e.code === 'KeyL' && !e.repeat && (game || modal || mapOpen)) { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else leaveGame(); save(); return; } // L quits/closes anything and saves
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   tap[e.code] = true;
   if (e.repeat) { keys[e.code] = true; return; }
@@ -216,6 +217,7 @@ const touchEnd = e => {
 };
 cv.addEventListener('touchend', touchEnd, { passive: false });
 cv.addEventListener('touchcancel', touchEnd, { passive: false });
+$('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus(); });
 $('#fsBtn').addEventListener('click', () => {
   const el = $('#cwrap'), d = document, on = d.fullscreenElement || d.webkitFullscreenElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen, ex = d.exitFullscreen || d.webkitExitFullscreen;
@@ -764,8 +766,8 @@ $('#botBtn').addEventListener('click', () => { spawnBot(); const c = $('#canvas'
 $('#botClr').addEventListener('click', () => { bots.length = 0; });
 
 /* ---------------- Game plumbing ---------------- */
-function startGame(g) { game = g; keys = {}; g.init && g.init(); }
-function leaveGame() { if (game && game.exit) game.exit(); game = null; keys = {}; const u = $('#gameui'); u.style.display = 'none'; u.innerHTML = ''; }
+function startGame(g) { game = g; keys = {}; $('#quitBtn').style.display = 'block'; g.init && g.init(); }
+function leaveGame() { if (game && game.exit) game.exit(); game = null; keys = {}; $('#quitBtn').style.display = 'none'; const u = $('#gameui'); u.style.display = 'none'; u.innerHTML = ''; }
 const GAME_BG = (c1, c2) => { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, c1); g.addColorStop(1, c2); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
 function banner(title, sub) { rr(230, 220, 500, 150, 16, '#000c', '#ffd23f'); txt(title, 480, 265, 34, '#ffd23f'); txt(sub, 480, 320, 16, '#fff'); }
 

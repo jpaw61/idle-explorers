@@ -48,6 +48,8 @@
   .sw-c:hover { transform:scale(1.08); }
   .sw-c.cur { border-color:var(--acc); box-shadow:0 0 0 3px #ffd23f66; }
   .cbox { position:relative; }
+  #quitBtn { display:none; position:absolute; right:10px; top:10px; z-index:6; padding:6px 12px; font-size:14px; font-weight:bold; background:#7a1f2b; border:2px solid #ffffff66; border-radius:8px; color:#fff; }
+  #quitBtn:hover { background:#b02a3b; border-color:#fff; }
   #fsBtn { position:absolute; left:10px; bottom:10px; z-index:5; width:38px; height:38px; padding:0; font-size:20px; line-height:1; background:#000a; border:2px solid #ffffff55; border-radius:8px; color:#fff; opacity:.75; }
   #fsBtn:hover { opacity:1; border-color:var(--acc); }
   .cwrap:fullscreen { background:#000; width:100vw; height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; }
@@ -108,6 +110,7 @@
       <div class="cbox">
         <canvas id="c" width="960" height="600"></canvas>
         <div id="gameui"></div>
+        <button id="quitBtn" title="Quit the game (L or Esc)">&#x2715; Quit (L)</button>
         <button id="fsBtn" title="Full screen" aria-label="Full screen">&#x26F6;</button>
       </div>
       <div id="touchbar"><button id="tbQ">Interact (Q)</button><button id="tbF">Map (F)</button><button id="tbZ">Close / Back</button></div>
