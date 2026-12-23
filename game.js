@@ -238,7 +238,35 @@ function building(x, y, w, h, wall, roof, label, doorX) {
   for (let i = 0; i < 3; i++) rect(x + 14 + i * ((w - 28) / 3), y + 44, 20, 20, '#bfe9ff');
   shadowTxt(label, x + w / 2, y + 15, 15, '#fff');
 }
-function tree(x, y, s) { rect(x - 6 * s, y, 12 * s, 24 * s, '#6b4423'); ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(x, y - 6 * s, 28 * s, 0, 7); ctx.fill(); ctx.fillStyle = '#3d9a42'; ctx.beginPath(); ctx.arc(x - 8 * s, y - 14 * s, 15 * s, 0, 7); ctx.fill(); }
+const LIGHT_COLS = ['#ffd23f', '#ff6b81', '#4dd8ff', '#9dff6b', '#ff9f43', '#d28bff'];
+function glow(x, y, r, color, alpha) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.restore(); }
+function tree(x, y, s, lights) {
+  ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(x, y + 32 * s, 22 * s, 7 * s, 0, 0, 7); ctx.fill();
+  // trunk: tall, flared at the base, outlined so it reads clearly under the leaves
+  ctx.fillStyle = '#7a4a22'; ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x - 6 * s, y - 6 * s); ctx.lineTo(x + 6 * s, y - 6 * s); ctx.lineTo(x + 8 * s, y + 24 * s); ctx.lineTo(x + 13 * s, y + 32 * s); ctx.lineTo(x - 13 * s, y + 32 * s); ctx.lineTo(x - 8 * s, y + 24 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#a5703a'; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(x - 2 * s, y); ctx.lineTo(x - 3 * s, y + 28 * s); ctx.stroke();
+  ctx.strokeStyle = '#4d2e14'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 3 * s, y + 4 * s); ctx.lineTo(x + 4 * s, y + 24 * s); ctx.stroke();
+  // canopy
+  ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(x, y - 22 * s, 28 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3d9a42'; ctx.beginPath(); ctx.arc(x - 8 * s, y - 30 * s, 17 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = '#34893a'; ctx.beginPath(); ctx.arc(x + 12 * s, y - 16 * s, 14 * s, 0, 7); ctx.fill();
+  if (lights) for (let i = 0; i < 18; i++) { // twinkling string lights
+    const a = i * 2.4, px = x + Math.cos(a) * (6 + (i * 7) % 21) * s, py = y - 22 * s + Math.sin(a) * (4 + (i * 5) % 22) * s, tw = 0.55 + 0.45 * Math.sin(tNow * 3 + i * 1.7), col = LIGHT_COLS[i % LIGHT_COLS.length];
+    glow(px, py, 9 * s, col, 0.55 * tw); ctx.fillStyle = col; ctx.globalAlpha = 0.6 + 0.4 * tw; ctx.beginPath(); ctx.arc(px, py, 2.2 * s, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+function lamp(x, y) { // street light
+  glow(x, y + 2, 44, '#ffcf70', 0.14 + 0.03 * Math.sin(tNow * 2 + x));
+  ctx.fillStyle = '#2a2d3a'; ctx.fillRect(x - 7, y - 4, 14, 6); ctx.fillRect(x - 2.5, y - 50, 5, 48); ctx.fillRect(x - 8, y - 56, 16, 4);
+  ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.roundRect(x - 6, y - 70, 12, 16, 3); ctx.fill(); ctx.strokeStyle = '#2a2d3a'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#2a2d3a'; ctx.beginPath(); ctx.moveTo(x - 9, y - 70); ctx.lineTo(x, y - 78); ctx.lineTo(x + 9, y - 70); ctx.closePath(); ctx.fill();
+  glow(x, y - 62, 34, '#ffd27a', 0.6);
+}
+function flowers(x, y) { for (let i = 0; i < 5; i++) { const fx = x + ((i * 13) % 17) - 8, fy = y + ((i * 7) % 11) - 5; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(fx, fy, 3, 0, 7); ctx.fill(); ctx.fillStyle = ['#ff6b81', '#ffd23f', '#c56cf0', '#4dd8ff', '#ff9f43'][i]; ctx.beginPath(); ctx.arc(fx, fy, 1.7, 0, 7); ctx.fill(); } }
+const HUB_TREES = [[58, 100], [918, 100], [58, 500], [918, 500], [170, 120], [790, 120], [330, 80], [630, 80], [105, 410], [855, 410]];
+const HUB_LAMPS = [[634, 419], [480, 508], [326, 419], [326, 241], [634, 241], [435, 70], [525, 70], [200, 255], [760, 255]];
+const HUB_FLOWERS = [[200, 180], [250, 120], [740, 170], [800, 200], [120, 350], [840, 350], [300, 545], [660, 545], [80, 230], [880, 230], [560, 60], [400, 40]];
 function cafeTable(cx, cy) { // small round outdoor restaurant table, whitewashed wood, no umbrella
   const wood = '#efe6d2', edge = '#b59a6a', grain = '#d8c9a8';
   for (const sx of [-1, 1]) { const x = cx + sx * 38; rr(x - 9, cy - 11, 18, 22, 4, wood, edge); rect(sx > 0 ? x + 4 : x - 8, cy - 11, 4, 22, edge); }
@@ -261,7 +289,7 @@ const SC = {
       { x: 185, y: 556, label: () => S.seen.forest ? '↓ Forest' : '↓ ???', act: () => goto('forest', 480, 70) },
       { x: 775, y: 556, label: () => S.seen.beach ? '↓ Beach' : '↓ ???', act: () => goto('beach', 480, 70) },
     ],
-    solids: [[455, 305, 50, 50], [265, 435, 40, 40], [655, 435, 40, 40], [365, 195, 40, 40], [555, 195, 40, 40], [40, 70, 36, 40], [900, 70, 36, 40], [40, 470, 36, 40], [900, 470, 36, 40]],
+    solids: [[455, 305, 50, 50], [265, 435, 40, 40], [655, 435, 40, 40], [365, 195, 40, 40], [555, 195, 40, 40], [40, 70, 36, 40], [900, 70, 36, 40], [40, 470, 36, 40], [900, 470, 36, 40]].slice(0, 5).concat(HUB_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]), HUB_LAMPS.map(l => [l[0] - 6, l[1] - 5, 12, 8])),
     portals: [{ x: 130, y: 575, w: 110, h: 25, to: 'forest', sx: 480, sy: 70 }, { x: 720, y: 575, w: 110, h: 25, to: 'beach', sx: 480, sy: 70 }],
     inter: [
       { x: 480, y: 50, r: 64, label: 'Go to the Shop', act() { openModal('buy', true); } },
@@ -277,7 +305,7 @@ const SC = {
       { x: 613, y: 215, r: 34, label: 'Sit at the table', sit: [613, 215] },
     ],
     draw() {
-      checker('#5bb450', '#53a84a', 32);
+      rect(0, 0, W, H, '#5bb450'); HUB_FLOWERS.forEach(f => flowers(f[0], f[1]));
       ctx.fillStyle = '#d8c08a';
       [[450, 0, 60, 250], [0, 268, 320, 36], [640, 268, 320, 36], [140, 470, 200, 40], [140, 470, 80, 130], [620, 470, 200, 40], [740, 470, 80, 130]].forEach(p => ctx.fillRect(...p));
       ctx.fillStyle = '#bfc3cc'; ctx.beginPath(); ctx.arc(480, 330, 170, 0, 7); ctx.fill();
@@ -285,7 +313,9 @@ const SC = {
       rect(455, 305, 50, 50, '#7e8794'); ctx.fillStyle = '#5ec8ff'; ctx.beginPath(); ctx.arc(480, 330, 18, 0, 7); ctx.fill();
       ctx.fillStyle = '#c9f0ff'; ctx.beginPath(); ctx.arc(480 + Math.sin(tNow * 3) * 4, 322, 5, 0, 7); ctx.fill();
       cafeTable(285, 455); cafeTable(675, 455); cafeTable(385, 215); cafeTable(575, 215);
-      tree(58, 100, 1); tree(918, 100, 1); tree(58, 500, 1); tree(918, 500, 1);
+      HUB_LAMPS.forEach(l => lamp(l[0], l[1]));
+      HUB_TREES.forEach(t => tree(t[0], t[1], 1, true));
+      glow(480, 330, 60, '#7fdcff', 0.35 + 0.1 * Math.sin(tNow * 2));
     },
   },
   forest: {
@@ -294,8 +324,8 @@ const SC = {
     portals: [{ x: 440, y: 0, w: 80, h: 22, to: 'hub', sx: 185, sy: 525 }],
     inter: [gather(470, 300, 'Pick mushrooms'), gather(190, 520, 'Pick mushrooms'), gather(830, 300, 'Pick mushrooms')],
     draw() {
-      checker('#2f6b3a', '#2a6034', 32); rect(440, 0, 80, 300, '#6b5a3a'); rect(380, 280, 200, 40, '#6b5a3a');
-      [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]].forEach(p => tree(p[0], p[1], 1.2));
+      rect(0, 0, W, H, '#2f6b3a'); rect(440, 0, 80, 300, '#6b5a3a'); rect(380, 280, 200, 40, '#6b5a3a');
+      [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]].forEach((p, i) => tree(p[0], p[1], 1.2, i % 2 === 0));
       SC.forest.inter.forEach(g => { ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.fillText(g.cd > tNow ? '·' : '🍄', g.x, g.y); });
       shadowTxt('The Whispering Forest', 480, 560, 18, '#cfe');
     },
@@ -456,6 +486,7 @@ let ws = null, retry = 1000, online = 0;
 const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = txt; el.style.color = ok ? 'var(--good)' : 'var(--dim)'; } };
 function netConnect() {
   if (location.protocol === 'file:') return setNet('Single player (run the server for online play)');
+  if (/github\.io$/.test(location.hostname)) return setNet('Single player (online server not set up yet)'); // static hosting has no WebSocket server
   try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host); } catch (e) { return setNet('Single player'); }
   ws.onopen = () => { retry = 1000; setNet('Online', true); };
   ws.onmessage = ev => {
@@ -634,7 +665,7 @@ function Streamer() {
     init() {
       ph = 'enter'; const u = $('#gameui'); u.style.display = 'flex';
       u.innerHTML = '<div class="sr"><h3>Streamer Rage</h3><p>Type any word, letters, or a real streamer name.<br>A\u2013M = easy to rage. N\u2013Z = super calm, hard to rage.</p><input id="srin" maxlength="24" placeholder="e.g. Kai Cenat" autocomplete="off"><button id="srgo">Go live</button></div>';
-      $('#srgo').onclick = begin; $('#srin').addEventListener('keydown', e => { if (e.key === 'Enter') begin(); }); setTimeout(() => $('#srin').focus(), 50);
+      $('#srgo').onclick = begin; $('#srin').addEventListener('keydown', e => { if (e.key === 'Enter') begin(); }); setTimeout(() => { const i = $('#srin'); if (i) i.focus(); }, 50);
     },
     down() {
       if (ph === 'intro') return start();
