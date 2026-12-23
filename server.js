@@ -53,7 +53,9 @@ wss.on('connection', ws => {
     p.name = cleanName(m.name); // empty = no name tag
     const eq = {};
     if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
-    if (Number.isInteger(m.eq && m.eq.dirty)) eq.dirty = m.eq.dirty & 15; // bits: hat, glasses, shirt, skin look brown
+    if (Number.isInteger(m.eq && m.eq.dirty)) eq.dirty = m.eq.dirty & 31; // bits: hat, glasses, shirt, skin look brown; 16 = knocked down
+    p.room = typeof m.room === 'string' && /^[A-Z0-9]{4,10}$/.test(m.room) ? m.room : ''; // friends lobby code ('' = public)
+    p.rv = typeof m.rv === 'string' && /^[a-z0-9]{1,12}$/.test(m.rv) ? m.rv : ''; // id of a downed player this one is reviving right now
     p.eq = eq; p.last = now;
   });
   ws.on('close', () => { players.delete(id); });
@@ -65,8 +67,8 @@ setInterval(() => {
   const list = [...players.values()];
   for (const ws of wss.clients) {
     const me = players.get(ws.pid); if (!me || ws.readyState !== 1) continue;
-    const o = list.filter(p => p.id !== me.id && p.scene === me.scene && p.scene !== '_game')
-      .map(p => [p.id, p.name, Math.round(p.x), Math.round(p.y), p.look, p.moving, p.eq, p.say, p.sid]);
+    const o = list.filter(p => p.id !== me.id && p.scene === me.scene && p.scene !== '_game' && (p.room || '') === (me.room || ''))
+      .map(p => [p.id, p.name, Math.round(p.x), Math.round(p.y), p.look, p.moving, p.eq, p.say, p.sid, p.rv || '']);
     ws.send(JSON.stringify({ t: 's', n: list.length, o }));
   }
 }, 100);

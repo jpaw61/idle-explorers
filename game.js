@@ -244,10 +244,10 @@ $('#wardrobeBtn').addEventListener('click', () => { if (!game) { setPause(false)
 let keys = {}, tap = {}; // tap: keys pressed since the last frame, so very quick taps still count
 const m = { x: W / 2, y: H / 2, down: false };
 let paused = false;
-const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
+const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); renderLobby(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
-  if (P.dead && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; deadT = 0; invuln = 5; toast('You get back up'); return; }
+  if (P.dead && downT <= 0 && !deathFx && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; deadT = 0; invuln = 5; toast('You get back up'); return; }
   if (e.code === 'KeyK' && !e.repeat && matchMedia('(pointer:coarse)').matches) secretTapK();
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
   if (peek) { if (e.code === 'Escape' || e.code === 'KeyP' || e.code === peek.code) closePeek(); else if (PEEK[e.code] && superVision()) openPeek(e.code); return; }
@@ -446,7 +446,7 @@ function drawBlob(c, x, y, r, o) {
   if (o.skin === 'brush') { c.save(); c.translate(r * 0.95, r * 0.1); c.rotate(0.6); c.fillStyle = '#c98b4b'; c.fillRect(-2, -r * 0.8, 4, r * 1.1); c.fillStyle = '#aaa'; c.fillRect(-3, r * 0.2, 6, r * 0.2); c.fillStyle = '#ff6b6b'; c.beginPath(); c.ellipse(0, r * 0.55, 4, r * 0.18, 0, 0, 7); c.fill(); c.restore(); }
   c.restore();
 }
-const dirtyBits = () => (S.eq.hat && S.dirty[S.eq.hat] ? 1 : 0) | (S.eq.glasses && S.dirty[S.eq.glasses] ? 2 : 0) | (S.eq.shirt && S.dirty[S.eq.shirt] ? 4 : 0) | (S.eq.skin && S.dirty[S.eq.skin] ? 8 : 0); // sent to other players so they see the brown
+const dirtyBits = () => (P.dead && downT > 0 ? 16 : 0) | (S.eq.hat && S.dirty[S.eq.hat] ? 1 : 0) | (S.eq.glasses && S.dirty[S.eq.glasses] ? 2 : 0) | (S.eq.shirt && S.dirty[S.eq.shirt] ? 4 : 0) | (S.eq.skin && S.dirty[S.eq.skin] ? 8 : 0); // sent to other players so they see the brown
 const dirtyOf = n => ({ hat: !!(n & 1), glasses: !!(n & 2), shirt: !!(n & 4), skin: !!(n & 8) });
 const meLook = () => ({ dirty: { skin: !!(S.eq.skin && S.dirty[S.eq.skin]), hat: !!(S.eq.hat && S.dirty[S.eq.hat]), glasses: !!(S.eq.glasses && S.dirty[S.eq.glasses]), shirt: !!(S.eq.shirt && S.dirty[S.eq.shirt]) }, col: S.color || undefined, skin: S.eq.skin, hat: S.eq.hat, glasses: S.eq.glasses, shirt: S.eq.shirt, feet: isOn('boots') ? 'boots' : null });
 
@@ -825,6 +825,7 @@ const MON = { zombie: { sp: 70, r: 16 }, ghost: { sp: 95, r: 15 }, dog: { sp: 13
 const MON_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium'];
 const monsters = [], mines = [], booms = [], planted = []; let monSpawnT = 0, invuln = 0, deadT = 0, mineScene = null;
 function updateMonsters(dt) {
+  if (downT > 0 && P.dead) { downT -= dt; if (downT <= 0) { downT = 0; losePoints(); deathFx = { ph: 'out', t: 0 }; } }
   if (deathFx) { deathFx.t += dt; if (deathFx.ph === 'out' && deathFx.t >= 0.9) { respawnInBed(); deathFx.ph = 'in'; deathFx.t = 0; } else if (deathFx.ph === 'in' && deathFx.t >= 1.6) { P.sleep = false; deathFx = null; invuln = 4; toast('You wake up in your bed. Careful out there!'); } }
   if (invuln > 0) invuln -= dt; if (swingCd > 0) swingCd -= dt; if (swingFx) { swingFx.t += dt; if (swingFx.t > 0.25) swingFx = null; }
   monsters.forEach(mo => { if (mo.hurt > 0) mo.hurt -= dt; });
@@ -872,7 +873,13 @@ function drawMonster(mo) {
   c.restore();
 }
 let deathFx = null;
-function startDeath() { P.dead = true; P.sit = false; P.sleep = false; P.moving = false; keys = {}; deadT = 0; deathFx = { ph: 'out', t: 0 }; }
+let downT = 0;
+function losePoints() { if (S.tmBackup == null) S.points = Math.max(0, S.points - 100); toast('You lost 100 AFK points'); save(); }
+function gotRevived() { if (!P.dead || downT <= 0) return; downT = 0; P.dead = false; invuln = 5; toast('A friend revived you! No points lost'); }
+function startDeath() { // alone: you lose 100 points and wake in your bed. With other players nearby they have 25 seconds to revive you
+  P.dead = true; P.sit = false; P.sleep = false; P.moving = false; keys = {}; deadT = 0; monsters.length = 0;
+  if (remotes.size > 0) { downT = 25; toast('You are down! Another player can revive you (25 seconds)'); } else { losePoints(); deathFx = { ph: 'out', t: 0 }; }
+}
 function respawnInBed() { // you wake up in your own bed (or at the plaza if you have no bed yet)
   for (const fl of ['house', 'house2']) { const bed = S.house && placedIn(fl).find(o => o.id === 'bed'); if (bed) { goto(fl, bed.cx, bed.cy + 14); P.x = bed.cx; P.y = bed.cy + 14; P.dead = false; P.sleep = true; return; } }
   goto('hub', 480, 440); P.dead = false; P.sleep = true;
@@ -939,6 +946,7 @@ function updateWorld(dt) {
 function nearest() {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
+  remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = r.id; reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
   const TT = TREES[scene];
   if (TT) {
     const cut = cutOf(scene);
@@ -1031,6 +1039,7 @@ function drawWorld() {
     shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2);
   } }); });
   remotes.forEach(r => ents.push({ y: r.y, f: () => {
+    if ((r.eq.dirty | 0) & 16) { ctx.save(); ctx.translate(r.x, r.y + 14); ctx.rotate(Math.PI / 2); drawBlob(ctx, 0, 0, P.r, { closed: true, dirty: dirtyOf(r.eq.dirty | 0), skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: r.eq.color, t: 0, moving: 0, look: 0 }); ctx.restore(); if (r.name) shadowTxt(r.name, r.x, r.y - 30, 13, '#fff'); shadowTxt('Needs help!', r.x, r.y - 46, 12, '#ff8a8a'); return; }
     drawBlob(ctx, r.x, r.y, P.r, { dirty: dirtyOf(r.eq.dirty | 0), skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: r.eq.color, t: r.t, moving: r.moving, look: r.look });
     if (r.name) shadowTxt(r.name, r.x, r.y - 42, 13, '#fff'); // only players who typed a name get one
     drawBubble(r.text, r.x, r.y - (r.name ? 66 : 48), r.t2);
@@ -1093,6 +1102,38 @@ function drawBubble(text, x, y, t) {
    free public MQTT-over-WebSocket relay, using a tiny built-in client. Local `npm start` uses the Node server instead. ---- */
 const useRelay = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]relay=1/.test(location.search);
 const RELAY = { urls: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], ns: 'idleexplorers-7f3a9c' };
+/* ---- Lobbies: Public (everyone), Friends (share a link with a room code), Private (just you) ---- */
+const LOBBY_KEY = 'idleExplorers.lobby';
+const LOBBY = (() => {
+  let l = { mode: 'public', code: '' };
+  try {
+    const q = new URLSearchParams(location.search).get('room');
+    if (q && /^[A-Za-z0-9]{4,10}$/.test(q)) { l = { mode: 'friends', code: q.toUpperCase() }; localStorage.setItem(LOBBY_KEY, JSON.stringify(l)); return l; }
+    const s = JSON.parse(localStorage.getItem(LOBBY_KEY) || 'null');
+    if (s && ['public', 'friends', 'private'].includes(s.mode)) l = { mode: s.mode, code: /^[A-Z0-9]{4,10}$/.test(s.code || '') ? s.code : '' };
+    if (l.mode === 'friends' && !l.code) l.mode = 'public';
+  } catch (e) {}
+  return l;
+})();
+const roomCode = LOBBY.mode === 'friends' ? LOBBY.code : '';
+const lobbyLink = () => location.origin + location.pathname + '?room=' + (LOBBY.code || '');
+const setLobby = (mode, code) => { try { localStorage.setItem(LOBBY_KEY, JSON.stringify({ mode, code: code || '' })); } catch (e) {} const u = new URL(location.href); u.searchParams.delete('room'); economyTick(); save(); location.href = u.toString(); };
+const newCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+function renderLobby() {
+  const el = $('#lobbyList'); if (!el) return;
+  const b = (m, label, sub) => `<button data-lobby="${m}" ${LOBBY.mode === m ? 'disabled' : ''} style="width:100%;margin-bottom:6px;text-align:left"><b>${label}</b>${LOBBY.mode === m ? ' (you are here)' : ''}<br><small>${sub}</small></button>`;
+  el.innerHTML = b('public', 'Public lobby', 'Everyone can join. You see all the other explorers.') + b('friends', 'Friends lobby', 'Only people with your link join. Send them the link.') + b('private', 'Private lobby', 'Just you. Nobody else can see you or join.')
+    + (LOBBY.mode === 'friends' ? `<div class="help" style="margin-top:6px">Your link (send it to your friends):<br><input id="lobbyLinkIn" readonly value="${lobbyLink()}" style="width:100%;margin:4px 0;padding:6px;border-radius:8px;border:2px solid var(--edge);background:#0e0c18;color:#fff;font-size:12px"><button data-lobby="copy">Copy link</button> <button data-lobby="newcode">New friends lobby</button> Room code: <b>${LOBBY.code}</b></div>` : '')
+    + `<div class="help" style="margin-top:6px">Have a code? <input id="lobbyCodeIn" maxlength="10" placeholder="CODE" style="width:90px;padding:4px 6px;border-radius:8px;border:2px solid var(--edge);background:#0e0c18;color:#fff;text-transform:uppercase"> <button data-lobby="join">Join</button></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lobby]'); if (!b) return; const m = b.dataset.lobby;
+  if (m === 'public' || m === 'private') setLobby(m);
+  else if (m === 'friends') setLobby('friends', LOBBY.code || newCode());
+  else if (m === 'newcode') setLobby('friends', newCode());
+  else if (m === 'join') { const c = ($('#lobbyCodeIn').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length >= 4) setLobby('friends', c); else toast('Type the room code from your friend'); }
+  else if (m === 'copy') { const t = lobbyLink(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Link copied!'), () => { const i = $('#lobbyLinkIn'); if (i) { i.select(); toast('Select the link and copy it'); } }); }
+});
 const myId = Math.random().toString(36).slice(2, 10);
 const peers = new Map(); // id -> last time we heard from them
 const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
@@ -1117,13 +1158,13 @@ function relayParse(sock) {
     if (relayBuf.length < i + len) return;
     const first = relayBuf[0], body = relayBuf.slice(i, i + len); relayBuf = relayBuf.slice(i + len);
     const type = first >> 4;
-    if (type === 2) { if (body[1] === 0) { relayTry = 0; relayReady = true; sock.send(mqPkt(0x82, [0, 1, ...mqStr(RELAY.ns + '/p/+'), 0])); setNet('Online', true); } else sock.close(); }
+    if (type === 2) { if (body[1] === 0) { relayTry = 0; relayReady = true; sock.send(mqPkt(0x82, [0, 1, ...mqStr(RELAY.ns + (roomCode ? '/r' + roomCode : '') + '/p/+'), 0])); setNet('Online', true); } else sock.close(); }
     else if (type === 3) { const tl = (body[0] << 8) | body[1], off = 2 + tl + (((first >> 1) & 3) ? 2 : 0); try { relayPeer(JSON.parse(dec.decode(body.slice(off)))); } catch (e) {} }
   }
 }
 function relayPublish(o) {
   if (!rws || rws.readyState !== 1 || !relayReady) return;
-  rws.send(mqPkt(0x30, [...mqStr(RELAY.ns + '/p/' + myId), ...enc.encode(JSON.stringify(Object.assign({ id: myId }, o)))]));
+  rws.send(mqPkt(0x30, [...mqStr(RELAY.ns + (roomCode ? '/r' + roomCode : '') + '/p/' + myId), ...enc.encode(JSON.stringify(Object.assign({ id: myId }, o)))]));
 }
 function relayPeer(o) { // everything arriving from the relay is untrusted: validate and clamp it
   if (!o || typeof o.id !== 'string' || o.id === myId || o.id.length > 12 || !/^[a-z0-9]+$/.test(o.id)) return;
@@ -1132,9 +1173,10 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   peers.set(o.id, Date.now());
   const mine = game ? '_game' : scene;
   if (mine === '_game' || o.scene !== mine || !SC[o.scene]) { remotes.delete(o.id); return; }
-  const eq = {}; if (o.eq && typeof o.eq === 'object') { for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k]; if (Number.isInteger(o.eq.dirty)) eq.dirty = o.eq.dirty & 15; }
+  const eq = {}; if (o.eq && typeof o.eq === 'object') { for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k]; if (Number.isInteger(o.eq.dirty)) eq.dirty = o.eq.dirty & 31; }
   const x = clamp(+o.x || 0, 0, W), y = clamp(+o.y || 0, 0, H), name = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
   let r = remotes.get(o.id); if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(o.id, r); }
+  if (o.rv === myId) gotRevived();
   const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look: o.look === -1 ? -1 : 1, moving: o.moving ? 1 : 0, eq, id: o.id }); applySay(r, o.say, o.sid, isNew);
 }
 if (useRelay) {
@@ -1146,6 +1188,7 @@ if (useRelay) {
   addEventListener('pagehide', () => relayPublish({ gone: 1 }));
 }
 function netConnect() {
+  if (LOBBY.mode === 'private') return setNet('Private lobby: just you');
   if (useRelay) return relayConnect();
   try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host); } catch (e) { return setNet('Single player'); }
   ws.onopen = () => { retry = 1000; setNet('Online', true); };
@@ -1154,7 +1197,8 @@ function netConnect() {
     if (d.t !== 's') return;
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
-    for (const [id, name, x, y, look, moving, eq, say, sid] of d.o) {
+    for (const [id, name, x, y, look, moving, eq, say, sid, rv] of d.o) {
+      if (rv === myId) gotRevived();
       seen.add(id); let r = remotes.get(id);
       if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(id, r); }
       const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look, moving, eq, id }); applySay(r, say, sid, isNew);
@@ -1164,7 +1208,8 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name });
+const posMsg = () => ({ say: me.say, sid: me.sid, t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
+let reviveTarget = '', reviveUntil = 0;
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
   if (!ws || ws.readyState !== 1) return;
