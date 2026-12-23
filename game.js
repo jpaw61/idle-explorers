@@ -556,7 +556,7 @@ function drawWorld() {
   const sc = SC[scene]; sc.draw();
   const ents = [{ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); } }];
   remotes.forEach(r => ents.push({ y: r.y, f: () => {
-    drawBlob(ctx, r.x, r.y, P.r, { skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: REMOTE_COLS[r.id % REMOTE_COLS.length], t: r.t, moving: r.moving, look: r.look });
+    drawBlob(ctx, r.x, r.y, P.r, { skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: REMOTE_COLS[[...String(r.id)].reduce((a, c) => a + c.charCodeAt(0), 0) % REMOTE_COLS.length], t: r.t, moving: r.moving, look: r.look });
     if (r.name) shadowTxt(r.name, r.x, r.y - 42, 13, '#fff'); // only players who typed a name get one
   } }));
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
@@ -572,9 +572,64 @@ S.name = typeof S.name === 'string' ? S.name : '';
 const remotes = new Map(); // id -> { x, y, tx, ty, name, look, moving, eq, t }
 let ws = null, retry = 1000, online = 0;
 const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = txt; el.style.color = ok ? 'var(--good)' : 'var(--dim)'; } };
+/* ---- Relay mode: no game server needed (this is how the public website works). Players swap positions through a
+   free public MQTT-over-WebSocket relay, using a tiny built-in client. Local `npm start` uses the Node server instead. ---- */
+const useRelay = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]relay=1/.test(location.search);
+const RELAY = { urls: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], ns: 'idleexplorers-7f3a9c' };
+const myId = Math.random().toString(36).slice(2, 10);
+const peers = new Map(); // id -> last time we heard from them
+const EQV = { hat: ['pawn'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
+let rws = null, relayTry = 0, relayBuf = new Uint8Array(0), relayTick = 0, relayReady = false;
+const enc = new TextEncoder(), dec = new TextDecoder();
+const mqStr = x => { const b = enc.encode(x); return [b.length >> 8, b.length & 255, ...b]; };
+const mqLen = n => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; };
+const mqPkt = (first, body) => new Uint8Array([first, ...mqLen(body.length), ...body]);
+function relayConnect() {
+  const url = RELAY.urls[relayTry++ % RELAY.urls.length]; let sock;
+  try { sock = new WebSocket(url, 'mqtt'); } catch (e) { return setTimeout(relayConnect, 3000); }
+  sock.binaryType = 'arraybuffer'; rws = sock; relayBuf = new Uint8Array(0); relayReady = false; setNet('Connecting...');
+  sock.onopen = () => sock.send(mqPkt(0x10, [...mqStr('MQTT'), 4, 2, 0, 30, ...mqStr('ie_' + myId)]));
+  sock.onmessage = ev => { const a = new Uint8Array(ev.data), nb = new Uint8Array(relayBuf.length + a.length); nb.set(relayBuf); nb.set(a, relayBuf.length); relayBuf = nb; relayParse(sock); };
+  sock.onclose = () => { if (rws === sock) { rws = null; relayReady = false; remotes.clear(); peers.clear(); setNet('Offline \u00b7 reconnecting...'); setTimeout(relayConnect, Math.min(10000, 1500 * relayTry)); } };
+  sock.onerror = () => {};
+}
+function relayParse(sock) {
+  while (relayBuf.length >= 2) {
+    let i = 1, mul = 1, len = 0, b;
+    do { if (i >= relayBuf.length) return; b = relayBuf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
+    if (relayBuf.length < i + len) return;
+    const first = relayBuf[0], body = relayBuf.slice(i, i + len); relayBuf = relayBuf.slice(i + len);
+    const type = first >> 4;
+    if (type === 2) { if (body[1] === 0) { relayTry = 0; relayReady = true; sock.send(mqPkt(0x82, [0, 1, ...mqStr(RELAY.ns + '/p/+'), 0])); setNet('Online', true); } else sock.close(); }
+    else if (type === 3) { const tl = (body[0] << 8) | body[1], off = 2 + tl + (((first >> 1) & 3) ? 2 : 0); try { relayPeer(JSON.parse(dec.decode(body.slice(off)))); } catch (e) {} }
+  }
+}
+function relayPublish(o) {
+  if (!rws || rws.readyState !== 1 || !relayReady) return;
+  rws.send(mqPkt(0x30, [...mqStr(RELAY.ns + '/p/' + myId), ...enc.encode(JSON.stringify(Object.assign({ id: myId }, o)))]));
+}
+function relayPeer(o) { // everything arriving from the relay is untrusted: validate and clamp it
+  if (!o || typeof o.id !== 'string' || o.id === myId || o.id.length > 12 || !/^[a-z0-9]+$/.test(o.id)) return;
+  if (o.gone) { peers.delete(o.id); remotes.delete(o.id); return; }
+  if (!peers.has(o.id) && peers.size >= 60) return;
+  peers.set(o.id, Date.now());
+  const mine = game ? '_game' : scene;
+  if (mine === '_game' || o.scene !== mine || !SC[o.scene]) { remotes.delete(o.id); return; }
+  const eq = {}; if (o.eq && typeof o.eq === 'object') for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k];
+  const x = clamp(+o.x || 0, 0, W), y = clamp(+o.y || 0, 0, H), name = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
+  let r = remotes.get(o.id); if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(o.id, r); }
+  Object.assign(r, { tx: x, ty: y, name, look: o.look === -1 ? -1 : 1, moving: o.moving ? 1 : 0, eq, id: o.id });
+}
+if (useRelay) {
+  setInterval(() => { // forget players we have not heard from lately, and show the head count
+    const now = Date.now(); for (const [id, t] of peers) if (now - t > 4000) { peers.delete(id); remotes.delete(id); }
+    if (relayReady) setNet('Online \u00b7 ' + (peers.size + 1) + (peers.size ? ' explorers' : ' explorer'), true);
+  }, 1000);
+  setInterval(() => { if (rws && rws.readyState === 1) rws.send(new Uint8Array([0xC0, 0])); }, 20000); // keep-alive
+  addEventListener('pagehide', () => relayPublish({ gone: 1 }));
+}
 function netConnect() {
-  if (location.protocol === 'file:') return setNet('Single player (run the server for online play)');
-  if (/github\.io$/.test(location.hostname)) return setNet('Single player (online server not set up yet)'); // static hosting has no WebSocket server
+  if (useRelay) return relayConnect();
   try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host); } catch (e) { return setNet('Single player'); }
   ws.onopen = () => { retry = 1000; setNet('Online', true); };
   ws.onmessage = ev => {
@@ -592,9 +647,11 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
+const posMsg = () => ({ t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null }), name: S.name });
 setInterval(() => {
+  if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
   if (!ws || ws.readyState !== 1) return;
-  ws.send(JSON.stringify({ t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null }), name: S.name }));
+  ws.send(JSON.stringify(posMsg()));
 }, 100);
 function netUpdate(dt) {
   for (const r of remotes.values()) {

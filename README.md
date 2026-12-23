@@ -16,3 +16,8 @@ Opening `index.html` directly works too, in single-player mode.
 ## Controls
 
 WASD or arrow keys move, Q interacts, F opens the map (Z/F/Q/Esc closes it), Esc leaves a minigame.
+
+## Online play
+
+- **Public website (GitHub Pages / any static host):** no server needed. Players see each other through a free public MQTT-over-WebSocket relay (HiveMQ / EMQX). Only position, outfit and your optional display name are sent. Note that this relay is public: anyone could read those messages, and the relay is a free third-party service, so it can be slow or go down. There is no chat.
+- **Self-hosted:** `npm start` runs `server.js`, which relays players itself (used automatically on localhost; add `?relay=1` to the URL to use the public relay instead).
