@@ -946,7 +946,7 @@ function updateWorld(dt) {
 function nearest() {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
-  remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = r.id; reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
+  remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
   const TT = TREES[scene];
   if (TT) {
     const cut = cutOf(scene);
@@ -1135,6 +1135,7 @@ document.addEventListener('click', e => {
   else if (m === 'copy') { const t = lobbyLink(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Link copied!'), () => { const i = $('#lobbyLinkIn'); if (i) { i.select(); toast('Select the link and copy it'); } }); }
 });
 const myId = Math.random().toString(36).slice(2, 10);
+let serverId = ''; // our id when playing through server.js (the relay uses myId)
 const peers = new Map(); // id -> last time we heard from them
 const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
 let rws = null, relayTry = 0, relayBuf = new Uint8Array(0), relayTick = 0, relayReady = false;
@@ -1194,11 +1195,12 @@ function netConnect() {
   ws.onopen = () => { retry = 1000; setNet('Online', true); };
   ws.onmessage = ev => {
     let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+    if (d.t === 'hello') { serverId = String(d.id); return; } // the id the Node server gave us
     if (d.t !== 's') return;
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
     for (const [id, name, x, y, look, moving, eq, say, sid, rv] of d.o) {
-      if (rv === myId) gotRevived();
+      if (rv && rv === serverId) gotRevived();
       seen.add(id); let r = remotes.get(id);
       if (!r) { r = { x, y, t: Math.random() * 9 }; remotes.set(id, r); }
       const isNew = !('sid' in r); Object.assign(r, { tx: x, ty: y, name, look, moving, eq, id }); applySay(r, say, sid, isNew);
