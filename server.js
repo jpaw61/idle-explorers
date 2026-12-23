@@ -35,7 +35,7 @@ const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/g
 wss.on('connection', ws => {
   if (players.size >= MAX_PLAYERS) { ws.close(1013, 'full'); return; }
   const id = nextId++;
-  const p = { id, name: 'Explorer' + (1000 + Math.floor(Math.random() * 9000)), scene: 'hub', x: 480, y: 330, look: 1, moving: 0, eq: {}, last: Date.now() };
+  const p = { id, name: '', scene: 'hub', x: 480, y: 330, look: 1, moving: 0, eq: {}, last: Date.now() };
   players.set(id, p); ws.pid = id; ws.alive = true;
   let count = 0, windowStart = Date.now();
   ws.send(JSON.stringify({ t: 'hello', id, name: p.name }));
@@ -49,7 +49,7 @@ wss.on('connection', ws => {
     if (SCENES.has(m.scene)) p.scene = m.scene;
     p.x = num(m.x, 0, 960, p.x); p.y = num(m.y, 0, 600, p.y);
     p.look = m.look === -1 ? -1 : 1; p.moving = m.moving ? 1 : 0;
-    const nm = cleanName(m.name); if (nm) p.name = nm;
+    p.name = cleanName(m.name); // empty = no name tag
     const eq = {};
     if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
     p.eq = eq; p.last = now;

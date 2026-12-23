@@ -554,10 +554,10 @@ function arrowAt() {
 }
 function drawWorld() {
   const sc = SC[scene]; sc.draw();
-  const ents = [{ y: P.y, f: () => drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })) }];
+  const ents = [{ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); } }];
   remotes.forEach(r => ents.push({ y: r.y, f: () => {
     drawBlob(ctx, r.x, r.y, P.r, { skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: REMOTE_COLS[r.id % REMOTE_COLS.length], t: r.t, moving: r.moving, look: r.look });
-    shadowTxt(r.name, r.x, r.y - 34, 12, '#fff');
+    if (r.name) shadowTxt(r.name, r.x, r.y - 42, 13, '#fff'); // only players who typed a name get one
   } }));
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
   const o = nearest();
@@ -579,7 +579,6 @@ function netConnect() {
   ws.onopen = () => { retry = 1000; setNet('Online', true); };
   ws.onmessage = ev => {
     let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
-    if (d.t === 'hello' && !S.name) $('#nameIn').placeholder = d.name;
     if (d.t !== 's') return;
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
@@ -616,52 +615,70 @@ function banner(title, sub) { rr(230, 220, 500, 150, 16, '#000c', '#ffd23f'); tx
 
 /* ---------- Bubble Survival ---------- */
 function Bubble() {
-  const TOTAL = 20, GRAND = 1000;
-  let lives = 3, lvl = 1, ph = 'ready', t = 0, dur = 6, hz = [], b = { x: W / 2, y: H / 2, r: 12 }, msg = 'Click to spawn your bubble. Hold to grow it.', flash = 0;
+  // Click and HOLD to grow a bubble where you clicked (it can't be moved). Let go to claim points.
+  // If a hazard pops it before you let go, you earn nothing and lose a life.
+  const TOTAL = 20, GRAND = 1000, MAXR = 70;
+  let lives = 3, lvl = 1, ph = 'ready', hz = [], b = { x: 0, y: 0, r: 12 }, msg = '', flash = 0;
+  const target = () => Math.min(60, 24 + lvl * 1.8); // size you must reach before letting go
+  const payout = () => lvl * 4 + Math.floor(b.r / 2);
   function setup() {
     hz = []; const n = 3 + Math.floor(lvl * 1.1);
     for (let i = 0; i < n; i++) {
-      const r = rand(8, 13 + lvl * 0.4); let x, y; do { x = rand(r, W - r); y = rand(r, H - r); } while (Math.hypot(x - W / 2, y - H / 2) < 170);
-      const a = rand(0, 6.28), sp = rand(60, 100) + lvl * 9; hz.push({ x, y, r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, j: rand(0.5, 2.2) });
+      const r = rand(8, 13 + lvl * 0.4), x = rand(r, W - r), y = rand(r, H - r), a = rand(0, 6.28), sp = rand(60, 100) + lvl * 9;
+      hz.push({ x, y, r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, j: rand(0.5, 2.2) });
     }
-    t = 0; dur = Math.min(14, 6 + lvl * 0.4); ph = 'ready'; b.r = 12;
+    ph = 'ready'; b.r = 12;
+  }
+  function moveHazards(dt) {
+    for (const h of hz) {
+      const da = rand(-1, 1) * h.j * dt * 4, c = Math.cos(da), s = Math.sin(da); [h.vx, h.vy] = [h.vx * c - h.vy * s, h.vx * s + h.vy * c];
+      h.x += h.vx * dt; h.y += h.vy * dt;
+      if (h.x < h.r || h.x > W - h.r) { h.vx *= -1; h.x = clamp(h.x, h.r, W - h.r); } if (h.y < h.r || h.y > H - h.r) { h.vy *= -1; h.y = clamp(h.y, h.r, H - h.r); }
+    }
   }
   return {
-    init() { setup(); },
-    down() { if (ph === 'ready') { ph = 'play'; b.x = m.x; b.y = m.y; msg = ''; } else if (ph === 'over' || ph === 'won') { lives = 3; lvl = 1; setup(); msg = 'Click to spawn your bubble.'; } },
+    init() { lives = 3; lvl = 1; setup(); msg = 'Click and HOLD in a safe spot to grow a bubble. Let go to claim your points!'; },
+    down() {
+      if (ph === 'ready') {
+        if (hz.some(h => Math.hypot(h.x - m.x, h.y - m.y) < h.r + 26)) { msg = 'Too close to a hazard! Pick a safer spot.'; return; }
+        ph = 'play'; b.x = m.x; b.y = m.y; b.r = 12; msg = '';
+      } else if (ph === 'over' || ph === 'won') this.init();
+    },
     q() { if (ph === 'over' || ph === 'won') leaveGame(); },
     update(dt) {
-      flash = Math.max(0, flash - dt); if (ph !== 'play') return;
-      t += dt; const f = Math.min(1, dt * 9); b.x += (m.x - b.x) * f; b.y += (m.y - b.y) * f;
-      b.r = m.down ? Math.min(46, b.r + 24 * dt) : Math.max(12, b.r - 8 * dt);
-      for (const h of hz) {
-        const da = rand(-1, 1) * h.j * dt * 4, c = Math.cos(da), s = Math.sin(da); [h.vx, h.vy] = [h.vx * c - h.vy * s, h.vx * s + h.vy * c];
-        h.x += h.vx * dt; h.y += h.vy * dt;
-        if (h.x < h.r || h.x > W - h.r) { h.vx *= -1; h.x = clamp(h.x, h.r, W - h.r); } if (h.y < h.r || h.y > H - h.r) { h.vy *= -1; h.y = clamp(h.y, h.r, H - h.r); }
-        if (Math.hypot(h.x - b.x, h.y - b.y) < h.r + b.r * 0.9) {
+      flash = Math.max(0, flash - dt);
+      if (ph !== 'ready' && ph !== 'play') return;
+      moveHazards(dt);
+      if (ph !== 'play') return;
+      if (m.down) {
+        b.r = Math.min(MAXR, b.r + (10 + lvl * 0.15) * dt);
+        for (const h of hz) if (Math.hypot(h.x - b.x, h.y - b.y) < h.r + b.r * 0.92) { // popped before claiming: nothing earned
           lives--; flash = 0.4;
-          if (lives <= 0) { ph = 'over'; msg = ''; } else { msg = 'POP! You lost a life. Click to retry level ' + lvl; setup(); }
+          if (lives <= 0) { ph = 'over'; msg = ''; } else { msg = 'POP! You earned nothing and lost a life. Level ' + lvl + ' again.'; setup(); }
           return;
         }
-      }
-      if (t >= dur) {
-        const got = pay(lvl * 4 + Math.floor(b.r / 4));
+      } else if (b.r >= target() - 0.01) { // let go: claim
+        const got = pay(payout());
         if (lvl >= TOTAL) { S.points += GRAND; save(); ph = 'won'; toast('GRAND PRIZE: +' + GRAND + ' points!'); }
-        else { lvl++; setup(); msg = 'Level cleared (+' + got + '). Click to start level ' + lvl; }
-      }
+        else { lvl++; setup(); msg = 'Claimed +' + got + '! Level ' + lvl + ': click and hold again.'; }
+      } else { msg = 'Too small! Hold until the bubble reaches the dashed ring, then let go.'; setup(); }
     },
     draw() {
       GAME_BG('#0b2a4a', '#08121f');
       ctx.fillStyle = '#ffffff10'; for (let i = 0; i < 30; i++) { ctx.beginPath(); ctx.arc((i * 131) % W, (i * 71 + tNow * 8 * (1 + i % 3)) % H, 3 + i % 5, 0, 7); ctx.fill(); }
       for (const h of hz) { ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(tNow * 2); ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, rad = i % 2 ? h.r * 0.7 : h.r * 1.25; ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); } ctx.closePath(); ctx.fill(); ctx.restore(); }
-      if (ph === 'play' || ph === 'over') { ctx.fillStyle = '#7fe8ff55'; ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff9'; ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.2, 0, 7); ctx.fill(); }
-      rr(10, 10, 360, 34, 8, '#0009'); txt('Level ' + lvl + ' / ' + TOTAL, 70, 27, 16, '#ffd23f'); txt('❤'.repeat(Math.max(0, lives)) || 'No lives', 210, 27, 18, '#ff6b81');
-      if (ph === 'play') { rect(260, 20, 100, 14, '#0006'); rect(260, 20, 100 * (1 - t / dur), 14, '#55d68a'); }
+      if (ph === 'play') {
+        const ok = b.r >= target() - 0.01;
+        ctx.setLineDash([6, 6]); ctx.strokeStyle = ok ? '#55d68a' : '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y, target(), 0, 7); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#7fe8ff55'; ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff9'; ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.2, 0, 7); ctx.fill();
+        shadowTxt(ok ? 'Let go to claim +' + payout() : 'keep holding...', b.x, b.y - Math.max(b.r, target()) - 16, 15, ok ? '#8bffb0' : '#fff');
+      } else if (ph === 'ready') { ctx.strokeStyle = '#ffffff44'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(m.x, m.y, 12, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+      rr(10, 10, 300, 34, 8, '#0009'); txt('Level ' + lvl + ' / ' + TOTAL, 70, 27, 16, '#ffd23f'); txt('\u2764'.repeat(Math.max(0, lives)) || 'No lives', 210, 27, 18, '#ff6b81');
       if (flash > 0) rect(0, 0, W, H, 'rgba(255,60,60,' + flash * 0.5 + ')');
-      if (msg) shadowTxt(msg, 480, 560, 18, '#fff');
-      if (ph === 'ready') shadowTxt('Hold the mouse button to grow. Bigger bubble = more points, but a bigger target.', 480, 530, 14, '#9fe');
-      if (ph === 'over') banner('GAME OVER', 'Click to try again  ·  Q or Esc to leave');
-      if (ph === 'won') banner('YOU WIN!', '+1,000 point grand prize!  Click to replay  ·  Q to leave');
+      if (msg) shadowTxt(msg, 480, 560, 17, '#fff');
+      if (ph === 'ready') shadowTxt('Reach the dashed ring (' + Math.round(target()) + ' px), then let go. A pop before you let go = nothing.', 480, 530, 14, '#9fe');
+      if (ph === 'over') banner('GAME OVER', 'Click to try again  \u00b7  Q or Esc to leave');
+      if (ph === 'won') banner('YOU WIN!', '+1,000 point grand prize!  Click to replay  \u00b7  Q to leave');
     },
   };
 }
@@ -723,7 +740,7 @@ function Streamer() {
     { name: 'Spoil the ending', base: 6, cd: 1.5, say: ['the butler did it', 'he dies at the end', 'the cake is a lie', 'it was a dream'] },
   ];
   // easy streamer = hothead (big gains, slow calm-down); hard streamer = super calm (small gains, fast calm-down)
-  const CFG = { easy: { mult: 0.45, decay: 1 }, hard: { mult: 0.25, decay: 3.5 } };
+  const CFG = { easy: { mult: 0.45, decay: 1, chat: 3, thr: 0 }, hard: { mult: 0.2, decay: 2.5, chat: 3.2, thr: 2.5 } }; // chat: rage per point of message score; thr: score the calm streamer shrugs off
   const LINES = {
     easy: [['lol chat', 'heh, funny', 'ok ok ok'], ['hey that is annoying...', 'chat, stop it', 'seriously?'], ['STOP IT!!', 'I AM GOING TO LOSE IT', 'WHY CHAT WHY']],
     hard: [['Deep breaths.', 'Namaste.', 'Chat is just having fun.'], ['...I am fine.', 'That is... okay.', 'Interesting choice, chat.'], ['Okay now I am a little annoyed.', 'Please. Stop.', 'My patience has limits...']],
@@ -731,12 +748,53 @@ function Streamer() {
   let ph = 'enter', name = '', diff = 'easy', reason = '', rage = 0, t = 0, cds, combo, comboT, last, fx, bubble, bubbleT, res = '', left = 0, reward = 0;
   const classify = s => { const l = s.toUpperCase().match(/[A-Z]/); if (!l) return ['easy', 'no letters, defaulting to easy']; return [l[0] <= 'M' ? 'easy' : 'hard', 'first letter "' + l[0] + '" is in ' + (l[0] <= 'M' ? 'A\u2013M' : 'N\u2013Z')]; };
   const btn = i => [40 + i * 225, 522, 205, 58];
+  // ---- the streamer reads what you type and judges how rage-inducing it is (0-10)
+  const BAIT = ['trash', 'garbage', 'bad', 'noob', 'scrub', 'uninstall', 'boring', 'cringe', 'cope', 'ratio', 'skill issue', 'git gud', 'touch grass', 'who asked', 'you suck', 'worst', 'lag', 'laggy', 'mad', 'tilted', 'quit', 'washed', 'overrated', 'fake', 'rigged', 'nerf', 'tutorial', 'dead game', 'spoiler', 'dies', 'ending', 'twist', 'butler', 'fortnite', 'minecraft', 'irrelevant', 'mid', 'l+', 'ez', 'clap', 'delete', 'refund', 'unsubscribe', 'unfollow', 'losing', 'lost', 'missed', 'lol', 'lmao', 'embarrassing', 'pathetic', 'terrible', 'awful', 'useless', 'failed', 'fail', 'stupid', 'dumb', 'ugly', 'slow'];
+  const POS = ['love', 'great', 'nice', 'good', 'pog', 'thank', 'thanks', 'awesome', 'amazing', 'best', 'gg', 'cool', 'sweet', 'wholesome', 'legend', 'goat'];
+  const sent = new Set();
+  const norm = x => ' ' + x.toLowerCase().replace(/[^a-z0-9+ ]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  function rageScore(text) {
+    const n = norm(text);
+    if (sent.has(n)) return { score: 0, dup: true };
+    const hits = BAIT.filter(w => n.includes(' ' + w + ' ')).length, pos = POS.filter(w => n.includes(' ' + w + ' ')).length;
+    if (pos && !hits) return { score: 0, positive: true };
+    let sc = 0.5 + Math.min(3, hits) * 2;
+    const letters = text.replace(/[^a-z]/gi, ''); if (letters.length >= 4 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.7) sc += 2;
+    sc += Math.min(2, (text.match(/[!?]/g) || []).length * 0.5);
+    if (/(.)\1{3,}/.test(text)) sc += 1;
+    const first = name.toLowerCase().split(/\s+/)[0]; if (first.length >= 2 && n.includes(' ' + first + ' ')) sc += 1.5;
+    const words = n.trim().split(' ').length; sc += words >= 8 ? 1 : words >= 4 ? 0.5 : 0;
+    return { score: Math.min(10, Math.round(sc * 10) / 10), n };
+  }
+  const REACT = { easy: { hi: ['WHAT DID YOU SAY?!', 'OH YOU DID NOT!', 'CHAT BAN HIM!'], lo: ['lol ok', '???', 'chat what'] }, hard: { hi: ['...Excuse me?', 'That was not kind.', 'I am choosing to ignore that. Barely.'], lo: ['Hmm.', 'Noted.', 'Peaceful.'] } };
+  const pickFrom = a => a[Math.floor(Math.random() * a.length)];
+  let lastSend = -9;
+  function send(text) {
+    text = (text || '').trim().slice(0, 80); if (ph !== 'play' || !text || t - lastSend < 0.35) return false; lastSend = t;
+    const r = rageScore(text), cfg = CFG[diff]; let gain = 0, sub;
+    if (r.positive) { rage = Math.max(0, rage - 3); bubble = diff === 'easy' ? 'Aww thanks chat!' : 'Thank you, that is lovely.'; sub = 'Wholesome... he calmed down'; }
+    else if (r.dup) { bubble = 'Chat already said that.'; sub = 'Already sent: no effect'; }
+    else {
+      gain = Math.max(0, r.score - cfg.thr) * cfg.chat; rage = Math.min(100, rage + gain); sent.add(r.n);
+      const lv = r.score >= 6 ? 'hi' : r.score < 2.5 ? 'lo' : null; bubble = lv ? pickFrom(REACT[diff][lv]) : pickFrom(LINES[diff][rage < 33 ? 0 : rage < 66 ? 1 : 2]);
+      sub = (r.score >= 8 ? 'MAX RAGE BAIT' : r.score >= 6 ? 'Very annoying' : r.score >= 4 ? 'Annoying' : r.score >= 2 ? 'Mildly annoying' : 'Meh') + ' ' + r.score + '/10 (+' + gain.toFixed(0) + ' rage)';
+    }
+    bubbleT = 2.6; fx.push({ s: text, sub, y: 395, life: 4.5, col: r.positive ? '#8be8a8' : r.score >= 6 ? '#ff9a9a' : '#fffe' });
+    if (rage >= 100) end(true); return true;
+  }
+  function buildChat() {
+    const u = $('#gameui'); u.style.display = 'flex'; u.style.alignItems = ''; u.style.justifyContent = '';
+    u.innerHTML = '<div class="chatbar"><input id="chatin" maxlength="80" placeholder="Type something rage-inducing and press Enter..." autocomplete="off"><button id="chatgo">Send</button></div>';
+    const go = () => { const i = $('#chatin'); if (send(i.value)) i.value = ''; i.focus(); };
+    $('#chatgo').onclick = go; $('#chatin').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); setTimeout(() => { const i = $('#chatin'); if (i) i.focus(); }, 50);
+  }
   function begin() {
     name = ($('#srin').value || '').trim().slice(0, 24) || 'Anonymous'; [diff, reason] = classify(name);
     const u = $('#gameui'); u.style.display = 'none'; u.innerHTML = ''; ph = 'intro';
   }
-  function start() { ph = 'play'; rage = 0; t = 0; cds = [0, 0, 0, 0]; combo = 1; comboT = 0; last = -1; fx = []; bubble = diff === 'easy' ? 'Hi chat!' : 'Welcome. Breathe in...'; bubbleT = 3; }
+  function start() { ph = 'play'; rage = 0; t = 0; cds = [0, 0, 0, 0]; combo = 1; comboT = 0; last = -1; fx = []; bubble = diff === 'easy' ? 'Hi chat!' : 'Welcome. Breathe in...'; bubbleT = 3; sent.clear(); lastSend = -9; buildChat(); }
   function end(win) {
+    const cu = $('#gameui'); cu.style.display = 'none'; cu.innerHTML = '';
     ph = 'done'; left = Math.max(0, DUR - t); reward = win ? (diff === 'easy' ? 40 + Math.floor(left * 2) : 150 + Math.floor(left * 5)) : 5;
     res = win ? name + ' RAGED!' : name + ' stayed ' + (diff === 'easy' ? 'cool' : 'perfectly calm'); pay(reward);
   }
@@ -746,12 +804,12 @@ function Streamer() {
     const gain = a.base * CFG[diff].mult * combo * (last !== i ? 1.15 : 0.8); last = i;
     rage = Math.min(100, rage + gain); cds[i] = a.cd;
     if (rage >= 100) return end(true);
-    fx.push({ s: a.say[Math.floor(Math.random() * a.say.length)], y: 470, life: 2.4 });
+    fx.push({ s: a.say[Math.floor(Math.random() * a.say.length)], y: 395, life: 2.4 });
     if (Math.random() < 0.45) { const lv = rage < 33 ? 0 : rage < 66 ? 1 : 2, pool = LINES[diff][lv]; bubble = pool[Math.floor(Math.random() * pool.length)]; bubbleT = 2.2; }
   }
   return {
     init() {
-      ph = 'enter'; const u = $('#gameui'); u.style.display = 'flex';
+      ph = 'enter'; const u = $('#gameui'); u.style.display = 'flex'; u.style.alignItems = '';
       u.innerHTML = '<div class="sr"><h3>Streamer Rage</h3><p>Type any word, letters, or a real streamer name.<br>A\u2013M = easy to rage. N\u2013Z = super calm, hard to rage.</p><input id="srin" maxlength="24" placeholder="e.g. Kai Cenat" autocomplete="off"><button id="srgo">Go live</button></div>';
       $('#srgo').onclick = begin; $('#srin').addEventListener('keydown', e => { if (e.key === 'Enter') begin(); }); setTimeout(() => { const i = $('#srin'); if (i) i.focus(); }, 50);
     },
@@ -759,10 +817,12 @@ function Streamer() {
       if (ph === 'intro') return start();
       if (ph === 'done') return this.init();
       if (ph !== 'play') return;
+      setTimeout(() => { const ci = $('#chatin'); if (ci) ci.focus(); }, 0);
       for (let i = 0; i < 4; i++) { const b = btn(i); if (m.x > b[0] && m.x < b[0] + b[2] && m.y > b[1] && m.y < b[1] + b[3]) return act(i); }
     },
     key(c) { if (ph !== 'play') return; const n = /^(Digit|Numpad)([1-4])$/.exec(c); if (n) act(+n[2] - 1); },
     state() { return { ph, rage, combo, t }; },
+    chat(text) { return send(text); },
     q() { if (ph === 'done') leaveGame(); },
     update(dt) {
       if (ph !== 'play') return;
@@ -791,7 +851,10 @@ function Streamer() {
       }
       if (ph === 'play' && bubbleT > 0 && bubble) { ctx.font = 'bold 16px sans-serif'; const w = ctx.measureText(bubble).width + 28; rr(sx + R * 0.5, sy - R - 40, w, 32, 12, '#fff', '#222'); txt(bubble, sx + R * 0.5 + w / 2, sy - R - 24, 16, '#222'); }
       ctx.font = 'bold 15px sans-serif';
-      fx.forEach(f => { ctx.globalAlpha = clamp(f.life, 0, 1); const w = ctx.measureText(f.s).width + 20; rr(24, f.y - 14, w, 28, 8, '#fffe', '#6c3'); txt(f.s, 24 + w / 2, f.y, 15, '#222'); ctx.globalAlpha = 1; });
+      fx.forEach(f => {
+        ctx.font = 'bold 15px sans-serif'; ctx.globalAlpha = clamp(f.life, 0, 1); const w = Math.max(ctx.measureText(f.s).width + 20, f.sub ? 190 : 0);
+        rr(24, f.y - 14, w, f.sub ? 42 : 28, 8, f.col || '#fffe', '#6c3'); txt(f.s, 24 + w / 2, f.y, 15, '#222'); if (f.sub) txt(f.sub, 24 + w / 2, f.y + 16, 11, '#7a2a2a'); ctx.globalAlpha = 1;
+      });
       if (ph === 'play') {
         ACTS.forEach((a, i) => {
           const b = btn(i), rdy = cds[i] <= 0;
@@ -799,13 +862,13 @@ function Streamer() {
           if (!rdy) { ctx.fillStyle = '#0007'; ctx.beginPath(); ctx.roundRect(b[0], b[1], b[2] * (cds[i] / a.cd), b[3], 10); ctx.fill(); }
           txt((i + 1) + '  ' + a.name, b[0] + b[2] / 2, b[1] + b[3] / 2, 16, '#fff');
         });
-        shadowTxt('Rage the streamer to 100% in ' + DUR + 's \u2014 click a button or press 1-4. Chain different ones for combos!', 480, 503, 13, '#cbe');
+        shadowTxt('Type something rage-inducing in the chat bar (Enter sends) \u2014 or use the quick troll buttons. Reach 100% in ' + DUR + 's!', 480, 514, 12, '#cbe');
       }
       if (ph === 'intro') {
         banner(diff === 'easy' ? 'EASY TO RAGE' : 'HARD TO RAGE', '');
         txt(name + ': ' + reason, 480, 305, 15, '#fff');
         txt(diff === 'easy' ? 'A total hothead. Wind him up fast!' : 'Super calm. Really hard to rage. Good luck!', 480, 330, 15, '#cbe');
-        txt('Rage him to 100% within ' + DUR + 's. Click to go live.', 480, 352, 15, '#cbe');
+        txt('Type rage-bait in the chat bar + Enter, or use the buttons.', 480, 352, 14, '#cbe'); txt('Reach 100% within ' + DUR + 's. Click to go live.', 480, 374, 14, '#cbe');
       }
       if (ph === 'done') { banner(res, ''); txt(reward > 5 ? 'Time left ' + left.toFixed(1) + 's  \u2192  +' + reward + ' pts' : 'Nice try  \u2192  +' + reward + ' pts', 480, 310, 16, '#fff'); txt('Click to play again  \u00b7  Q to leave', 480, 340, 15, '#cbe'); }
     },
