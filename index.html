@@ -59,6 +59,9 @@
   .bsbox { width:min(960px, 96vw); } .bshead { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 2px 8px; color:#fff; }
   #bsc { width:100%; height:auto; display:block; border:3px solid #ff5d6c; border-radius:10px; background:#000; }
   #botlist button { display:block; width:100%; margin-top:6px; padding:9px; }
+  #tp { position:fixed; inset:0; background:#000d; display:none; align-items:center; justify-content:center; z-index:45; }
+  #tp.open { display:flex; }
+  #tpc { width:100%; height:auto; display:block; border:3px solid #ff2bd6; border-radius:10px; background:#000; touch-action:none; cursor:crosshair; }
   #pause { position:fixed; inset:0; background:#000b; display:none; align-items:center; justify-content:center; z-index:30; }
   #pause.open { display:flex; }
   #pause .pbox { background:#15121f; border:3px solid var(--edge); border-radius:14px; width:min(520px, 94vw); max-height:90vh; overflow:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
@@ -146,6 +149,7 @@
     </div>
         <div class="card"><h2>Bot screens</h2><div id="botlist" class="help"></div></div>
         <button id="resumeBtn">Resume</button></div></div>
+      <div id="tp"><div class="bsbox"><div class="bshead"><b>&#x2728; Teleport &mdash; click anywhere to jump there <small style="font-weight:normal;opacity:.8">(drag, arrows or WASD to scroll)</small></b><button id="tpClose">Close (K)</button></div><canvas id="tpc" width="960" height="600"></canvas></div></div>
       <div id="bscreen"><div class="bsbox"><div class="bshead"><b id="bsTitle"></b><button id="bsClose">Close (L)</button></div><canvas id="bsc" width="960" height="600"></canvas></div></div>
       <div id="modal"><div class="box"></div></div>
       <div id="toast"></div>

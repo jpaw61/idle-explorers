@@ -25,7 +25,7 @@ const ITEMS = [
 ];
 const item = id => ITEMS.find(i => i.id === id);
 const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
-const EXCL = [['Neon Pink', '#ff2bd6', 800, 'This color has no power yet \u2014 it just makes you look amazing in hot pink.'], ['Electric Blue', '#00b3ff', 800, 'This color has no power yet \u2014 it just makes you look amazing in electric blue.'], ['Blaze Orange', '#ff6a00', 1200, 'This color has no power yet \u2014 it just makes you look amazing in blaze orange.'], ['Royal Purple', '#6a00ff', 2000, 'This color has no power yet \u2014 it just makes you look amazing in royal purple.'], ['Gold', 'shimmer', 4000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 8000, 'This color has no power yet \u2014 it cycles through every color of the rainbow.']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
+const EXCL = [['Neon Pink', '#ff2bd6', 800, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 800, 'This color has no power yet \u2014 it just makes you look amazing in electric blue.'], ['Blaze Orange', '#ff6a00', 1200, 'This color has no power yet \u2014 it just makes you look amazing in blaze orange.'], ['Royal Purple', '#6a00ff', 2000, 'This color has no power yet \u2014 it just makes you look amazing in royal purple.'], ['Gold', 'shimmer', 4000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 8000, 'This color has no power yet \u2014 it cycles through every color of the rainbow.']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
 const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
 const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
@@ -172,6 +172,7 @@ const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', pau
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
+  if (tpOpen) { if (['Escape', 'KeyK', 'KeyL', 'KeyP'].includes(e.code)) closeTeleport(); else if (!typing(e)) { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } return; }
   if (bsOpen && (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'KeyP')) { closeBotScreen(); return; }
   if (paused && e.code === 'Escape') { if (typing(e)) { document.activeElement.blur(); return; } setPause(false); return; }
   if (e.code === 'Escape') { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) leaveGame(); return; }
@@ -179,6 +180,7 @@ addEventListener('keydown', e => {
   if (paused && !e.repeat && (e.code === 'KeyL' || e.code === 'KeyP')) { setPause(false); return; }
   if (e.code === 'KeyP' && !e.repeat && !game && !modal && !mapOpen) { setPause(true); return; }
   if (paused) return;
+  if (e.code === 'KeyK' && !e.repeat && !game && !modal && !mapOpen) { if (tpAllowed()) openTeleport(); else if (S.owned['col_#ff2bd6']) toast('Wear the Neon Pink color to teleport (Wardrobe > Colors)'); return; }
   if (e.code === 'KeyL' && !e.repeat && (game || modal || mapOpen)) { if (mapOpen) mapOpen = false; else if (modal) closeModal(); else leaveGame(); save(); return; } // L quits/closes anything and saves
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   tap[e.code] = true;
@@ -837,6 +839,48 @@ function drawBotScreen(dt) {
     rr(W - 230, 76, 216, 34, 12, b.good ? '#1e8e4e' : '#a5222f', '#fff'); txt(b.good ? '\u2714 DOING GOOD' : '\u2716 DOING BAD', W - 122, 93, 17, '#fff');
   } finally { ctx = mainCtx; }
 }
+/* ---- Neon Pink power: press K, scroll the whole world, click to teleport ---- */
+const TP_POS = { stadium: [0, 0], hub: [1, 0], arcade: [2, 0], forest: [0, 1], beach: [2, 1] }, TP_GAP = 30, TP_S = 0.6;
+const TP_WW = 3 * W + 2 * TP_GAP, TP_WH = 2 * H + TP_GAP, TP_VW = W / TP_S, TP_VH = H / TP_S;
+const tpc = $('#tpc'), tpx = tpc.getContext('2d'); let tpOpen = false, tpImgs = null, tpCam = { x: 0, y: 0 }, tpMouse = null, tpDrag = null;
+const tpAllowed = () => S.color === '#ff2bd6' && !!S.owned['col_#ff2bd6'];
+const tpTile = n => [TP_POS[n][0] * (W + TP_GAP), TP_POS[n][1] * (H + TP_GAP)];
+function openTeleport() {
+  tpImgs = {};
+  for (const n in TP_POS) { const o = document.createElement('canvas'); o.width = W; o.height = H; ctx = o.getContext('2d'); try { SC[n].draw(); } finally { ctx = mainCtx; } tpImgs[n] = o; }
+  const [tx, ty] = tpTile(scene); tpCam.x = clamp(tx + P.x - TP_VW / 2, 0, TP_WW - TP_VW); tpCam.y = clamp(ty + P.y - TP_VH / 2, 0, TP_WH - TP_VH);
+  keys = {}; tpOpen = true; $('#tp').classList.add('open');
+}
+function closeTeleport() { tpOpen = false; $('#tp').classList.remove('open'); keys = {}; cv.focus(); }
+function tpUpdate(dt) {
+  if (!tpOpen) return;
+  const sp = 900 * dt; tpCam.x += ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * sp; tpCam.y += ((keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0)) * sp;
+  tpCam.x = clamp(tpCam.x, 0, TP_WW - TP_VW); tpCam.y = clamp(tpCam.y, 0, TP_WH - TP_VH);
+  tpx.fillStyle = '#0b0912'; tpx.fillRect(0, 0, W, H);
+  for (const n in TP_POS) {
+    const [tx, ty] = tpTile(n), dx = (tx - tpCam.x) * TP_S, dy = (ty - tpCam.y) * TP_S; if (dx > W || dy > H || dx + W * TP_S < 0 || dy + H * TP_S < 0) continue;
+    tpx.drawImage(tpImgs[n], dx, dy, W * TP_S, H * TP_S); tpx.strokeStyle = '#ff2bd6'; tpx.lineWidth = 3; tpx.strokeRect(dx, dy, W * TP_S, H * TP_S);
+    tpx.font = 'bold 22px "Trebuchet MS", sans-serif'; tpx.textAlign = 'left'; tpx.textBaseline = 'top'; tpx.fillStyle = '#000b'; tpx.fillRect(dx + 8, dy + 8, tpx.measureText(SCENE_NAMES[n]).width + 16, 32); tpx.fillStyle = '#ff7be8'; tpx.fillText(SCENE_NAMES[n], dx + 16, dy + 12);
+    if (n === scene) { const hx = dx + P.x * TP_S, hy = dy + P.y * TP_S; tpx.fillStyle = '#ffd23f'; tpx.beginPath(); tpx.arc(hx, hy, 9, 0, 7); tpx.fill(); tpx.strokeStyle = '#000'; tpx.lineWidth = 2; tpx.stroke(); tpx.fillStyle = '#fff'; tpx.font = 'bold 13px sans-serif'; tpx.textAlign = 'center'; tpx.fillText('You', hx, hy - 24); }
+  }
+  if (tpMouse) { tpx.strokeStyle = '#fff'; tpx.lineWidth = 2; tpx.beginPath(); tpx.arc(tpMouse.x, tpMouse.y, 14, 0, 7); tpx.moveTo(tpMouse.x - 20, tpMouse.y); tpx.lineTo(tpMouse.x + 20, tpMouse.y); tpx.moveTo(tpMouse.x, tpMouse.y - 20); tpx.lineTo(tpMouse.x, tpMouse.y + 20); tpx.stroke(); }
+}
+function tpTeleport(mx, my) {
+  const wx = tpCam.x + mx / TP_S, wy = tpCam.y + my / TP_S;
+  for (const n in TP_POS) { const [tx, ty] = tpTile(n), x = wx - tx, y = wy - ty;
+    if (x >= 0 && x <= W && y >= 0 && y <= H) {
+      const cx = clamp(x, P.r, W - P.r), cy = clamp(y, P.r, H - P.r);
+      if ((SC[n].solids || []).some(sd => Math.hypot(cx - clamp(cx, sd[0], sd[0] + sd[2]), cy - clamp(cy, sd[1], sd[1] + sd[3])) < P.r * 0.8)) { toast('Can\u2019t teleport there \u2014 something is in the way'); return; }
+      closeTeleport(); goto(n, cx, cy); toast('Teleported to the ' + SCENE_NAMES[n] + '!'); return;
+    } }
+}
+const tpPos = e => { const r = tpc.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+tpc.addEventListener('pointerdown', e => { tpDrag = { ...tpPos(e), cx: tpCam.x, cy: tpCam.y, moved: false }; tpc.setPointerCapture(e.pointerId); });
+tpc.addEventListener('pointermove', e => { const p = tpPos(e); tpMouse = p; if (!tpDrag) return; const dx = p.x - tpDrag.x, dy = p.y - tpDrag.y; if (Math.hypot(dx, dy) > 8) tpDrag.moved = true; if (tpDrag.moved) { tpCam.x = clamp(tpDrag.cx - dx / TP_S, 0, TP_WW - TP_VW); tpCam.y = clamp(tpDrag.cy - dy / TP_S, 0, TP_WH - TP_VH); } });
+tpc.addEventListener('pointerup', e => { const d = tpDrag; tpDrag = null; if (d && !d.moved) { const p = tpPos(e); tpTeleport(p.x, p.y); } });
+tpc.addEventListener('pointerleave', () => { tpMouse = null; });
+tpc.addEventListener('wheel', e => { e.preventDefault(); tpCam.x = clamp(tpCam.x + (e.shiftKey ? e.deltaY : e.deltaX) / TP_S, 0, TP_WW - TP_VW); tpCam.y = clamp(tpCam.y + (e.shiftKey ? 0 : e.deltaY) / TP_S, 0, TP_WH - TP_VH); }, { passive: false });
+$('#tpClose').addEventListener('click', closeTeleport);
 /* ---------------- Game plumbing ---------------- */
 function startGame(g) { game = g; keys = {}; $('#quitBtn').style.display = 'block'; g.init && g.init(); }
 function leaveGame() { if (game && game.exit) game.exit(); game = null; keys = {}; $('#quitBtn').style.display = 'none'; const u = $('#gameui'); u.style.display = 'none'; u.innerHTML = ''; }
@@ -1158,8 +1202,8 @@ function Baseball() {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  netUpdate(dt); botUpdate(dt); drawBotScreen(dt); if (me.t > 0) me.t -= dt;
-  if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused) updateWorld(dt); drawWorld(); }
+  netUpdate(dt); botUpdate(dt); drawBotScreen(dt); tpUpdate(dt); if (me.t > 0) me.t -= dt;
+  if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); }
   tap = {};
   requestAnimationFrame(frame);
 }
