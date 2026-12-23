@@ -907,14 +907,15 @@ const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = t
 /* ---- Quick chat: preset phrases only (no free typing), shown as speech bubbles ---- */
 const PHRASES = ['Hi!', 'Hello!', 'Bye!', 'Thanks!', 'Good game!', 'Nice!', 'Wow!', 'Haha', 'Follow me!', 'Wait for me', 'Yes', 'No'];
 const me = { say: 0, sid: 0, text: '', t: 0 };
-const TM_CODE = [0, 1, 3, 9, 6]; // secret: Hi!, Hello!, Thanks!, Wait for me, Wow!  (press the five quick chat buttons in a row)
+// Secret codes (press the quick chat buttons in a row). Code 1 sets your points to 1 million for testing, code 2 puts back what you had.
+const TM_ON = [0, 1, 3, 9, 6], TM_OFF = [9, 7, 4, 1]; // Hi!, Hello!, Thanks!, Wait for me, Wow!  /  Wait for me, Haha, Good game!, Hello!
 let tmSeq = [];
-const tmShow = () => { $('#tmCard').style.display = localStorage.getItem('idleExplorers.tm') === '1' ? '' : 'none'; };
-tmShow();
+const tmEnds = c => tmSeq.length >= c.length && tmSeq.slice(-c.length).join() === c.join();
 function sayPhrase(i) {
   me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5;
-  tmSeq.push(i); tmSeq = tmSeq.slice(-TM_CODE.length);
-  if (tmSeq.join() === TM_CODE.join()) { tmSeq = []; const on = localStorage.getItem('idleExplorers.tm') !== '1'; localStorage.setItem('idleExplorers.tm', on ? '1' : '0'); tmShow(); toast(on ? 'Test mode unlocked! Open the pause menu (P)' : 'Test mode hidden again'); }
+  tmSeq.push(i); tmSeq = tmSeq.slice(-8);
+  if (tmEnds(TM_ON)) { tmSeq = []; if (S.tmBackup == null) S.tmBackup = S.points; S.points = 1e6; save(); toast('Test mode: you have 1,000,000 points'); }
+  else if (tmEnds(TM_OFF)) { tmSeq = []; if (S.tmBackup != null) { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } }
 }
 function applySay(r, say, sid, isNew) { // show a bubble when a remote player's counter changes
   if (!Number.isInteger(sid)) return;
@@ -1078,8 +1079,6 @@ const ACTS_GOOD = ['chasing a high score', 'collecting shells', 'opening chests'
 const ACTS_BAD = ['losing a minigame', 'wandering lost', 'popping its bubble', 'just standing around', 'running out of lives', 'missing every pitch'];
 const botActs = b => b.good ? ACTS_GOOD : ACTS_BAD;
 let bsOpen = null; const bsc = $('#bsc'), bsx = bsc.getContext('2d');
-$('#tmAdd').addEventListener('click', () => { S.points += 5e9; save(); renderBoosts(); toast('Test mode: +5,000 million points'); });
-$('#tmReset').addEventListener('click', () => { S.points = 20000; save(); renderBoosts(); toast('Points set back to 20,000'); });
 function refreshBotList() {
   const el = $('#botlist'); el.innerHTML = '';
   if (!bots.length) { el.textContent = 'No bots yet. Press "Spawn a bot" in the Controls below first.'; return; }
