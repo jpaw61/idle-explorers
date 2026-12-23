@@ -1,0 +1,81 @@
+'use strict';
+// Idle Explorers server: serves the game files and relays player positions over WebSocket.
+// Players exist only while their socket is connected, so anyone who leaves disappears.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const PORT = process.env.PORT || 3000;
+const MAX_PLAYERS = 200;
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/game.js': 'game.js' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+
+const server = http.createServer((req, res) => {
+  const url = req.url.split('?')[0];
+  if (url === '/health') { res.end('ok'); return; }
+  const f = FILES[url];
+  if (!f) { res.writeHead(404); res.end('Not found'); return; }
+  fs.readFile(path.join(__dirname, f), (err, buf) => {
+    if (err) { res.writeHead(500); res.end('Error'); return; }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)], 'Cache-Control': 'no-cache' });
+    res.end(buf);
+  });
+});
+
+const wss = new WebSocketServer({ server, maxPayload: 1024 });
+const SCENES = new Set(['hub', 'forest', 'beach', 'arcade', 'stadium', '_game']); // _game = inside a minigame (hidden from the world)
+const EQ = { hat: ['pawn'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
+const players = new Map();
+let nextId = 1;
+
+const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '');
+
+wss.on('connection', ws => {
+  if (players.size >= MAX_PLAYERS) { ws.close(1013, 'full'); return; }
+  const id = nextId++;
+  const p = { id, name: 'Explorer' + (1000 + Math.floor(Math.random() * 9000)), scene: 'hub', x: 480, y: 330, look: 1, moving: 0, eq: {}, last: Date.now() };
+  players.set(id, p); ws.pid = id; ws.alive = true;
+  let count = 0, windowStart = Date.now();
+  ws.send(JSON.stringify({ t: 'hello', id, name: p.name }));
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('message', data => {
+    const now = Date.now();
+    if (now - windowStart > 1000) { windowStart = now; count = 0; }
+    if (++count > 30) return; // rate limit
+    let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (!m || m.t !== 'pos') return;
+    if (SCENES.has(m.scene)) p.scene = m.scene;
+    p.x = num(m.x, 0, 960, p.x); p.y = num(m.y, 0, 600, p.y);
+    p.look = m.look === -1 ? -1 : 1; p.moving = m.moving ? 1 : 0;
+    const nm = cleanName(m.name); if (nm) p.name = nm;
+    const eq = {};
+    if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
+    p.eq = eq; p.last = now;
+  });
+  ws.on('close', () => { players.delete(id); });
+  ws.on('error', () => {});
+});
+
+// Broadcast: each client gets the other players in its own scene, 10 times a second.
+setInterval(() => {
+  const list = [...players.values()];
+  for (const ws of wss.clients) {
+    const me = players.get(ws.pid); if (!me || ws.readyState !== 1) continue;
+    const o = list.filter(p => p.id !== me.id && p.scene === me.scene && p.scene !== '_game')
+      .map(p => [p.id, p.name, Math.round(p.x), Math.round(p.y), p.look, p.moving, p.eq]);
+    ws.send(JSON.stringify({ t: 's', n: list.length, o }));
+  }
+}, 100);
+
+// Drop dead connections and players who stopped reporting.
+setInterval(() => {
+  for (const ws of wss.clients) {
+    const p = players.get(ws.pid);
+    if (!ws.alive || (p && Date.now() - p.last > 60000)) { players.delete(ws.pid); ws.terminate(); continue; }
+    ws.alive = false; ws.ping();
+  }
+}, 15000);
+
+server.listen(PORT, () => console.log('Idle Explorers running on http://localhost:' + PORT));
