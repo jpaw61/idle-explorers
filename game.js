@@ -25,8 +25,13 @@ const ITEMS = [
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. For sale for 10 seconds out of every 40!', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
-const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yellow', 'Yellow', '#ffd23f'], ['green', 'Green', '#2ecc71'], ['blue', 'Blue', '#2f7bff'], ['purple', 'Purple', '#7b2fbf'], ['violet', 'Violet', '#a05cff'], ['pink', 'Pink', '#ff6b9d'], ['brown', 'Brown', '#8b5a2b'], ['black', 'Black', '#22222c']], DYE_COST = 5, CLEAN_COST = 10, AXE_COST = 100, CHOP_PTS = 25;
-const FOREST_TREES = [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]], chopped = {};
+const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yellow', 'Yellow', '#ffd23f'], ['green', 'Green', '#2ecc71'], ['blue', 'Blue', '#2f7bff'], ['purple', 'Purple', '#7b2fbf'], ['violet', 'Violet', '#a05cff'], ['pink', 'Pink', '#ff6b9d'], ['brown', 'Brown', '#8b5a2b'], ['black', 'Black', '#22222c']], DYE_COST = 5, CLEAN_COST = 10, AXE_COST = 100, SAPLING_COST = 20, HOUSE_COST = 50;
+const FOREST_TREES = [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]];
+const BEACH_TREES = [[110, 205], [190, 170], [275, 210], [140, 285], [250, 290]]; // the grove next to the beach: chop them all to make room for a house
+const FURN = [['couch', 'Couch', '\uD83D\uDECB\uFE0F', 120, 'A soft purple couch for the living room. Press Q to sit.'], ['washer', 'Washing Machine', '\uD83E\uDDFA', 150, 'Keeps your clothes fresh. Press Q to do the laundry.'],
+  ['bed', 'Bed', '\uD83D\uDECF\uFE0F', 150, 'Goes upstairs. Press Q to sleep in it (flips day and night, no stuffed animal needed).'], ['tv', 'TV', '\uD83D\uDCFA', 200, 'A big TV in the living room. Press Q to turn it on and off.'],
+  ['plant', 'Plant', '\uD83E\uDEB4', 40, 'A leafy plant to brighten up the house.'], ['headphones', 'Headphone Stand', '\uD83C\uDFA7', 60, 'Headphones on a little table.'],
+  ['piggy', 'Piggy Bank', '\uD83D\uDC37', 50, 'A pink piggy bank on a shelf. Press Q to shake it.'], ['decor', 'Decoration', '\uD83D\uDDBC\uFE0F', 30, 'Pictures and string lights for the upstairs room.']];
 const SLEEP = [['sleepbag', 'Sleeping Bag', null, 150, 'Sleep anywhere (press B). You need a stuffed animal to cuddle. Falling asleep turns day into night, and night into day.'],
   ['plush_dog', 'Stuffed Dog', '\uD83D\uDC36', 80, 'A floppy-eared snuggle buddy.'], ['plush_cat', 'Stuffed Cat', '\uD83D\uDC31', 80, 'Purrs quietly in your dreams.'],
   ['plush_hotdog', 'Stuffed Hot Dog', '\uD83C\uDF2D', 80, 'Surprisingly cuddly.'], ['plush_donut', 'Stuffed Donut', '\uD83C\uDF69', 80, 'Soft, round and sprinkled.']];
@@ -40,7 +45,7 @@ const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',9
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.brush = true; delete S.cleaners; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
+S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.brush = true; delete S.cleaners; S.beachCut = S.beachCut && typeof S.beachCut === 'object' ? S.beachCut : {}; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = !!S.house; S.furn = S.furn && typeof S.furn === 'object' ? S.furn : {}; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
@@ -140,8 +145,9 @@ function closeModal() { modal = null; $('#modal').classList.remove('open'); }
 function renderModal() {
   const box = $('#modal .box');
   let h = '<div class="tabs">';
-  if (atShop) h += `<button data-tab="upgrades" class="${modal === 'upgrades' ? 'cur' : ''}">Upgrades</button><button data-tab="buy" class="${modal === 'buy' ? 'cur' : ''}">Clothing</button><button data-tab="items" class="${modal === 'items' ? 'cur' : ''}">Items</button><button data-tab="sell" class="${modal === 'sell' ? 'cur' : ''}">Sell</button>`;
-  if (modal === 'dye') h += `<b style="font-size:18px">\u26F2 The Fountain</b><span class="sp"></span><button data-close="1">Close (Q)</button></div>`;
+  if (atShop) h += `<button data-tab="upgrades" class="${modal === 'upgrades' ? 'cur' : ''}">Upgrades</button><button data-tab="buy" class="${modal === 'buy' ? 'cur' : ''}">Clothing</button><button data-tab="items" class="${modal === 'items' ? 'cur' : ''}">Items</button><button data-tab="furn" class="${modal === 'furn' ? 'cur' : ''}">Furniture</button><button data-tab="sell" class="${modal === 'sell' ? 'cur' : ''}">Sell</button>`;
+  if (modal === 'house') h += `<b style="font-size:18px">\uD83C\uDFE0 Build a house?</b><span class="sp"></span><button data-close="1">Not now</button></div>`;
+  else if (modal === 'dye') h += `<b style="font-size:18px">\u26F2 The Fountain</b><span class="sp"></span><button data-close="1">Close (Q)</button></div>`;
   else h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${Math.floor(S.points).toLocaleString()} pts</b> <button data-close="1">Close (Q)</button></div>`;
   if (modal === 'buy' || modal === 'upgrades') {
     const kind = modal === 'upgrades' ? 'boost' : 'cos';
@@ -154,12 +160,16 @@ function renderModal() {
     if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'items') {
-    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop the trees in the Forest (press Q next to a tree) for ${CHOP_PTS} points each. Trees grow back after a while.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.brush ? ' <span class="tag">owned</span>' : ''}<small>A brush that scrubs the dye out of the fountain, back to clear blue. Buy it once and use it as many times as you like.</small></div><button data-cleanbuy="1" ${S.owned.brush || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.brush ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
+    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop the trees next to the beach (press Q beside a tree). It's free to chop. Clear them all to build a house.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.brush ? ' <span class="tag">owned</span>' : ''}<small>A brush that scrubs the dye out of the fountain, back to clear blue. Buy it once and use it as many times as you like.</small></div><button data-cleanbuy="1" ${S.owned.brush || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.brush ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
     h += '<div class="empty" style="padding:12px 0 6px"><b style="color:var(--acc)">Sleeping</b> \u2014 press B anywhere to climb into your sleeping bag (needs a stuffed animal)</div>' + SLEEP.map(x => {
       const own = !!S.owned[x[0]], sel = S.plush === x[0];
       const btn = own ? (x[2] ? `<button data-plush="${x[0]}" ${sel ? 'disabled' : ''}>${sel ? 'Cuddling' : 'Cuddle this'}</button>` : '<button disabled>Owned</button>') : `<button data-sbuy="${x[0]}" ${S.points < x[3] ? 'disabled' : ''}>${x[3]} pts</button>`;
       return `<div class="row"><div class="nm">${x[2] ? x[2] + ' ' : '\uD83D\uDECF\uFE0F '}${x[1]}${own ? ' <span class="tag">owned</span>' : ''}<small>${x[4]}</small></div>${btn}</div>`;
     }).join('');
+  } else if (modal === 'house') {
+    h += `<div class="empty" style="padding:8px 0 12px">You cleared the trees. Build a nice, cozy two-story house here for ${HOUSE_COST} points?<br>If you say not now, it asks again next time you come back to this spot.</div><div class="row"><div class="nm">\uD83C\uDFE0 Cozy House<small>Two floors. Buy furniture in the shop's Furniture tab to fill it.</small></div><button data-housebuild="1" ${S.points < HOUSE_COST ? 'disabled' : ''}>Build it (${HOUSE_COST} pts)</button></div>`;
+  } else if (modal === 'furn') {
+    h += `<div class="empty" style="padding-bottom:6px">${S.house ? 'Everything you buy is placed in your house automatically.' : 'Build a house on the beach first (buy the Axe in the Items tab and chop the trees). Furniture you buy now will be waiting for it.'}</div>` + FURN.map(f => `<div class="row"><div class="nm">${f[2]} ${f[1]}${S.furn[f[0]] ? ' <span class="tag">owned</span>' : ''}<small>${f[4]}</small></div><button data-fbuy="${f[0]}" ${S.furn[f[0]] || S.points < f[3] ? 'disabled' : ''}>${S.furn[f[0]] ? 'Owned' : f[3] + ' pts'}</button></div>`).join('');
   } else if (modal === 'dye') {
     const mine = DYES.filter(d => S.dyes[d[0]] > 0);
     h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Needs the Cleaning Brush${S.owned.brush ? ' (you have it, use it as often as you like)' : ' (buy it in the Items tab)'}.</small></div><button data-dyeclear="1" ${S.owned.brush ? '' : 'disabled'}>Clean</button></div>` : '');
@@ -188,7 +198,10 @@ $('#modal').addEventListener('click', e => {
   if (d.plush && S.owned[d.plush]) { S.plush = d.plush; toast('Cuddling the ' + SLEEP.find(z => z[0] === d.plush)[1].replace('Stuffed ', '').toLowerCase() + ' tonight'); }
   if (d.dyebuy) { const dy = DYES.find(x => x[0] === d.dyebuy); if (dy && S.points >= DYE_COST) { S.points -= DYE_COST; S.dyes[dy[0]] = (S.dyes[dy[0]] || 0) + 1; toast('Bought ' + dy[1] + ' Dye'); } }
   if (d.dyeuse) { const dy = DYES.find(x => x[0] === d.dyeuse); if (dy && S.dyes[dy[0]] > 0) { S.dyes[dy[0]]--; S.fountain = dy[2]; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } }
-  if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop trees in the Forest'); }
+  if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop the trees next to the beach'); }
+  if (d.sapbuy && S.points >= SAPLING_COST) { S.points -= SAPLING_COST; S.saplings++; toast('Bought a Sapling'); }
+  if (d.fbuy) { const f = FURN.find(x => x[0] === d.fbuy); if (f && !S.furn[f[0]] && S.points >= f[3]) { S.points -= f[3]; S.furn[f[0]] = true; toast('Bought ' + f[1] + (S.house ? ' (it is in your house now)' : ' (build a house to place it)')); } }
+  if (d.housebuild) { if (!S.house && beachCleared() && S.points >= HOUSE_COST) { S.points -= HOUSE_COST; S.house = true; toast('Your house is built! Walk to the door and press Q'); } save(); renderBoosts(); return closeModal(); }
   if (d.cleanbuy && !S.owned.brush && S.points >= CLEAN_COST) { S.points -= CLEAN_COST; S.owned.brush = true; toast('Bought the Cleaning Brush'); }
   if (d.dyeclear) { if (S.owned.brush && S.fountain) { S.fountain = null; toast('The fountain water is clean again'); } else if (S.fountain) toast('You need the Cleaning Brush (shop > Items)'); }
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
@@ -394,7 +407,7 @@ const meLook = () => ({ col: S.color || undefined, skin: S.eq.skin, hat: S.eq.ha
 /* ---------------- World ---------------- */
 const P = { x: 480, y: 440, r: 16, t: 0, moving: false, look: 1, sit: false };
 let mapOpen = false, scene = 'hub', game = null, portalCd = 0, tNow = 0;
-function discover(name) { if (S.seen[name]) return; S.seen[name] = true; S.points += 25; save(); toast('New area discovered: ' + MAP[name].name + '! +25 points'); }
+function discover(name) { if (!MAP[name] || S.seen[name]) return; S.seen[name] = true; S.points += 25; save(); toast('New area discovered: ' + MAP[name].name + '! +25 points'); }
 let chests = [], shells = [];
 function spawnShells() { // fresh shells on every visit; the Rainbow Pearl Shell shows up on every 10th visit
   S.beachVisits++; save(); shells = []; const n = 4 + Math.floor(Math.random() * 4);
@@ -503,6 +516,82 @@ function bench(x, y, w) { rect(x, y, w, 10, '#8b5a2b'); rect(x, y + 10, w, 6, '#
 function checker(a, b, size) { rect(0, 0, W, H, a); ctx.fillStyle = b; for (let y = 0; y < H; y += size) for (let x = ((y / size) % 2) * size; x < W; x += size * 2) ctx.fillRect(x, y, size, size); }
 
 const gather = (x, y, label, emoji) => ({ x, y, r: 48, label, cd: 0, emoji, act() { if (this.cd > tNow) return toast('Nothing left here. Check back soon!'); this.cd = tNow + 20; pay(8 + Math.floor(Math.random() * 8)); } });
+
+/* ---------------- Beach grove, the house and its furniture ---------------- */
+const beachCleared = () => BEACH_TREES.every((t, i) => S.beachCut[i]);
+function beachSolids() {
+  const a = [[114, 120, 12, 24], [814, 110, 12, 24], [0, 400, W, 200]];
+  BEACH_TREES.forEach((t, i) => { if (!S.beachCut[i]) a.push([t[0] - 6, t[1], 12, 24]); });
+  if (S.house) a.push([104, 196, 192, 136]);
+  return a;
+}
+function drawBeachSite() {
+  const c = ctx;
+  if (S.house) {
+    rect(96, 322, 208, 10, '#0003');
+    rect(110, 245, 180, 85, '#f1dcb4'); rect(120, 195, 160, 52, '#ead0a2'); c.strokeStyle = '#8a6a45'; c.lineWidth = 3; c.strokeRect(110, 245, 180, 85); c.strokeRect(120, 195, 160, 52);
+    rect(248, 148, 20, 40, '#8a3a2a'); c.fillStyle = '#b5442f'; c.beginPath(); c.moveTo(94, 202); c.lineTo(200, 140); c.lineTo(306, 202); c.closePath(); c.fill(); c.strokeStyle = '#7a2a1c'; c.stroke();
+    c.fillStyle = isNight ? '#ffd27a' : '#bfe6ff'; [[140, 210], [232, 210], [128, 266], [242, 266]].forEach(w => { c.fillRect(w[0], w[1], 30, 26); c.strokeStyle = '#6b4a2a'; c.lineWidth = 3; c.strokeRect(w[0], w[1], 30, 26); c.beginPath(); c.moveTo(w[0] + 15, w[1]); c.lineTo(w[0] + 15, w[1] + 26); c.stroke(); });
+    rect(184, 280, 32, 50, '#6b4a2a'); c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(208, 306, 3, 0, 7); c.fill();
+    c.fillStyle = '#e8c8a0'; c.fillRect(176, 328, 48, 6);
+    if (nightLevel > 0.05) glow(200, 255, 120, '#ffcf70', 0.28 * nightLevel);
+  }
+  BEACH_TREES.forEach((t, i) => { if (!S.beachCut[i]) tree(t[0], t[1], 1.2, false); else if (!S.house) { rect(t[0] - 8, t[1] + 12, 16, 12, '#6b4a2a'); c.strokeStyle = '#8a6a45'; c.lineWidth = 2; c.beginPath(); c.ellipse(t[0], t[1] + 12, 8, 4, 0, 0, 7); c.stroke(); } });
+}
+let housePrompted = false, tvOn = false;
+setInterval(() => {
+  if (scene !== 'beach') { housePrompted = false; return; }
+  if (housePrompted || modal || game || paused || mapOpen || tpOpen || S.house || !beachCleared()) return;
+  if (Math.hypot(P.x - 200, P.y - 265) < 125) { housePrompted = true; openModal('house', false); }
+}, 400);
+function bedSleep() {
+  if (P.sleep) { P.sleep = false; toast('You get out of bed'); return; }
+  P.x = 180; P.y = 300; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
+}
+const HOUSE_STAIRS = [790, 100, 140, 150];
+function houseSolids(up) {
+  const a = [[0, 0, W, 196], HOUSE_STAIRS];
+  if (!up) {
+    if (S.furn.couch) a.push([330, 250, 240, 80]); if (S.furn.tv) a.push([400, 150, 160, 50]); if (S.furn.plant) a.push([92, 228, 36, 32]);
+    if (S.furn.washer) a.push([665, 105, 90, 110]); if (S.furn.headphones) a.push([212, 212, 76, 26]);
+  } else if (S.furn.bed) a.push([78, 210, 205, 120]);
+  return a;
+}
+function houseInter(up) {
+  const a = [{ x: 860, y: 275, r: 70, label: up ? 'Go downstairs' : 'Go upstairs', act() { goto(up ? 'house' : 'house2', 860, 280); } }];
+  if (!up) {
+    if (S.furn.couch) a.push({ x: 450, y: 295, r: 95, label: 'Sit on the couch', sit: [450, 295] });
+    if (S.furn.tv) a.push({ x: 480, y: 222, r: 70, label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } });
+    if (S.furn.washer) a.push({ x: 710, y: 235, r: 60, label: 'Do the laundry', act() { toast('Your clothes are fresh and clean!'); } });
+    if (S.furn.piggy) a.push({ x: 180, y: 215, r: 60, label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } });
+  } else if (S.furn.bed) a.push({ x: 180, y: 300, r: 110, label: P.sleep ? 'Get out of bed' : 'Sleep in the bed', act: bedSleep });
+  return a;
+}
+function drawHouseRoom(up) {
+  const c = ctx;
+  rect(0, 0, W, 200, up ? '#d9c8ea' : '#efd9b4'); rect(0, 190, W, 10, '#8a6a45'); rect(0, 200, W, 400, up ? '#a97d55' : '#b98b5a');
+  c.strokeStyle = '#0002'; c.lineWidth = 2; for (let y = 240; y < H; y += 40) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  [[290, 35], [590, 35]].forEach(w => { c.fillStyle = isNight ? '#1b2250' : '#bfe6ff'; c.fillRect(w[0], w[1], 90, 90); c.strokeStyle = '#6b4a2a'; c.lineWidth = 5; c.strokeRect(w[0], w[1], 90, 90); c.beginPath(); c.moveTo(w[0] + 45, w[1]); c.lineTo(w[0] + 45, w[1] + 90); c.moveTo(w[0], w[1] + 45); c.lineTo(w[0] + 90, w[1] + 45); c.stroke(); });
+  c.fillStyle = up ? '#c98aa8' : '#c0675a'; c.beginPath(); c.ellipse(480, 400, 170, 70, 0, 0, 7); c.fill();
+  // stairs
+  for (let i = 0; i < 6; i++) rect(800, 100 + i * 24, 120, 22, i % 2 ? '#8a6a45' : '#a37c52'); c.strokeStyle = '#5a4025'; c.lineWidth = 3; c.strokeRect(800, 100, 120, 144);
+  c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.fillText(up ? 'stairs down' : 'stairs up', 860, 90);
+  if (!up) { rect(430, 565, 100, 35, '#6b4a2a'); c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('exit', 480, 588); }
+  const F = S.furn;
+  if (!up) {
+    if (F.piggy) { rect(120, 128, 130, 8, '#7a5a3a'); c.fillStyle = '#ff9db8'; c.beginPath(); c.ellipse(185, 112, 22, 16, 0, 0, 7); c.fill(); c.beginPath(); c.arc(206, 108, 8, 0, 7); c.fill(); c.fillStyle = '#e06f93'; c.beginPath(); c.arc(214, 108, 3, 0, 7); c.fill(); c.fillRect(173, 124, 6, 6); c.fillRect(190, 124, 6, 6); c.fillStyle = '#000'; c.fillRect(185, 98, 10, 2); }
+    if (F.headphones) { rect(215, 222, 70, 10, '#7a5a3a'); rect(220, 232, 6, 14, '#5a3f28'); rect(274, 232, 6, 14, '#5a3f28'); rect(248, 190, 4, 32, '#333'); rect(236, 186, 28, 5, '#333'); c.strokeStyle = '#222'; c.lineWidth = 5; c.beginPath(); c.arc(250, 205, 16, Math.PI * 0.05, Math.PI * 0.95, true); c.stroke(); c.fillStyle = '#e53935'; c.fillRect(231, 200, 8, 16); c.fillRect(261, 200, 8, 16); }
+    if (F.plant) { c.fillStyle = '#2e9e4f'; [[-14, -34], [0, -44], [14, -32], [-6, -24], [8, -22]].forEach(l => { c.beginPath(); c.ellipse(110 + l[0], 238 + l[1], 9, 18, l[0] * 0.04, 0, 7); c.fill(); }); rect(95, 232, 30, 26, '#b5651d'); rect(91, 228, 38, 7, '#8a4a12'); }
+    if (F.washer) { rect(668, 110, 84, 104, '#e8edf2'); c.strokeStyle = '#9aa4b0'; c.lineWidth = 3; c.strokeRect(668, 110, 84, 104); c.fillStyle = '#6fb3ff'; c.beginPath(); c.arc(710, 168, 28, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#ffffff88'; c.beginPath(); c.arc(700 + Math.sin(tNow * 5) * 4, 160, 8, 0, 7); c.fill(); rect(676, 118, 14, 8, '#e53935'); rect(696, 118, 14, 8, '#3b82f6'); }
+    if (F.tv) { rect(400, 158, 160, 42, '#5b4030'); rect(420, 85, 120, 70, '#111'); c.fillStyle = tvOn ? 'hsl(' + (tNow * 60 % 360) + ',70%,55%)' : '#1b1f2a'; c.fillRect(425, 90, 110, 60); if (tvOn) { c.fillStyle = '#fff6'; c.fillRect(440 + Math.sin(tNow * 3) * 30 + 30, 105, 22, 30); } rect(470, 155, 20, 5, '#333'); }
+    if (F.couch) { rect(330, 232, 240, 34, '#5a3a8c'); rect(330, 262, 240, 62, '#6f4aa8'); rect(316, 248, 30, 76, '#5a3a8c'); rect(554, 248, 30, 76, '#5a3a8c'); c.strokeStyle = '#3d2763'; c.lineWidth = 2; c.strokeRect(330, 262, 240, 62); c.beginPath(); c.moveTo(410, 266); c.lineTo(410, 322); c.moveTo(490, 266); c.lineTo(490, 322); c.stroke(); }
+  } else {
+    if (F.decor) { [[130, 50, 60, 48, '#e8a0b8'], [215, 60, 44, 36, '#9ad0e8'], [420, 45, 56, 56, '#f0d070'], [520, 55, 46, 40, '#a0d8a0']].forEach(f => { rect(f[0] - 4, f[1] - 4, f[2] + 8, f[3] + 8, '#7a5a3a'); rect(f[0], f[1], f[2], f[3], f[4]); }); c.strokeStyle = '#555'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= W; x += 20) c.lineTo(x, 150 + Math.sin(x / 40) * 10); c.stroke(); for (let x = 20; x < W; x += 60) { const y = 150 + Math.sin(x / 40) * 10; c.fillStyle = 'hsl(' + ((x * 3 + tNow * 80) % 360) + ',90%,65%)'; c.beginPath(); c.arc(x, y + 6, 6, 0, 7); c.fill(); } }
+    if (F.bed) { rect(78, 212, 205, 118, '#8b5a2b'); rect(86, 220, 189, 102, '#fff'); rect(86, 262, 189, 60, '#e06b8b'); rect(94, 228, 50, 28, '#dfe9ff'); c.strokeStyle = '#5a3a1a'; c.lineWidth = 3; c.strokeRect(78, 212, 205, 118); }
+    if (!F.bed && !F.decor) { c.fillStyle = '#fff'; c.font = '14px sans-serif'; c.fillText('Buy a Bed and Decoration in the shop (Furniture tab)', 400, 300); }
+  }
+}
+
 const SC = {
   hub: {
     edges: { right: ['arcade', 45, 286, 262, 310], left: ['stadium', 915, 286, 262, 310], up: { x0: 450, x1: 510, act: () => openModal('buy', true) } },
@@ -549,7 +638,7 @@ const SC = {
     inter: [gather(470, 300, 'Pick mushrooms'), gather(190, 520, 'Pick mushrooms'), gather(830, 300, 'Pick mushrooms')],
     draw() {
       rect(0, 0, W, H, '#2f6b3a'); rect(440, 0, 80, 300, '#6b5a3a'); rect(380, 280, 200, 40, '#6b5a3a');
-      FOREST_TREES.forEach((p, i) => { if ((chopped[i] || 0) < tNow) tree(p[0], p[1], 1.2, i % 2 === 0); else { rect(p[0] - 7, p[1] + 10, 14, 10, '#6b4a2a'); } });
+      FOREST_TREES.forEach((p, i) => tree(p[0], p[1], 1.2, i % 2 === 0));
       SC.forest.inter.forEach(g => { ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.fillText(g.cd > tNow ? '·' : '🍄', g.x, g.y); });
       chests.forEach(c => { const x = c.x, y = c.y, tw = 0.6 + 0.4 * Math.sin(tNow * 3 + c.t); glow(x, y - 6, 30, '#ffd23f', 0.25 * tw); ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(x, y + 12, 16, 5, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#8b5a2b'; ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - 14, y - 4, 28, 16, 3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#a8702f'; ctx.beginPath(); ctx.moveTo(x - 14, y - 4); ctx.quadraticCurveTo(x, y - 20, x + 14, y - 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 3, y - 12, 6, 24); ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - 2, y - 2, 4, 5); ctx.fillStyle = '#fff'; ctx.globalAlpha = tw; ctx.fillRect(x + 8, y - 20 - tw * 3, 2, 2); ctx.globalAlpha = 1; });
       shadowTxt('The Whispering Forest', 480, 560, 18, '#cfe');
@@ -557,7 +646,7 @@ const SC = {
   },
   beach: {
     arrows: [{ x: 480, y: 44, label: () => '↑ Plaza', act: () => goto('hub', 775, 525) }],
-    solids: [[114, 120, 12, 24], [814, 110, 12, 24], [0, 400, W, 200]],
+    get solids() { return beachSolids(); },
     portals: [{ x: 440, y: 0, w: 80, h: 22, to: 'hub', sx: 775, sy: 525 }],
     inter: [],
     draw() {
@@ -565,10 +654,13 @@ const SC = {
       ctx.strokeStyle = '#fff8'; ctx.lineWidth = 3; for (let i = 0; i < 8; i++) { ctx.beginPath(); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 410 + i * 24 + Math.sin(x / 40 + tNow * 2 + i) * 4); ctx.stroke(); }
       rect(440, 0, 80, 300, '#e6c987');
       [[120, 120], [820, 110]].forEach(p => { rect(p[0] - 5, p[1], 10, 60, '#8b5a2b'); ctx.fillStyle = '#2e9e4f'; for (let a = 0; a < 6; a++) { ctx.beginPath(); ctx.ellipse(p[0] + Math.cos(a) * 24, p[1] + Math.sin(a) * 10, 26, 7, a * 0.5, 0, 7); ctx.fill(); } });
+      drawBeachSite();
       shells.forEach(drawShell);
       shadowTxt('Sunny Shores', 480, 380, 18, '#2a2a2a');
     },
   },
+  house: { arrows: [], get solids() { return houseSolids(false); }, portals: [{ x: 430, y: 560, w: 100, h: 40, to: 'beach', sx: 200, sy: 352 }], get inter() { return houseInter(false); }, draw() { drawHouseRoom(false); } },
+  house2: { arrows: [], get solids() { return houseSolids(true); }, portals: [], get inter() { return houseInter(true); }, draw() { drawHouseRoom(true); } },
   arcade: {
     edges: { left: ['hub', 905, 286] },
     arrows: [
@@ -650,7 +742,14 @@ function updateWorld(dt) {
 function nearest() {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
-  if (scene === 'forest' && S.owned.axe) FOREST_TREES.forEach((t, i) => { if ((chopped[i] || 0) < tNow) list.push({ x: t[0], y: t[1] + 20, r: 50, label: 'Chop the tree (+' + CHOP_PTS + ' pts)', act() { chopped[i] = tNow + 25; S.points += CHOP_PTS; toast('Chop! +' + CHOP_PTS + ' points'); } }); });
+  if (scene === 'beach') {
+    BEACH_TREES.forEach((t, i) => {
+      if (!S.beachCut[i] && S.owned.axe) list.push({ x: t[0], y: t[1] + 20, r: 48, label: 'Chop the tree', act() { S.beachCut[i] = true; save(); toast(beachCleared() ? 'The area is cleared! Stand in it to build a house' : 'Chop! (free)'); } });
+      else if (S.beachCut[i] && !S.house && S.saplings > 0) list.push({ x: t[0], y: t[1] + 20, r: 48, label: 'Plant a sapling', act() { delete S.beachCut[i]; S.saplings--; save(); toast('You planted a sapling. A tree grows here again'); } });
+    });
+    if (beachCleared() && !S.house) list.push({ x: 200, y: 265, r: 120, label: 'Build a house (' + HOUSE_COST + ' pts)', act() { openModal('house', false); } });
+    if (S.house) list.push({ x: 200, y: 345, r: 56, label: 'Enter the house', act() { goto('house', 480, 510); } });
+  }
   if (scene === 'beach') shells.forEach(c => list.push({ x: c.x, y: c.y, r: c.rare ? 50 : 40, label: canAdd(c.rare ? 'rareshell' : 'shell') ? (c.rare ? 'Pick up the RAINBOW PEARL SHELL' : 'Pick up the shell') : 'Inventory full!', act() {
     const id = c.rare ? 'rareshell' : 'shell'; if (!addItem(id)) return toast('Your inventory is full! Click an item to cash it in.');
     shells.splice(shells.indexOf(c), 1); toast(c.rare ? 'WOW! Rainbow Pearl Shell - worth 500 points!' : 'Picked up a seashell ' + lootById('shell').icon);
@@ -685,7 +784,7 @@ function drawMap() {
     ctx.fillStyle = on ? n.col : '#b9a77a'; ctx.strokeStyle = '#6b4a22'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(n.x, n.y, 46, 0, 7); ctx.fill(); ctx.stroke();
     if (on) { txt(n.name, n.x, n.y + 70, 15, '#3a2408'); txt(n.note, n.x, n.y + 88, 11, '#7a5a2a'); } else { txt('?', n.x, n.y, 40, '#7a5a2a'); txt('Unexplored', n.x, n.y + 70, 14, '#7a5a2a'); }
   }
-  const c = MAP[scene]; const bob = Math.sin(tNow * 4) * 4;
+  const c = MAP[scene] || MAP.beach; const bob = Math.sin(tNow * 4) * 4;
   drawBlob(ctx, c.x, c.y - 4 + bob, 20, Object.assign(meLook(), { t: tNow, look: 1 }));
   txt('You are here', c.x, c.y - 52, 13, '#a02020');
   txt('AFK points: ' + Math.floor(S.points).toLocaleString() + '  (+' + rate().toFixed(0) + '/sec)', 480, 520, 18, '#3a2408'); txt('Click an explored area to travel there', 480, 497, 13, '#7a5a2a'); txt('Z, F, Q or Esc to close', 480, 550, 13, '#7a5a2a');
@@ -730,7 +829,7 @@ function drawWorld() {
   if (!mapOpen && !modal) drawArrows(sc);
   if (mapOpen) drawMap();
   else if (o && !modal) { const s = 'Q  ' + o.label; ctx.font = 'bold 16px sans-serif'; const w = ctx.measureText(s).width + 28; rr(480 - w / 2, 540, w, 34, 17, '#000c', '#ffd23f'); txt(s, 480, 557, 16, '#fff'); }
-  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
+  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium', house: 'Your House', house2: 'Your House (upstairs)' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
 }
 
 /* ---------------- Multiplayer ---------------- */
