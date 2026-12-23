@@ -229,6 +229,7 @@ let paused = false;
 const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) refreshBotList(); if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
+  if (P.dead && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; toast('You get back up'); return; }
   if (e.code === 'KeyK' && !e.repeat && matchMedia('(pointer:coarse)').matches) secretTapK();
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
   if (peek) { if (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'KeyP' || e.code === peek.code) closePeek(); else if (PEEK[e.code] && superVision()) openPeek(e.code); return; }
@@ -315,7 +316,7 @@ $('#quitBtn').addEventListener('click', () => { leaveGame(); save(); cv.focus();
   const gap = '<button class="vk gap" tabindex="-1"></button>';
   box.innerHTML =
     `<div class="vkc three">${gap}${key('KeyW', 'W')}${gap}${key('KeyA', 'A')}${key('KeyS', 'S')}${key('KeyD', 'D')}</div>` +
-    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyL', 'L', '', 'quit')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}${key('KeyO', 'O', '', 'phone')}` +
+    `<div class="vkc act">${key('Escape', 'Esc', '', 'back')}${key('KeyQ', 'Q', '', 'interact')}${key('KeyF', 'F', '', 'map')}${key('KeyK', 'K', '', 'teleport')}${key('KeyL', 'L', '', 'quit')}${key('KeyP', 'P', '', 'pause')}${key('Digit9', '9', '', 'play/pause')}${key('KeyB', 'B', '', 'sleep')}${key('KeyX', 'X', '', 'place')}${key('KeyO', 'O', '', 'phone')}${key('KeyG', 'G', '', 'get up')}` +
     `${key('Digit1', '1', '', 'slot')}${key('Digit2', '2', '', 'slot')}${key('Digit3', '3', '', 'slot')}${key('KeyZ', 'Z', '', 'close map')}${key('Digit0', '0', '', 'tune')}${key('Space', 'Space', 'wide3')}</div>` +
     `<div class="vkc three">${gap}${key('ArrowUp', '\u2191')}${gap}${key('ArrowLeft', '\u2190')}${key('ArrowDown', '\u2193')}${key('ArrowRight', '\u2192')}</div>`;
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true }));
@@ -394,8 +395,10 @@ function drawBlob(c, x, y, r, o) {
     if (o.moving) { c.strokeStyle = '#ffffffaa'; c.lineWidth = 2; for (let i = 0; i < 3; i++) { const ly = -r * 0.2 + i * r * 0.45, d = (o.look || 1) * -1; c.beginPath(); c.moveTo(d * r * 1.1, ly); c.lineTo(d * r * 1.7, ly); c.stroke(); } }
   }
   const ey = -r * 0.18, ex = r * 0.36, look = o.look || 0;
+  if (o.closed) { c.strokeStyle = '#111'; c.lineWidth = 2.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-ex - r * 0.18, ey); c.lineTo(-ex + r * 0.18, ey); c.moveTo(ex - r * 0.18, ey); c.lineTo(ex + r * 0.18, ey); c.stroke(); }
+  else {
   c.fillStyle = '#fff'; c.beginPath(); c.arc(-ex, ey, r * 0.2, 0, 7); c.arc(ex, ey, r * 0.2, 0, 7); c.fill();
-  c.fillStyle = '#111'; c.beginPath(); c.arc(-ex + look * 2, ey, r * 0.1, 0, 7); c.arc(ex + look * 2, ey, r * 0.1, 0, 7); c.fill();
+  c.fillStyle = '#111'; c.beginPath(); c.arc(-ex + look * 2, ey, r * 0.1, 0, 7); c.arc(ex + look * 2, ey, r * 0.1, 0, 7); c.fill(); }
   if (o.glasses) {
     c.fillStyle = '#111'; const u = r * 0.12;
     c.fillRect(-ex - u * 2.2, ey - u * 1.4, u * 4.4, u * 2.8); c.fillRect(ex - u * 2.2, ey - u * 1.4, u * 4.4, u * 2.8); c.fillRect(-u * 0.6, ey - u * 0.8, u * 1.2, u * 0.8);
@@ -794,6 +797,7 @@ function updateWorld(dt) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
     if (joy.on) { vx += joy.x; vy += joy.y; }
+    if (P.dead) { vx = 0; vy = 0; P.sit = false; P.moving = false; }
     if (passOut > 0) { vx = 0; vy = 0; passOut -= dt; if (passOut <= 0) { P.sleep = false; toast('You wake up, feeling rested'); } }
     else if (P.sit && P.couch) { // napping on the couch: day and night flip 3 times, then you pass out
       couchT += dt;
@@ -902,7 +906,7 @@ function drawSleeper() {
 }
 function drawWorld() {
   const sc = SC[scene]; sc.draw();
-  const ents = [{ y: P.y, f: () => { if (P.sleep) drawSleeper(); else drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); drawBubble(me.text, P.x, P.y - (S.name ? 66 : 48), me.t); } }];
+  const ents = [{ y: P.y, f: () => { if (P.dead) { ctx.save(); ctx.translate(P.x, P.y + 14); ctx.rotate(Math.PI / 2); drawBlob(ctx, 0, 0, P.r, Object.assign(meLook(), { t: 0, moving: false, look: 0, closed: true })); ctx.restore(); } else if (P.sleep) drawSleeper(); else drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); drawBubble(me.text, P.x, P.y - (S.name ? 66 : 48), me.t); } }];
   pukes.forEach(q => { if (q.s === scene) ents.push({ y: q.y - 20, f: () => { const a = Math.max(0, Math.min(1, (25 - q.t) / 5)); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#8fbf3a'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 22, 9, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#b6dd5c'; ctx.beginPath(); ctx.ellipse(q.x - 6, q.y - 2, 9, 4, 0, 0, 7); ctx.fill(); ctx.restore(); } }); });
   bots.forEach(b => { if (b.scene === scene) ents.push({ y: b.y, f: () => {
     drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look });
@@ -1644,5 +1648,6 @@ $('#secBuy').addEventListener('click', () => {
   save(); renderBoosts(); renderInv(); toast('Bought everything in the shop!');
 });
 $('#secNight').addEventListener('click', () => { isNight = !isNight; dayT = 0; secretRender(); });
+$('#secDie').addEventListener('click', () => { setPause(false); P.dead = true; P.sit = false; P.sleep = false; P.moving = false; toast('You lie down on the ground... press G to get up'); });
 $('#secSick').addEventListener('click', () => { S.sick = true; S.sickClock = 0; pukeT = 0; save(); toast('You feel sick... sleep in your bed to get better'); });
 $('#secRainbow').addEventListener('click', () => { S.dyes.rainbow = (S.dyes.rainbow || 0) + 1; save(); toast('Got a Rainbow Dye! Pour it in the fountain'); });
