@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, maxPayload: 1024 });
 const SCENES = new Set(['hub', 'forest', 'beach', 'arcade', 'stadium', '_game']); // _game = inside a minigame (hidden from the world)
-const EQ = { hat: ['pawn'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
+const EQ = { color: ["#55d68a", "#8d949e", "#c8cdd6", "#e6b422", "#e53935", "#3b82f6", "#ffd23f", "#ff9f43", "#8e5cf0", "#8b5a2b", "#ff6b9d", "#7b1e2e", "#14b8a6", "#4dd8ff", "#a3e635", "#f1f5f9", "#2b2f3a", "#ff0000", "#00c853", "#0000ff", "#00ffff", "#ff00ff", "#ffff00", "#000000", "#ffffff"], hat: ['pawn'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
 const players = new Map();
 let nextId = 1;
 

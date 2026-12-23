@@ -40,6 +40,10 @@
   .slot .n { color:#ffffff33; font-size:14px; }
   .chatbar { position:absolute; left:50%; bottom:16.7%; transform:translateX(-50%); width:62%; display:flex; gap:8px; background:#201c33ee; border:2px solid var(--edge); border-radius:12px; padding:8px; }
   .chatbar input { flex:1; font-size:16px; padding:6px 10px; border-radius:8px; border:2px solid var(--edge); background:#0e0c18; color:var(--ink); }
+  .swatches { display:flex; flex-wrap:wrap; gap:12px; padding:6px 4px 10px; }
+  .sw-c { width:54px; height:54px; border-radius:50%; border:4px solid #ffffff33; padding:0; }
+  .sw-c:hover { transform:scale(1.08); }
+  .sw-c.cur { border-color:var(--acc); box-shadow:0 0 0 3px #ffd23f66; }
   .help { font-size:12.5px; color:var(--dim); line-height:1.6; }
   kbd { background:#0e0c18; border:1px solid var(--edge); border-radius:4px; padding:0 5px; color:var(--ink); }
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#000d; border:2px solid var(--acc); color:var(--ink); padding:8px 16px; border-radius:20px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:30; max-width:90vw; text-align:center; }

@@ -24,10 +24,12 @@ const ITEMS = [
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. Rotates in weekly.', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
+const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Gold', '#e6b422'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
+const COLOR_HEX = COLORS.map(c => c[1]);
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
+S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
 const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1);
@@ -117,7 +119,7 @@ function renderModal() {
   const box = $('#modal .box');
   let h = '<div class="tabs">';
   if (atShop) h += `<button data-tab="upgrades" class="${modal === 'upgrades' ? 'cur' : ''}">Upgrades</button><button data-tab="buy" class="${modal === 'buy' ? 'cur' : ''}">Items</button><button data-tab="sell" class="${modal === 'sell' ? 'cur' : ''}">Sell</button>`;
-  h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><span class="sp"></span><b style="color:var(--acc)">${Math.floor(S.points).toLocaleString()} pts</b> <button data-close="1">Close (Q)</button></div>`;
+  h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${Math.floor(S.points).toLocaleString()} pts</b> <button data-close="1">Close (Q)</button></div>`;
   if (modal === 'buy' || modal === 'upgrades') {
     const kind = modal === 'upgrades' ? 'boost' : 'cos';
     const rows = ITEMS.filter(i => i.kind === kind && !S.owned[i.id]).map(i => {
@@ -130,6 +132,8 @@ function renderModal() {
   } else if (modal === 'sell') {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">Nothing to sell yet.</div>';
+  } else if (modal === 'colors') {
+    h += '<div class="empty" style="padding-bottom:6px">Pick a color for your blob. All colors are free!</div><div class="swatches">' + COLORS.map(c => { const cur = (S.color || COLORS[0][1]) === c[1]; return `<button class="sw-c ${cur ? 'cur' : ''}" data-color="${c[1] === COLORS[0][1] ? '' : c[1]}" style="background:${c[1]}" title="${c[0]}"></button>`; }).join('') + '</div>';
   } else {
     const cos = ITEMS.filter(i => i.kind === 'cos' && S.owned[i.id]);
     h += cos.length ? cos.map(i => {
@@ -143,6 +147,7 @@ $('#modal').addEventListener('click', e => {
   const d = e.target.dataset;
   if (e.target.id === 'modal' || d.close) return closeModal();
   if (d.tab) { modal = d.tab; }
+  if ('color' in d) { S.color = d.color || null; }
   if (d.buy) { const i = item(d.buy); if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
   if (d.eq) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
@@ -208,7 +213,7 @@ function drawBlob(c, x, y, r, o) {
       c.bezierCurveTo(r * 0.95, -r * 1.2, r * 1.7, r * 0.1, 0, r * 0.95);
     } else c.ellipse(0, 0, r * sq, r / sq * 0.95, 0, 0, 7);
   };
-  body(); c.fillStyle = o.skin === 'heart' ? '#ff4d79' : o.skin === 'brush' ? '#7a5cf0' : (o.col || '#55d68a'); c.fill();
+  body(); c.fillStyle = o.col || (o.skin === 'heart' ? '#ff4d79' : o.skin === 'brush' ? '#7a5cf0' : '#55d68a'); c.fill();
   c.lineWidth = 2; c.strokeStyle = '#0006'; c.stroke();
   c.save(); body(); c.clip();
   if (o.skin === 'brush') { // paint streaks
@@ -254,7 +259,7 @@ function drawBlob(c, x, y, r, o) {
   if (o.skin === 'brush') { c.save(); c.translate(r * 0.95, r * 0.1); c.rotate(0.6); c.fillStyle = '#c98b4b'; c.fillRect(-2, -r * 0.8, 4, r * 1.1); c.fillStyle = '#aaa'; c.fillRect(-3, r * 0.2, 6, r * 0.2); c.fillStyle = '#ff6b6b'; c.beginPath(); c.ellipse(0, r * 0.55, 4, r * 0.18, 0, 0, 7); c.fill(); c.restore(); }
   c.restore();
 }
-const meLook = () => ({ skin: S.eq.skin, hat: S.eq.hat, glasses: S.eq.glasses, shirt: S.eq.shirt, feet: isOn('boots') ? 'boots' : null });
+const meLook = () => ({ col: S.color || undefined, skin: S.eq.skin, hat: S.eq.hat, glasses: S.eq.glasses, shirt: S.eq.shirt, feet: isOn('boots') ? 'boots' : null });
 
 /* ---------------- World ---------------- */
 const P = { x: 480, y: 440, r: 16, t: 0, moving: false, look: 1, sit: false };
@@ -556,7 +561,7 @@ function drawWorld() {
   const sc = SC[scene]; sc.draw();
   const ents = [{ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); } }];
   remotes.forEach(r => ents.push({ y: r.y, f: () => {
-    drawBlob(ctx, r.x, r.y, P.r, { skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: REMOTE_COLS[[...String(r.id)].reduce((a, c) => a + c.charCodeAt(0), 0) % REMOTE_COLS.length], t: r.t, moving: r.moving, look: r.look });
+    drawBlob(ctx, r.x, r.y, P.r, { skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: r.eq.color, t: r.t, moving: r.moving, look: r.look });
     if (r.name) shadowTxt(r.name, r.x, r.y - 42, 13, '#fff'); // only players who typed a name get one
   } }));
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
@@ -578,7 +583,7 @@ const useRelay = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]r
 const RELAY = { urls: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], ns: 'idleexplorers-7f3a9c' };
 const myId = Math.random().toString(36).slice(2, 10);
 const peers = new Map(); // id -> last time we heard from them
-const EQV = { hat: ['pawn'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
+const EQV = { color: COLOR_HEX, hat: ['pawn'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
 let rws = null, relayTry = 0, relayBuf = new Uint8Array(0), relayTick = 0, relayReady = false;
 const enc = new TextEncoder(), dec = new TextDecoder();
 const mqStr = x => { const b = enc.encode(x); return [b.length >> 8, b.length & 255, ...b]; };
@@ -647,7 +652,7 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => ({ t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null }), name: S.name });
+const posMsg = () => ({ t: 'pos', scene: game ? '_game' : scene, x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color }), name: S.name });
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
   if (!ws || ws.readyState !== 1) return;
