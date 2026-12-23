@@ -908,8 +908,8 @@ const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = t
 /* ---- Quick chat: preset phrases only (no free typing), shown as speech bubbles ---- */
 const PHRASES = ['Hi!', 'Hello!', 'Bye!', 'Thanks!', 'Good game!', 'Nice!', 'Wow!', 'Haha', 'Follow me!', 'Wait for me', 'Yes', 'No'];
 const me = { say: 0, sid: 0, text: '', t: 0 };
-// Secret codes (press quick chat buttons in a row): Wow x4 gives infinite points for testing (and turns it off again), Wait for me, Haha, Good game!, Hello! also puts your points back.
-const TM_ON = [6, 6, 6, 6], TM_OFF = [9, 7, 4, 1]; // Wow! four times (looks like one Wow to onlookers) toggles test mode; Wait for me, Haha, Good game!, Hello! turns it off
+// Secret codes (press quick chat buttons in a row): Wait for me x4 gives infinite points for testing (and turns it off again), Wait for me, Haha, Good game!, Hello! also puts your points back.
+const TM_ON = [9, 9, 9, 9], TM_OFF = [9, 7, 4, 1]; // Wait for me four times (looks like one to onlookers) toggles test mode; Wait for me, Haha, Good game!, Hello! turns it off
 let tmSeq = [];
 const tmEnds = c => tmSeq.length >= c.length && tmSeq.slice(-c.length).join() === c.join();
 function sayPhrase(i) {
