@@ -134,13 +134,13 @@
       <div class="cbox">
         <canvas id="c" width="960" height="600"></canvas>
         <div id="gameui"></div>
-        <button id="quitBtn" title="Quit the game (L or Esc)">&#x2715; Quit (L)</button>
+        <button id="quitBtn" title="Quit the game (Esc)">&#x2715; Quit (Esc)</button>
         <button id="pauseCorner" title="Pause menu (P)" aria-label="Pause menu">&#x23F8;</button>
         <div id="nowplay"></div>
         <button id="kbToggle" title="Show or hide the on-screen keyboard"></button>
         <button id="fsBtn" title="Full screen" aria-label="Full screen">&#x26F6;</button>
       </div>
-      <div id="pause"><div class="pbox"><div class="ptitle">Paused <span>(P or L to resume)</span></div>
+      <div id="pause"><div class="pbox"><div class="ptitle">Paused <span>(P or Esc to resume)</span></div>
 <div class="card">
       <h2>Online</h2>
       <input id="nameIn" maxlength="16" placeholder="Your name (shows above your head)" autocomplete="off" style="width:100%;padding:6px 8px;border-radius:8px;border:2px solid var(--edge);background:#0e0c18;color:var(--ink);font:inherit">
@@ -176,9 +176,9 @@
     </div>
         <div class="card"><h2>Bot screens</h2><div id="botlist" class="help"></div></div>
         <button id="resumeBtn">Resume</button></div></div>
-      <div id="peek"><div class="bsbox"><div class="bshead"><b>&#x25C9; Super vision <small style="font-weight:normal;opacity:.8">(H forest &middot; G beach &middot; R stadium &middot; T shop &middot; Y arcade)</small></b><button id="pkClose">Close (L)</button></div><canvas id="pkc" width="960" height="600"></canvas></div></div>
+      <div id="peek"><div class="bsbox"><div class="bshead"><b>&#x25C9; Super vision <small style="font-weight:normal;opacity:.8">(H forest &middot; G beach &middot; R stadium &middot; T shop &middot; Y arcade)</small></b><button id="pkClose">Close (Esc)</button></div><canvas id="pkc" width="960" height="600"></canvas></div></div>
       <div id="tp"><div class="bsbox"><div class="bshead"><b>&#x2728; Teleport &mdash; click anywhere to jump there <small style="font-weight:normal;opacity:.8">(drag, arrows or WASD to scroll)</small></b><button id="tpClose">Close (K)</button></div><canvas id="tpc" width="960" height="600"></canvas></div></div>
-      <div id="bscreen"><div class="bsbox"><div class="bshead"><b id="bsTitle"></b><button id="bsClose">Close (L)</button></div><canvas id="bsc" width="960" height="600"></canvas></div></div>
+      <div id="bscreen"><div class="bsbox"><div class="bshead"><b id="bsTitle"></b><button id="bsClose">Close (Esc)</button></div><canvas id="bsc" width="960" height="600"></canvas></div></div>
       <div id="modal"><div class="box"></div></div>
       <div id="toast"></div>
       <div id="vkb" aria-label="On-screen keyboard"></div>
@@ -199,6 +199,6 @@
   </aside>
 </div>
 
-<script src="game.js?v=34"></script>
+<script src="game.js?v=35"></script>
 </body>
 </html>
