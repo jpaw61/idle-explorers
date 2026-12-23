@@ -22,7 +22,7 @@ const ITEMS = [
   { id: 'pawn',    name: 'Pawn Hat',           kind: 'cos', slot: 'hat',     cost: 80,  desc: 'A humble little piece.' },
   { id: 'heart',   name: 'Heart Skin',         kind: 'cos', slot: 'skin',    cost: 200, desc: 'Full of love.' },
   { id: 'brush',   name: 'Paintbrush Skin',    kind: 'cos', slot: 'skin',    cost: 200, desc: 'Splashy and colorful.' },
-  { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. Rotates in weekly.', limited: true },
+  { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. For sale for 10 seconds out of every 40!', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
 const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
@@ -37,7 +37,10 @@ S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
 const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1);
-function limitedLeft() { const c = 7 * 864e5, p = Date.now() % c; return p < 3 * 864e5 ? 3 * 864e5 - p : 0; }
+// Limited Time Shirt: starts unavailable for 30s after you join, then for sale for 10s, then off again, and repeats (40s cycle)
+const JOINED = Date.now(), LIM_OFF = 30000, LIM_ON = 10000;
+function limitedPhase() { const p = (Date.now() - JOINED) % (LIM_OFF + LIM_ON); return p < LIM_OFF ? { on: false, secs: Math.ceil((LIM_OFF - p) / 1000) } : { on: true, secs: Math.ceil((LIM_OFF + LIM_ON - p) / 1000) }; }
+function limitedLeft() { const l = limitedPhase(); return l.on ? l.secs : 0; }
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -120,6 +123,11 @@ renderInv();
 /* ---------------- Shop / wardrobe modal ---------------- */
 let modal = null, atShop = false;
 function openModal(tab, shop) { modal = tab; atShop = !!shop; renderModal(); $('#modal').classList.add('open'); }
+const limTagText = l => l.on ? 'LIMITED \u00B7 ' + l.secs + 's left!' : 'SOLD OUT \u00B7 back in ' + l.secs + 's';
+setInterval(() => { // keeps the limited-time countdown live without redrawing the menu
+  if (modal !== 'buy') return; const tag = $('#limTag'), b = document.querySelector('[data-buy="limited"]'); if (!tag || !b) return;
+  const l = limitedPhase(); tag.textContent = limTagText(l); b.disabled = !l.on || S.points < item('limited').cost;
+}, 250);
 function closeModal() { modal = null; $('#modal').classList.remove('open'); }
 function renderModal() {
   const box = $('#modal .box');
@@ -131,7 +139,7 @@ function renderModal() {
     const rows = ITEMS.filter(i => i.kind === kind && !S.owned[i.id]).map(i => {
       const gone = i.limited && !limitedLeft();
       let note = '';
-      if (i.limited) { const l = limitedLeft(); note = l ? ` <span class="tag">LIMITED · ${Math.ceil(l / 36e5)}h left</span>` : ' <span class="tag">SOLD OUT · back soon</span>'; }
+      if (i.limited) { const l = limitedPhase(); note = ` <span class="tag" id="limTag">${limTagText(l)}</span>`; }
       return `<div class="row"><div class="nm">${i.name}${note}<small>${i.desc}</small></div><button data-buy="${i.id}" ${gone || S.points < i.cost ? 'disabled' : ''}>${i.cost} pts</button></div>`;
     });
     if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
@@ -158,7 +166,7 @@ $('#modal').addEventListener('click', e => {
   if ('color' in d) { S.color = d.color || null; }
   if (d.xcol) { const e = EXCL.find(x => x[1] === d.xcol); if (e) { if (S.owned['col_' + e[1]]) S.color = e[1]; else toast('Buy the ' + e[0] + ' Upgrade in the Shop first'); } }
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
-  if (d.buy) { const i = item(d.buy); if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
+  if (d.buy) { const i = item(d.buy); if (i.limited && !limitedLeft()) toast('The Limited Time Shirt is sold out right now'); else if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
   if (d.eq) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
   save(); renderBoosts(); renderModal();
