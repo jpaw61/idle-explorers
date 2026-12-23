@@ -43,6 +43,7 @@ const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
 const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
+const fmtPts = n => S.tmBackup != null ? '\u221E' : Math.floor(n).toLocaleString(); // test mode shows an infinity sign
 const TREES_OK = h => ['hub', 'forest', 'beach'].includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
@@ -88,7 +89,7 @@ addEventListener('beforeunload', () => { economyTick(); save(); });
 
 /* ---------------- HUD ---------------- */
 function renderHud() {
-  $('#pts').textContent = Math.floor(S.points).toLocaleString();
+  $('#pts').textContent = fmtPts(S.points);
   $('#rate').textContent = '+' + rate().toFixed(1) + ' / sec while away or playing';
 }
 function renderBoosts() {
@@ -150,7 +151,7 @@ function renderModal() {
   if (modal === 'place') h += `<b style="font-size:18px">\uD83D\uDECB\uFE0F Place furniture</b><span class="sp"></span><button data-close="1">Close (Q)</button></div>`;
   else if (modal === 'house') h += `<b style="font-size:18px">\uD83C\uDFE0 Build a house?</b><span class="sp"></span><button data-close="1">Not now</button></div>`;
   else if (modal === 'dye') h += `<b style="font-size:18px">\u26F2 The Fountain</b><span class="sp"></span><button data-close="1">Close (Q)</button></div>`;
-  else h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${Math.floor(S.points).toLocaleString()} pts</b> <button data-close="1">Close (Q)</button></div>`;
+  else h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${fmtPts(S.points)} pts</b> <button data-close="1">Close (Q)</button></div>`;
   if (modal === 'buy' || modal === 'upgrades') {
     const kind = modal === 'upgrades' ? 'boost' : 'cos';
     const rows = ITEMS.filter(i => i.kind === kind && !S.owned[i.id]).map(i => {
@@ -854,7 +855,7 @@ function drawMap() {
   const c = MAP[scene] || MAP.beach; const bob = Math.sin(tNow * 4) * 4;
   drawBlob(ctx, c.x, c.y - 4 + bob, 20, Object.assign(meLook(), { t: tNow, look: 1 }));
   txt('You are here', c.x, c.y - 52, 13, '#a02020');
-  txt('AFK points: ' + Math.floor(S.points).toLocaleString() + '  (+' + rate().toFixed(0) + '/sec)', 480, 520, 18, '#3a2408'); txt('Click an explored area to travel there', 480, 497, 13, '#7a5a2a'); txt('Z, F, Q or Esc to close', 480, 550, 13, '#7a5a2a');
+  txt('AFK points: ' + fmtPts(S.points) + '  (+' + rate().toFixed(0) + '/sec)', 480, 520, 18, '#3a2408'); txt('Click an explored area to travel there', 480, 497, 13, '#7a5a2a'); txt('Z, F, Q or Esc to close', 480, 550, 13, '#7a5a2a');
 }
 function drawArrows(sc) {
   for (const a of sc.arrows || []) {
@@ -907,14 +908,14 @@ const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = t
 /* ---- Quick chat: preset phrases only (no free typing), shown as speech bubbles ---- */
 const PHRASES = ['Hi!', 'Hello!', 'Bye!', 'Thanks!', 'Good game!', 'Nice!', 'Wow!', 'Haha', 'Follow me!', 'Wait for me', 'Yes', 'No'];
 const me = { say: 0, sid: 0, text: '', t: 0 };
-// Secret codes (press the quick chat buttons in a row). Code 1 sets your points to 1 million for testing, code 2 puts back what you had.
+// Secret codes (press the quick chat buttons in a row). Code 1 gives you infinite points for testing, code 2 puts back what you had.
 const TM_ON = [0, 1, 3, 9, 6], TM_OFF = [9, 7, 4, 1]; // Hi!, Hello!, Thanks!, Wait for me, Wow!  /  Wait for me, Haha, Good game!, Hello!
 let tmSeq = [];
 const tmEnds = c => tmSeq.length >= c.length && tmSeq.slice(-c.length).join() === c.join();
 function sayPhrase(i) {
   me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5;
   tmSeq.push(i); tmSeq = tmSeq.slice(-8);
-  if (tmEnds(TM_ON)) { tmSeq = []; if (S.tmBackup == null) S.tmBackup = S.points; S.points = 1e6; save(); toast('Test mode: you have 1,000,000 points'); }
+  if (tmEnds(TM_ON)) { tmSeq = []; if (S.tmBackup == null) S.tmBackup = S.points; S.points = 1e15; save(); toast('Test mode: infinite points!'); }
   else if (tmEnds(TM_OFF)) { tmSeq = []; if (S.tmBackup != null) { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } }
 }
 function applySay(r, say, sid, isNew) { // show a bubble when a remote player's counter changes
