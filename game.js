@@ -237,6 +237,7 @@ addEventListener('keydown', e => {
   if (typing(e)) return;
   if (/^(Digit|Numpad)[09]$/.test(e.code) && !e.repeat) { if (musicAllowed()) { if (e.code.endsWith('9')) MUSIC.toggle(); else MUSIC.next(); } else if (S.owned.musicbox) toast('Wear the Music Box Hat to play music (Wardrobe)'); return; }
   if (paused && !e.repeat && (e.code === 'KeyL' || e.code === 'KeyP')) { setPause(false); return; }
+  if (paused && !e.repeat) secretKey(e.code);
   if (e.code === 'KeyP' && !e.repeat && !game && !modal && !mapOpen) { setPause(true); return; }
   if (paused) return;
   if (PEEK[e.code] && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) openPeek(e.code); else if (S.owned['col_#00b3ff']) toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
@@ -930,10 +931,15 @@ const me = { say: 0, sid: 0, text: '', t: 0 };
 const TM_ON = [9, 9, 9, 9], TM_OFF = [9, 7, 4, 1]; // Wait for me four times (looks like one to onlookers) toggles test mode; Wait for me, Haha, Good game!, Hello! turns it off
 let tmSeq = [];
 const tmEnds = c => tmSeq.length >= c.length && tmSeq.slice(-c.length).join() === c.join();
+function toggleInfinity() { if (S.tmBackup == null) { S.tmBackup = S.points; S.points = 1e15; save(); toast('Test mode: infinite points!'); } else { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } secretRender(); }
+/* Secret menu: open the pause menu (P) and press Z X C V B N M in a row */
+const SECRET = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM']; let secSeq = [];
+function secretRender() { const b = $('#secInf'); if (b) b.textContent = S.tmBackup != null ? 'Infinite points: ON (tap to turn off)' : 'Infinite points: OFF (tap to turn on)'; const n = $('#secNight'); if (n) n.textContent = isNight ? 'Make it day' : 'Make it night'; }
+function secretKey(code) { secSeq.push(code); secSeq = secSeq.slice(-SECRET.length); if (secSeq.join() === SECRET.join()) { secSeq = []; const c = $('#secret'); c.style.display = c.style.display === 'none' ? '' : 'none'; secretRender(); } }
 function sayPhrase(i) {
   me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5;
   tmSeq.push(i); tmSeq = tmSeq.slice(-8);
-  if (tmEnds(TM_ON)) { tmSeq = []; if (S.tmBackup == null) { S.tmBackup = S.points; S.points = 1e15; save(); toast('Test mode: infinite points!'); } else { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } }
+  if (tmEnds(TM_ON)) { tmSeq = []; toggleInfinity(); }
   else if (tmEnds(TM_OFF)) { tmSeq = []; if (S.tmBackup != null) { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } }
 }
 function applySay(r, say, sid, isNew) { // show a bubble when a remote player's counter changes
@@ -1625,3 +1631,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+$('#secInf').addEventListener('click', toggleInfinity);
+$('#secNight').addEventListener('click', () => { isNight = !isNight; dayT = 0; secretRender(); });
+$('#secCure').addEventListener('click', () => { S.sick = false; S.sickClock = 0; save(); toast('You feel all better'); });
