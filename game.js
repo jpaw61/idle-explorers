@@ -52,7 +52,7 @@ const fmtPts = n => S.tmBackup != null ? '\u221E' : Math.floor(n).toLocaleString
 const TREES_OK = h => ['hub', 'forest', 'beach'].includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.brush = true; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
+S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
 S.fl = S.fl.filter(f => f && typeof f.id === 'string' && (f.pos == null || Array.isArray(f.pos))).slice(0, 200); const furnCount = id => S.fl.filter(f => f.id === id).length; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -169,7 +169,7 @@ function renderModal() {
     if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'items') {
-    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + (S.owned.phone ? '' : `<div class="row"><div class="nm">\uD83D\uDCF1 Phone<small>Online shopping! Press O anywhere to open the shop.</small></div><button data-phonebuy="1" ${S.points < PHONE_COST ? 'disabled' : ''}>${PHONE_COST.toLocaleString()} pts</button></div>`) + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.brush ? ' <span class="tag">owned</span>' : ''}<small>A brush that scrubs the dye out of the fountain, back to clear blue. Buy it once and use it as many times as you like.</small></div><button data-cleanbuy="1" ${S.owned.brush || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.brush ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
+    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + (S.owned.phone ? '' : `<div class="row"><div class="nm">\uD83D\uDCF1 Phone<small>Online shopping! Press O anywhere to open the shop.</small></div><button data-phonebuy="1" ${S.points < PHONE_COST ? 'disabled' : ''}>${PHONE_COST.toLocaleString()} pts</button></div>`) + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.cleaner ? ' <span class="tag">' + (S.brushDirty ? 'dirty - wash it!' : 'owned') + '</span>' : ''}<small>Scrubs the dye out of the fountain, back to clear blue. It only works once, then it is dirty: wash it in the washing machine (house) to use it again.</small></div><button data-cleanbuy="1" ${S.owned.cleaner || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.cleaner ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
     h += '<div class="empty" style="padding:12px 0 6px"><b style="color:var(--acc)">Sleeping</b> \u2014 press B anywhere to climb into your sleeping bag (needs a stuffed animal)</div>' + SLEEP.map(x => {
       const own = !!S.owned[x[0]], sel = S.plush === x[0];
       const btn = own ? (x[2] ? `<button data-plush="${x[0]}" ${sel ? 'disabled' : ''}>${sel ? 'Cuddling' : 'Cuddle this'}</button>` : '<button disabled>Owned</button>') : `<button data-sbuy="${x[0]}" ${S.points < x[3] ? 'disabled' : ''}>${x[3]} pts</button>`;
@@ -184,7 +184,7 @@ function renderModal() {
     h += `<div class="empty" style="padding-bottom:6px">${S.house ? 'Your house starts empty. Buy furniture here (as many as you like), then press X inside your house to place it anywhere you want.' : 'Build a house first (buy the Axe in the Items tab, chop a few trees together and say yes to building). Furniture you buy now will be waiting. Press X inside the house to place it.'}</div>` + FURN.map(f => `<div class="row"><div class="nm">${f[2]} ${f[1]}${furnCount(f[0]) ? ' <span class="tag">you have ' + furnCount(f[0]) + '</span>' : ''}<small>${f[4]}</small></div><button data-fbuy="${f[0]}" ${S.points < f[3] ? 'disabled' : ''}>${f[3]} pts</button></div>`).join('');
   } else if (modal === 'dye') {
     const mine = DYES.concat([RAINBOW]).filter(d => S.dyes[d[0]] > 0);
-    h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Needs the Cleaning Brush${S.owned.brush ? ' (you have it, use it as often as you like)' : ' (buy it in the Items tab)'}.</small></div><button data-dyeclear="1" ${S.owned.brush ? '' : 'disabled'}>Clean</button></div>` : '');
+    h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Needs a clean Cleaning Brush${S.owned.cleaner ? (S.brushDirty ? ' (yours is dirty: wash it in the washing machine)' : ' (you have it; it gets dirty after one use)') : ' (buy it in the Items tab)'}.</small></div><button data-dyeclear="1" ${S.owned.cleaner && !S.brushDirty ? '' : 'disabled'}>Clean</button></div>` : '');
   } else if (modal === 'sell') {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">Nothing to sell yet.</div>';
@@ -195,7 +195,8 @@ function renderModal() {
     const cos = ITEMS.filter(i => i.kind === 'cos' && S.owned[i.id]);
     h += cos.length ? cos.map(i => {
       const eq = S.eq[i.slot] === i.id;
-      return `<div class="row"><div class="nm">${i.name}<small>${i.slot}</small></div><button data-eq="${i.id}">${eq ? 'Unequip' : 'Equip'}</button></div>`;
+      const dirty = !!S.dirty[i.id];
+      return `<div class="row"><div class="nm">${i.name}${dirty ? ' <span class="tag">dirty</span>' : ''}<small>${dirty ? 'Wash it in the washing machine first' : i.slot}</small></div><button data-eq="${i.id}" ${dirty ? 'disabled' : ''}>${eq ? 'Unequip' : 'Equip'}</button></div>`;
     }).join('') : '<div class="empty">No cosmetics yet. Visit the shop!</div>';
   }
   box.innerHTML = h;
@@ -217,12 +218,12 @@ $('#modal').addEventListener('click', e => {
   if (d.fplace != null && S.fl[+d.fplace] && (scene === 'house' || scene === 'house2')) { closeModal(); startPlacing(+d.fplace); return; }
   if (d.fstore != null && S.fl[+d.fstore]) { S.fl[+d.fstore].pos = null; toast('Put away'); }
   if (d.housebuild) { const st = houseOffer; if (!S.house && st && st.s === scene && S.points >= HOUSE_COST) { S.points -= HOUSE_COST; S.house = { s: st.s, x: st.x, y: st.y }; const T = TREES[st.s]; T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(st.s)[i] = true; }); toast('Your house is built! Walk to the door and press Q'); } save(); renderBoosts(); return closeModal(); }
-  if (d.cleanbuy && !S.owned.brush && S.points >= CLEAN_COST) { S.points -= CLEAN_COST; S.owned.brush = true; toast('Bought the Cleaning Brush'); }
-  if (d.dyeclear) { if (S.owned.brush && S.fountain) { S.fountain = null; toast('The fountain water is clean again'); } else if (S.fountain) toast('You need the Cleaning Brush (shop > Items)'); }
+  if (d.cleanbuy && !S.owned.cleaner && S.points >= CLEAN_COST) { S.points -= CLEAN_COST; S.owned.cleaner = true; S.brushDirty = false; toast('Bought the Cleaning Brush'); }
+  if (d.dyeclear) { if (S.owned.cleaner && !S.brushDirty && S.fountain) { S.fountain = null; S.brushDirty = true; toast('The water is clean! But the brush is dirty now. Wash it in the washing machine'); } else if (S.fountain) toast(S.owned.cleaner ? 'The brush is dirty. Wash it in the washing machine' : 'You need the Cleaning Brush (shop > Items)'); }
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
   if (d.buy) { const i = item(d.buy); if (i.limited && !limitedLeft()) toast('The Limited Time Shirt is sold out right now'); else if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
-  if (d.eq) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
+  if (d.eq && !S.dirty[d.eq]) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
   save(); renderBoosts(); renderModal();
 });
 $('#wardrobeBtn').addEventListener('click', () => { if (!game) { setPause(false); openModal('wardrobe', false); } });
@@ -597,7 +598,7 @@ setInterval(() => {
 function bedSleep(cx, cy) {
   if (P.sleep) { P.sleep = false; toast('You get out of bed'); return; }
   if (S.sick) { S.sick = false; S.sickClock = 0; toast('You slept in your bed and feel all better!'); }
-  couchN = 0; // a proper sleep in the bed takes away the couch tiredness
+  restWasher(); couchN = 0; // a proper sleep in the bed takes away the couch tiredness
   P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; dayT = 0; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
 }
 const HOUSE_STAIRS = [790, 100, 140, 150];
@@ -651,7 +652,7 @@ function houseInter(up) {
     const base = { x: o.cx, y: o.cy, r: Math.max(o.d.w, o.d.h) / 2 + 50 };
     if (o.id === 'couch') a.push(Object.assign(base, { label: 'Sit on the couch', sit: [o.cx, o.cy], couch: true }));
     else if (o.id === 'tv') a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } }));
-    else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() { toast('Your clothes are fresh and clean!'); } }));
+    else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() { const n = Object.keys(S.dirty).length + (S.brushDirty ? 1 : 0); if (!n) toast('Nothing to wash right now'); else if (S.washerUsed) toast('The washing machine already ran. Go to sleep first!'); else { S.dirty = {}; S.brushDirty = false; S.washerUsed = true; save(); toast('Washed! Your clothes' + ' and the brush are clean. The washer rests until you sleep'); } } }));
     else if (o.id === 'piggy') a.push(Object.assign(base, { label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } }));
     else if (o.id === 'bed') a.push(Object.assign(base, { label: P.sleep ? 'Get out of bed' : 'Sleep in the bed', act() { bedSleep(o.cx, o.cy); } }));
   });
@@ -792,7 +793,11 @@ const SC = {
 
 const pukes = []; let pukeT = 0;
 let passOut = 0, couchT = 0, couchN = 0, dayT = 0; // dayT: seconds into the current day or night (each lasts 3 minutes)
+let lastNight = false;
+function newDay() { const worn = ['hat', 'glasses', 'shirt', 'skin'].filter(sl => S.eq[sl]); if (!worn.length) return; worn.forEach(sl => { S.dirty[S.eq[sl]] = true; S.eq[sl] = null; }); save(); toast('A new day! Your clothes got dirty and came off. Wash them in the washing machine'); }
+const restWasher = () => { S.washerUsed = false; };
 function updateWorld(dt) {
+  if (lastNight && !isNight) newDay(); lastNight = isNight;
   tNow += dt; P.t += dt; portalCd -= dt; if (mapOpen) return;
   // sickness: after 10 game days (1 hour of play) you get sick and throw up once a game day (6 min) until you sleep in your bed
   S.sickClock = (+S.sickClock || 0) + dt;
@@ -809,7 +814,7 @@ function updateWorld(dt) {
     if (passOut > 0) { vx = 0; vy = 0; passOut -= dt; if (passOut <= 0) { P.sleep = false; toast('You wake up, feeling rested'); } }
     else if (P.sit && P.couch) { // napping on the couch: day and night flip 3 times, then you pass out
       couchT += dt;
-      if (couchT >= 4) { couchT = 0; couchN++; isNight = !isNight; dayT = 0; if (couchN >= 3) { couchN = 0; P.sit = false; P.couch = false; P.sleep = true; P.moving = false; passOut = 7; toast('You are SO tired... you fall fast asleep on the floor! Zzz'); } else toast((isNight ? 'Zzz... night falls' : 'Zzz... morning') + ' \u2014 getting tired (' + couchN + '/3)'); }
+      if (couchT >= 4) { couchT = 0; couchN++; isNight = !isNight; dayT = 0; if (couchN >= 3) { couchN = 0; restWasher(); P.sit = false; P.couch = false; P.sleep = true; P.moving = false; passOut = 7; toast('You are SO tired... you fall fast asleep on the floor! Zzz'); } else toast((isNight ? 'Zzz... night falls' : 'Zzz... morning') + ' \u2014 getting tired (' + couchN + '/3)'); }
     }
     if (vx || vy) { P.sit = false; P.sleep = false; P.couch = false; }
     P.moving = !!(vx || vy) && !P.sit && !P.sleep;
@@ -1321,7 +1326,7 @@ function toggleSleep() {
   if (!S.owned.sleepbag) return toast('You need a Sleeping Bag (shop > Items)');
   const pl = plushes(); if (!pl.length) return toast('You need a stuffed animal to sleep (shop > Items)');
   if (!pl.some(x => x[0] === S.plush)) S.plush = pl[0][0];
-  P.sleep = true; P.sit = false; P.moving = false; isNight = !isNight; dayT = 0; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
+  restWasher(); P.sleep = true; P.sit = false; P.moving = false; isNight = !isNight; dayT = 0; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
 }
 function drawNight(dt) {
   nightLevel += ((isNight ? 1 : 0) - nightLevel) * Math.min(1, dt * 1.6); if (nightLevel < 0.01) return;
@@ -1662,7 +1667,7 @@ requestAnimationFrame(frame);
 $('#secInf').addEventListener('click', toggleInfinity);
 $('#secBuy').addEventListener('click', () => {
   ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
-  S.owned.axe = S.owned.brush = S.owned.phone = true; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
+  S.owned.axe = S.owned.cleaner = S.owned.phone = true; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
   save(); renderBoosts(); renderInv(); toast('Bought everything in the shop!');
 });
 $('#secNight').addEventListener('click', () => { isNight = !isNight; dayT = 0; secretRender(); });
