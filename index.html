@@ -10,7 +10,7 @@
   body { margin:0; background:var(--bg); color:var(--ink); font-family: "Trebuchet MS", system-ui, sans-serif; min-height:100vh; display:flex; flex-direction:column; align-items:center; }
   h1 { margin:14px 0 2px; font-size:26px; letter-spacing:1px; color:var(--acc); text-shadow:0 3px 0 #000a; }
   .sub { color:var(--dim); font-size:13px; margin-bottom:10px; }
-  .layout { display:flex; gap:12px; width:min(1280px, 98vw); align-items:flex-start; justify-content:center; flex-wrap:wrap; }
+  .layout { display:flex; gap:12px; width:min(1560px, 98vw); align-items:flex-start; justify-content:center; flex-wrap:wrap; }
   .stage { position:relative; flex:1 1 640px; max-width:960px; }
   canvas { width:100%; height:auto; display:block; background:#000; border:3px solid var(--edge); border-radius:10px; image-rendering:pixelated; }
   #gameui { position:absolute; inset:0; display:none; align-items:center; justify-content:center; pointer-events:none; }
@@ -19,6 +19,9 @@
   .sr h3 { margin:0 0 6px; color:var(--acc); }
   .sr p { margin:4px 0 10px; color:var(--dim); font-size:14px; }
   .sr input { font-size:18px; padding:8px 10px; border-radius:8px; border:2px solid var(--edge); background:#0e0c18; color:var(--ink); width:100%; margin-bottom:10px; }
+  aside.left { order:0; flex:0 0 230px; }
+  .stage { order:1; }
+  aside.right { order:2; }
   aside { flex:0 0 250px; display:flex; flex-direction:column; gap:10px; }
   .card { background:var(--panel); border:2px solid var(--edge); border-radius:10px; padding:12px; }
   .card h2 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:1.5px; color:var(--dim); }
@@ -67,28 +70,7 @@
 <div class="sub">Points keep rolling in even while this tab is closed.</div>
 
 <div class="layout">
-  <div class="stage">
-    <canvas id="c" width="960" height="600"></canvas>
-    <div id="gameui"></div>
-  </div>
-  <aside>
-    <div class="card ptsrow">
-      <div id="inv" class="slots"></div>
-      <div>
-        <h2>AFK Points</h2>
-        <div id="pts">0</div>
-        <div id="rate"></div>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Online</h2>
-      <input id="nameIn" maxlength="16" placeholder="Your name (shows above your head)" autocomplete="off" style="width:100%;padding:6px 8px;border-radius:8px;border:2px solid var(--edge);background:#0e0c18;color:var(--ink);font:inherit">
-      <div id="net" class="help" style="margin-top:6px">Connecting...</div>
-    </div>
-    <div class="card">
-      <h2>Boosts (toggle anytime)</h2>
-      <div id="boosts"></div>
-    </div>
+  <aside class="left">
     <div class="card">
       <h2>Quick chat</h2>
       <div id="quickchat" class="qc"></div>
@@ -107,6 +89,29 @@
       Shop is straight up from the plaza. Arcade is east, Stadium is west, paths in the south lead to the Forest and Beach.
       <div style="margin-top:10px;display:flex;gap:8px"><button id="botBtn" style="flex:1">Spawn a bot</button><button id="botClr">Clear</button></div>
       <div style="margin-top:4px;font-size:11.5px">Bots are fake players that only you can see.</div>
+    </div>
+  </aside>
+  <div class="stage">
+    <canvas id="c" width="960" height="600"></canvas>
+    <div id="gameui"></div>
+  </div>
+    <aside class="right">
+    <div class="card ptsrow">
+      <div id="inv" class="slots"></div>
+      <div>
+        <h2>AFK Points</h2>
+        <div id="pts">0</div>
+        <div id="rate"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Online</h2>
+      <input id="nameIn" maxlength="16" placeholder="Your name (shows above your head)" autocomplete="off" style="width:100%;padding:6px 8px;border-radius:8px;border:2px solid var(--edge);background:#0e0c18;color:var(--ink);font:inherit">
+      <div id="net" class="help" style="margin-top:6px">Connecting...</div>
+    </div>
+    <div class="card">
+      <h2>Boosts (toggle anytime)</h2>
+      <div id="boosts"></div>
     </div>
   </aside>
 </div>
