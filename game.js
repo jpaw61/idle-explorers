@@ -1927,19 +1927,25 @@ $('#secInf').addEventListener('click', toggleInfinity);
 /* secret menu: make your own buff (points per second) that shows up in the shop */
 const cbEl = document.createElement('div');
 cbEl.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:1000;background:#1b1730;border:3px solid #7a5cff;border-radius:18px;padding:18px 22px;text-align:center;color:#fff;font:600 18px sans-serif;box-shadow:0 8px 30px #000a;max-width:90vw;display:none';
-cbEl.innerHTML = 'How many AFK points per second do you want to earn with this buff?<br><input id="cbIn" type="number" min="0.1" step="any" placeholder="e.g. 50" style="margin:12px 0;padding:8px 10px;border-radius:10px;border:2px solid #7a5cff;background:#0e0c18;color:#fff;font-size:18px;width:150px;text-align:center"><br><button id="cbOk" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#2f8a4a;color:#fff;font:700 16px sans-serif;cursor:pointer">Add buff (Enter)</button> <button id="cbNo" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#3a2f78;color:#fff;font:700 16px sans-serif;cursor:pointer">Cancel</button>';
+cbEl.innerHTML = 'How many AFK points per second do you want to earn with this buff?<br><input id="cbIn" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 50" style="margin:12px 0 4px;padding:8px 10px;border-radius:10px;border:2px solid #7a5cff;background:#0e0c18;color:#fff;font-size:18px;width:150px;text-align:center"><br><div id="cbErr" style="min-height:24px;margin-bottom:6px;color:#ff8a8a;font-size:16px"></div><button id="cbOk" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#2f8a4a;color:#fff;font:700 16px sans-serif;cursor:pointer">Add buff (Enter)</button> <button id="cbNo" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#3a2f78;color:#fff;font:700 16px sans-serif;cursor:pointer">Cancel</button>';
 document.body.appendChild(cbEl);
 const cbClose = () => { cbEl.style.display = 'none'; };
+const cbErr = t => { $('#cbErr').textContent = t || ''; };
 function cbAdd() {
-  const v = Math.round(parseFloat($('#cbIn').value) * 10) / 10;
-  if (!(v >= 0.1) || v > 1e9) { toast('Type a number, like 50'); return; }
+  const raw = $('#cbIn').value.trim().replace(/,/g, '');
+  if (!raw) { cbErr('Type a number first.'); return; }
+  if (!/^\d*\.?\d+$/.test(raw)) { cbErr(/[a-z]/i.test(raw) ? 'What do you mean by text? Type a number, like 50.' : 'That is not a number. Try something like 50.'); return; }
+  const v = Math.round(parseFloat(raw) * 10) / 10;
+  if (v > 1e9) { cbErr('Unable to: that is too much! The most is 1,000,000,000.'); return; }
+  if (!(v >= 0.1)) { cbErr('Unable to: that is too small. The least is 0.1.'); return; }
   if (S.custom.length >= 30) { toast('That is plenty of custom buffs (max 30). Delete one first'); return; }
   let n = 1; while (S.custom.some(c => c.id === 'cb' + n)) n++;
   S.custom.push({ id: 'cb' + n, amt: v }); save(); cbClose(); toast('Custom buff added to the shop (Items > Upgrades): +' + fmtAmt(v) + '/sec');
 }
 $('#cbOk').addEventListener('click', cbAdd); $('#cbNo').addEventListener('click', cbClose);
+$('#cbIn').addEventListener('input', () => cbErr(''));
 $('#cbIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') cbAdd(); else if (e.key === 'Escape') cbClose(); });
-$('#secBuff').addEventListener('click', () => { cbEl.style.display = 'block'; $('#cbIn').value = ''; $('#cbIn').focus(); });
+$('#secBuff').addEventListener('click', () => { cbEl.style.display = 'block'; cbErr(''); $('#cbIn').value = ''; $('#cbIn').focus(); });
 $('#secBuy').addEventListener('click', () => {
   ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
   S.owned.axe = S.owned.cleaner = S.owned.phone = true; WEAPONS.forEach(w => { S.owned['w_' + w[0]] = true; }); if (!S.weapon) S.weapon = 'sword'; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
