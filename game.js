@@ -52,7 +52,7 @@ const fmtPts = n => S.tmBackup != null ? '\u221E' : Math.floor(n).toLocaleString
 const TREES_OK = h => ['hub', 'forest', 'beach'].includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
-S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
+S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; S.cleanDays = S.cleanDays && typeof S.cleanDays === 'object' ? S.cleanDays : {}; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
 S.fl = S.fl.filter(f => f && typeof f.id === 'string' && (f.pos == null || Array.isArray(f.pos))).slice(0, 200); const furnCount = id => S.fl.filter(f => f.id === id).length; S.fountain = DYES.some(d => d[2] === S.fountain) ? S.fountain : null;
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -196,7 +196,7 @@ function renderModal() {
     h += cos.length ? cos.map(i => {
       const eq = S.eq[i.slot] === i.id;
       const dirty = !!S.dirty[i.id];
-      return `<div class="row"><div class="nm">${i.name}${dirty ? ' <span class="tag">dirty</span>' : ''}<small>${dirty ? 'Wash it in the washing machine first' : i.slot}</small></div><button data-eq="${i.id}" ${dirty ? 'disabled' : ''}>${eq ? 'Unequip' : 'Equip'}</button></div>`;
+      return `<div class="row"><div class="nm">${i.name}${dirty ? ' <span class="tag">dirty</span>' : ''}<small>${dirty ? 'Wash it in the washing machine first' : i.slot + ((S.cleanDays[i.id] || 1) > 1 ? ' \u00B7 clean for ' + S.cleanDays[i.id] + ' days' : '')}</small></div><button data-eq="${i.id}" ${dirty ? 'disabled' : ''}>${eq ? 'Unequip' : 'Equip'}</button></div>`;
     }).join('') : '<div class="empty">No cosmetics yet. Visit the shop!</div>';
   }
   box.innerHTML = h;
@@ -659,9 +659,10 @@ function houseInter(up) {
     if (o.id === 'couch') a.push(Object.assign(base, { label: 'Sit on the couch', sit: [o.cx, o.cy], couch: true }));
     else if (o.id === 'tv') a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } }));
     else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() {
-        const nc = Object.keys(S.dirty).length; if (!nc && !S.brushDirty) { toast('Nothing to wash right now'); return; }
-        const msg = []; if (S.brushDirty) { S.brushDirty = false; S.brushColor = null; msg.push('The Cleaning Brush is clean again!'); } // the brush can be washed as often as you like
-        if (nc) { if (S.washerUsed) msg.push('Your clothes have to wait: the washer only does clothes once until you sleep'); else { S.dirty = {}; S.washerUsed = true; msg.push('Your clothes are clean!'); } }
+        const cl = ITEMS.filter(x => x.kind === 'cos' && S.owned[x.id]); if (!cl.length && !S.brushDirty) { toast('Nothing to wash right now'); return; }
+        let best = 0; cl.forEach(x => { if (S.dirty[x.id]) { delete S.dirty[x.id]; S.cleanDays[x.id] = 1; } else S.cleanDays[x.id] = Math.min(9, (S.cleanDays[x.id] == null ? 0 : S.cleanDays[x.id]) + 1); best = Math.max(best, S.cleanDays[x.id]); });
+        const msg = []; if (S.brushDirty) { S.brushDirty = false; S.brushColor = null; msg.push('The Cleaning Brush is clean again!'); }
+        if (cl.length) msg.push('Clothes washed! Wash more to stay clean longer (now up to ' + best + ' day' + (best === 1 ? '' : 's') + ')');
         save(); toast(msg.join(' '));
       } }));
     else if (o.id === 'piggy') a.push(Object.assign(base, { label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } }));
@@ -805,7 +806,10 @@ const SC = {
 const pukes = []; let pukeT = 0;
 let passOut = 0, couchT = 0, couchN = 0, dayT = 0; // dayT: seconds into the current day or night (each lasts 3 minutes)
 let lastNight = false;
-function newDay() { const worn = ['hat', 'glasses', 'shirt', 'skin'].filter(sl => S.eq[sl]); if (!worn.length) return; worn.forEach(sl => { S.dirty[S.eq[sl]] = true; S.eq[sl] = null; }); save(); toast('A new day! Your clothes got dirty and came off. Wash them in the washing machine'); }
+function newDay() { // worn clothes use up one clean day; at zero they get dirty and come off
+  const worn = ['hat', 'glasses', 'shirt', 'skin'].filter(sl => S.eq[sl]); if (!worn.length) return; let dirtied = 0, left = 99;
+  worn.forEach(sl => { const id = S.eq[sl], days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; S.eq[sl] = null; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
+  save(); toast(dirtied ? 'A new day! Some clothes got dirty and came off. Wash them in the washing machine' : 'A new day! Your clothes are still clean for ' + left + ' more day' + (left === 1 ? '' : 's')); }
 const restWasher = () => { S.washerUsed = false; };
 function updateWorld(dt) {
   if (lastNight && !isNight) newDay(); lastNight = isNight;
