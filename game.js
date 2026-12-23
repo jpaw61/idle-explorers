@@ -585,6 +585,7 @@ setInterval(() => {
 }, 400);
 function bedSleep(cx, cy) {
   if (P.sleep) { P.sleep = false; toast('You get out of bed'); return; }
+  couchN = 0; // a proper sleep in the bed takes away the couch tiredness
   P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; isNight = !isNight; toast(isNight ? 'Zzz... night falls' : 'Zzz... good morning!');
 }
 const HOUSE_STAIRS = [790, 100, 140, 150];
@@ -633,7 +634,7 @@ function houseInter(up) {
   const a = [{ x: 860, y: 275, r: 70, label: up ? 'Go downstairs' : 'Go upstairs', act() { goto(up ? 'house' : 'house2', 860, 280); } }];
   placedIn(up ? 'house2' : 'house').forEach(o => {
     const base = { x: o.cx, y: o.cy, r: Math.max(o.d.w, o.d.h) / 2 + 50 };
-    if (o.id === 'couch') a.push(Object.assign(base, { label: 'Sit on the couch', sit: [o.cx, o.cy] }));
+    if (o.id === 'couch') a.push(Object.assign(base, { label: 'Sit on the couch', sit: [o.cx, o.cy], couch: true }));
     else if (o.id === 'tv') a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } }));
     else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() { toast('Your clothes are fresh and clean!'); } }));
     else if (o.id === 'piggy') a.push(Object.assign(base, { label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } }));
@@ -774,6 +775,7 @@ const SC = {
   },
 };
 
+let passOut = 0, couchT = 0, couchN = 0;
 function updateWorld(dt) {
   tNow += dt; P.t += dt; portalCd -= dt; if (mapOpen) return;
   const sc = SC[scene];
@@ -781,7 +783,12 @@ function updateWorld(dt) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
     if (joy.on) { vx += joy.x; vy += joy.y; }
-    if (vx || vy) { P.sit = false; P.sleep = false; }
+    if (passOut > 0) { vx = 0; vy = 0; passOut -= dt; if (passOut <= 0) { P.sleep = false; toast('You wake up, feeling rested'); } }
+    else if (P.sit && P.couch) { // napping on the couch: day and night flip 3 times, then you pass out
+      couchT += dt;
+      if (couchT >= 4) { couchT = 0; couchN++; isNight = !isNight; if (couchN >= 3) { couchN = 0; P.sit = false; P.couch = false; P.sleep = true; P.moving = false; passOut = 7; toast('You are SO tired... you fall fast asleep on the floor! Zzz'); } else toast((isNight ? 'Zzz... night falls' : 'Zzz... morning') + ' \u2014 getting tired (' + couchN + '/3)'); }
+    }
+    if (vx || vy) { P.sit = false; P.sleep = false; P.couch = false; }
     P.moving = !!(vx || vy) && !P.sit && !P.sleep;
     if (P.moving) {
       const l = Math.hypot(vx, vy), sp = 175 * (isOn('boots') ? 1.4 : 1);
@@ -826,7 +833,7 @@ function nearest() {
 }
 function interact() {
   const o = nearest(); if (!o) return;
-  if (o.sit) { P.x = o.sit[0]; P.y = o.sit[1]; P.sit = true; P.look = 1; toast('Sitting. Move to stand up. Points keep ticking!'); }
+  if (o.sit) { P.x = o.sit[0]; P.y = o.sit[1]; P.sit = true; P.look = 1; P.couch = !!o.couch; couchT = 0; toast(o.couch ? 'Cozy couch nap... stay sitting to sleep. Move to get up' : 'Sitting. Move to stand up. Points keep ticking!'); }
   else o.act();
 }
 for (const n in TREES) { // trees you chopped stop blocking the way, and a house blocks its own spot
