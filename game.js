@@ -60,7 +60,11 @@ S.fl = S.fl.filter(f => f && typeof f.id === 'string' && (f.pos == null || Array
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
-const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1);
+// Custom buffs from the secret menu: each adds its own points per second while switched on
+S.custom = Array.isArray(S.custom) ? S.custom.filter(c => c && typeof c.id === 'string' && /^cb\d+$/.test(c.id) && typeof c.amt === 'number' && isFinite(c.amt) && c.amt > 0).slice(0, 30) : [];
+const customRate = () => S.custom.reduce((a, c) => a + (isOn(c.id) ? c.amt : 0), 0);
+const fmtAmt = n => (+n).toLocaleString(undefined, { maximumFractionDigits: 1 });
+const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate();
 // Limited Time Shirt: starts unavailable for 30s after you join, then for sale for 10s, then off again, and repeats (40s cycle)
 const JOINED = Date.now(), LIM_OFF = 30000, LIM_ON = 10000;
 function limitedPhase() { const p = (Date.now() - JOINED) % (LIM_OFF + LIM_ON); return p < LIM_OFF ? { on: false, secs: Math.ceil((LIM_OFF - p) / 1000) } : { on: true, secs: Math.ceil((LIM_OFF + LIM_ON - p) / 1000) }; }
@@ -102,7 +106,7 @@ function renderHud() {
   $('#rate').textContent = '+' + rate().toFixed(1) + ' / sec while away or playing';
 }
 function renderBoosts() {
-  const owned = ITEMS.filter(i => i.kind === 'boost' && S.owned[i.id]);
+  const owned = ITEMS.filter(i => i.kind === 'boost' && S.owned[i.id]).concat(S.custom.filter(c => S.owned[c.id]).map(c => ({ id: c.id, name: 'Custom Buff', desc: '+' + fmtAmt(c.amt) + ' points per second' })));
   $('#boosts').innerHTML = owned.length ? owned.map(i =>
     `<div class="tog"><div>${i.name}<small>${i.desc}</small></div><button class="sw ${S.on[i.id] ? 'on' : ''}" data-tog="${i.id}">${S.on[i.id] ? 'ON' : 'OFF'}</button></div>`).join('')
     : '<div class="help">Buy boosts in the shop. Once owned you can switch them on and off at will, no stress.</div>';
@@ -169,6 +173,7 @@ function renderModal() {
       if (i.limited) { const l = limitedPhase(); note = ` <span class="tag" id="limTag">${limTagText(l)}</span>`; }
       return `<div class="row"><div class="nm">${i.name}${note}<small>${i.desc}</small></div><button data-buy="${i.id}" ${gone || S.points < i.cost ? 'disabled' : ''}>${i.cost} pts</button></div>`;
     });
+    if (modal === 'upgrades') for (const c of S.custom) rows.push(`<div class="row"><div class="nm">Custom Buff<small>+${fmtAmt(c.amt)} points per second (secret buff)</small></div><button data-cbuy="${c.id}" ${S.owned[c.id] ? 'disabled' : ''}>${S.owned[c.id] ? 'Owned' : 'Get (free)'}</button><button data-cdel="${c.id}" title="Delete this custom buff" style="margin-left:6px">\u2212</button></div>`);
     if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'items') {
@@ -234,6 +239,8 @@ $('#modal').addEventListener('click', e => {
   }
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
   if (d.buy) { const i = item(d.buy); if (i.limited && !limitedLeft()) toast('The Limited Time Shirt is sold out right now'); else if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
+  if (d.cbuy && S.custom.some(c => c.id === d.cbuy) && !S.owned[d.cbuy]) { S.owned[d.cbuy] = true; S.on[d.cbuy] = true; toast('Got the custom buff!'); }
+  if (d.cdel) { S.custom = S.custom.filter(c => c.id !== d.cdel); delete S.owned[d.cdel]; delete S.on[d.cdel]; toast('Custom buff deleted'); }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
   if (d.eq) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
   save(); renderBoosts(); renderModal();
@@ -1917,6 +1924,22 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 $('#secInf').addEventListener('click', toggleInfinity);
+/* secret menu: make your own buff (points per second) that shows up in the shop */
+const cbEl = document.createElement('div');
+cbEl.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:1000;background:#1b1730;border:3px solid #7a5cff;border-radius:18px;padding:18px 22px;text-align:center;color:#fff;font:600 18px sans-serif;box-shadow:0 8px 30px #000a;max-width:90vw;display:none';
+cbEl.innerHTML = 'How many AFK points per second do you want to earn with this buff?<br><input id="cbIn" type="number" min="0.1" step="any" placeholder="e.g. 50" style="margin:12px 0;padding:8px 10px;border-radius:10px;border:2px solid #7a5cff;background:#0e0c18;color:#fff;font-size:18px;width:150px;text-align:center"><br><button id="cbOk" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#2f8a4a;color:#fff;font:700 16px sans-serif;cursor:pointer">Add buff (Enter)</button> <button id="cbNo" style="padding:8px 18px;border-radius:12px;border:2px solid #7a5cff;background:#3a2f78;color:#fff;font:700 16px sans-serif;cursor:pointer">Cancel</button>';
+document.body.appendChild(cbEl);
+const cbClose = () => { cbEl.style.display = 'none'; };
+function cbAdd() {
+  const v = Math.round(parseFloat($('#cbIn').value) * 10) / 10;
+  if (!(v >= 0.1) || v > 1e9) { toast('Type a number, like 50'); return; }
+  if (S.custom.length >= 30) { toast('That is plenty of custom buffs (max 30). Delete one first'); return; }
+  let n = 1; while (S.custom.some(c => c.id === 'cb' + n)) n++;
+  S.custom.push({ id: 'cb' + n, amt: v }); save(); cbClose(); toast('Custom buff added to the shop (Items > Upgrades): +' + fmtAmt(v) + '/sec');
+}
+$('#cbOk').addEventListener('click', cbAdd); $('#cbNo').addEventListener('click', cbClose);
+$('#cbIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') cbAdd(); else if (e.key === 'Escape') cbClose(); });
+$('#secBuff').addEventListener('click', () => { cbEl.style.display = 'block'; $('#cbIn').value = ''; $('#cbIn').focus(); });
 $('#secBuy').addEventListener('click', () => {
   ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
   S.owned.axe = S.owned.cleaner = S.owned.phone = true; WEAPONS.forEach(w => { S.owned['w_' + w[0]] = true; }); if (!S.weapon) S.weapon = 'sword'; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
