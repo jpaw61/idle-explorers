@@ -560,6 +560,10 @@ function arrowAt() {
 function drawWorld() {
   const sc = SC[scene]; sc.draw();
   const ents = [{ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); } }];
+  bots.forEach(b => { if (b.scene === scene) ents.push({ y: b.y, f: () => {
+    drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look });
+    shadowTxt(b.name, b.x, b.y - 42, 13, '#fff');
+  } }); });
   remotes.forEach(r => ents.push({ y: r.y, f: () => {
     drawBlob(ctx, r.x, r.y, P.r, { skin: r.eq.skin, hat: r.eq.hat, glasses: r.eq.glasses, shirt: r.eq.shirt, feet: r.eq.feet, col: r.eq.color, t: r.t, moving: r.moving, look: r.look });
     if (r.name) shadowTxt(r.name, r.x, r.y - 42, 13, '#fff'); // only players who typed a name get one
@@ -668,6 +672,34 @@ const REMOTE_COLS = ['#ff9f43', '#4dd8ff', '#c56cf0', '#ff6b81', '#feca57', '#7b
 $('#nameIn').value = S.name;
 $('#nameIn').addEventListener('input', e => { S.name = e.target.value.replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16); save(); });
 netConnect();
+
+/* ---------------- Practice bots (fake players, only you see them) ---------------- */
+const bots = [];
+const BOT_NAMES = ['Pixel', 'Nova', 'Biscuit', 'Zigzag', 'Echo', 'Mango', 'Turbo', 'Pebble', 'Comet', 'Waffles', 'Ziggy', 'Bubbles', 'Maple', 'Rocket', 'Sprout', 'Jinx'];
+const pickRand = a => a[Math.floor(Math.random() * a.length)];
+const botHit = (sc, x, y) => (SC[sc].solids || []).some(s => Math.hypot(x - clamp(x, s[0], s[0] + s[2]), y - clamp(y, s[1], s[1] + s[3])) < P.r * 0.8 + 6);
+function botSpot(sc) { for (let i = 0; i < 60; i++) { const x = 60 + Math.random() * (W - 120), y = 80 + Math.random() * (H - 160); if (!botHit(sc, x, y)) return [x, y]; } return [480, 440]; }
+function spawnBot() {
+  if (bots.length >= 6) { toast('That\u2019s plenty of bots (max 6)'); return; }
+  const free = BOT_NAMES.filter(n => !bots.some(b => b.name === n)), [x, y] = botSpot(scene);
+  const eq = { color: pickRand(COLOR_HEX) };
+  for (const k in EQV) if (k !== 'color' && Math.random() < 0.5) eq[k] = pickRand(EQV[k]);
+  bots.push({ name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
+}
+function botUpdate(dt) {
+  for (const b of bots) {
+    b.t += dt;
+    if (b.scene !== scene) { b.moving = 0; continue; } // bots stay in the area they were spawned in
+    if (b.wait > 0) { b.wait -= dt; b.moving = 0; if (b.wait <= 0) [b.tx, b.ty] = botSpot(b.scene); continue; }
+    const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
+    if (d < 6) { b.wait = 1 + Math.random() * 3; b.moving = 0; continue; }
+    const sp = 90, nx = b.x + dx / d * sp * dt, ny = b.y + dy / d * sp * dt;
+    if (botHit(b.scene, nx, ny)) { b.wait = 0.2; b.moving = 0; continue; } // bumped into something: pick another spot
+    b.x = nx; b.y = ny; b.moving = 1; if (Math.abs(dx) > 2) b.look = Math.sign(dx);
+  }
+}
+$('#botBtn').addEventListener('click', () => { spawnBot(); const c = $('#canvas') || document.querySelector('canvas'); c && c.focus(); });
+$('#botClr').addEventListener('click', () => { bots.length = 0; });
 
 /* ---------------- Game plumbing ---------------- */
 function startGame(g) { game = g; keys = {}; g.init && g.init(); }
@@ -990,7 +1022,7 @@ function Baseball() {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  netUpdate(dt);
+  netUpdate(dt); botUpdate(dt);
   if (game) { tNow += dt; game.update(dt); game.draw(); } else { updateWorld(dt); drawWorld(); }
   tap = {};
   requestAnimationFrame(frame);
