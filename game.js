@@ -1694,5 +1694,6 @@ $('#secBuy').addEventListener('click', () => {
 });
 $('#secNight').addEventListener('click', () => { isNight = !isNight; dayT = 0; secretRender(); });
 $('#secDie').addEventListener('click', () => { setPause(false); P.dead = true; P.sit = false; P.sleep = false; P.moving = false; toast('You lie down on the ground... press G to get up'); });
+$('#secDirty').addEventListener('click', () => { ITEMS.filter(x => x.kind === 'cos' && S.owned[x.id]).forEach(x => { S.dirty[x.id] = true; delete S.cleanDays[x.id]; }); save(); toast('All your clothes are dirty!'); });
 $('#secSick').addEventListener('click', () => { S.sick = true; S.sickClock = 0; pukeT = 0; save(); toast('You feel sick... sleep in your bed to get better'); });
 $('#secRainbow').addEventListener('click', () => { S.dyes.rainbow = (S.dyes.rainbow || 0) + 1; save(); toast('Got a Rainbow Dye! Pour it in the fountain'); });
