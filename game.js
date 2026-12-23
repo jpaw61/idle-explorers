@@ -196,7 +196,7 @@ function renderModal() {
     h += cos.length ? cos.map(i => {
       const eq = S.eq[i.slot] === i.id;
       const dirty = !!S.dirty[i.id];
-      return `<div class="row"><div class="nm">${i.name}${dirty ? ' <span class="tag">dirty</span>' : ''}<small>${dirty ? 'Wash it in the washing machine first' : i.slot + ((S.cleanDays[i.id] || 1) > 1 ? ' \u00B7 clean for ' + S.cleanDays[i.id] + ' days' : '')}</small></div><button data-eq="${i.id}" ${dirty ? 'disabled' : ''}>${eq ? 'Unequip' : 'Equip'}</button></div>`;
+      return `<div class="row"><div class="nm">${i.name}${dirty ? ' <span class="tag">dirty</span>' : ''}<small>${dirty ? 'Dirty (shows up brown). Wash it in the washing machine' : i.slot + ((S.cleanDays[i.id] || 1) > 1 ? ' \u00B7 clean for ' + S.cleanDays[i.id] + ' days' : '')}</small></div><button data-eq="${i.id}">${eq ? 'Unequip' : 'Equip'}</button></div>`;
     }).join('') : '<div class="empty">No cosmetics yet. Visit the shop!</div>';
   }
   box.innerHTML = h;
@@ -229,7 +229,7 @@ $('#modal').addEventListener('click', e => {
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
   if (d.buy) { const i = item(d.buy); if (i.limited && !limitedLeft()) toast('The Limited Time Shirt is sold out right now'); else if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
-  if (d.eq && !S.dirty[d.eq]) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
+  if (d.eq) { const i = item(d.eq); S.eq[i.slot] = S.eq[i.slot] === i.id ? null : i.id; }
   save(); renderBoosts(); renderModal();
 });
 $('#wardrobeBtn').addEventListener('click', () => { if (!game) { setPause(false); openModal('wardrobe', false); } });
@@ -395,6 +395,8 @@ function drawBlob(c, x, y, r, o) {
     c.fillStyle = g; c.fillRect(-r * 1.5, r * 0.15, r * 3, r * 1.2);
     c.fillStyle = '#fff'; c.font = 'bold ' + r * 0.5 + 'px sans-serif'; c.textAlign = 'center'; c.fillText('★', 0, r * 0.65 + Math.sin(t * 5) * 1.5);
   }
+  if (o.dirty && o.dirty.shirt && o.shirt) { c.fillStyle = 'rgba(105,62,24,0.72)'; c.fillRect(-r * 1.5, r * 0.15, r * 3, r * 1.2); }
+  if (o.dirty && o.dirty.skin && o.skin) { c.fillStyle = 'rgba(105,62,24,0.62)'; c.fillRect(-r * 2, -r * 2, r * 4, r * 4); }
   c.restore();
   if (o.feet === 'boots') { // Swift Boots upgrade
     for (const sx of [-1, 1]) {
@@ -415,6 +417,7 @@ function drawBlob(c, x, y, r, o) {
     c.fillStyle = '#111'; const u = r * 0.12;
     c.fillRect(-ex - u * 2.2, ey - u * 1.4, u * 4.4, u * 2.8); c.fillRect(ex - u * 2.2, ey - u * 1.4, u * 4.4, u * 2.8); c.fillRect(-u * 0.6, ey - u * 0.8, u * 1.2, u * 0.8);
     c.fillStyle = '#6cf'; c.fillRect(-ex - u * 1.8, ey - u * 1, u * 1.2, u * 0.7); c.fillRect(ex - u * 1.8, ey - u * 1, u * 1.2, u * 0.7);
+    if (o.dirty && o.dirty.glasses) { c.fillStyle = 'rgba(105,62,24,0.72)'; c.fillRect(-ex - u * 2.2, ey - u * 1.4, u * 4.4, u * 2.8); c.fillRect(ex - u * 2.2, ey - u * 1.4, u * 4.4, u * 2.8); }
   }
   c.strokeStyle = '#0008'; c.lineWidth = 2; c.beginPath(); c.arc(0, r * 0.1, r * 0.22, 0.2, Math.PI - 0.2); c.stroke();
   if (o.hat === 'pawn') {
@@ -422,10 +425,12 @@ function drawBlob(c, x, y, r, o) {
     c.beginPath(); c.arc(0, hy - r * 0.55, r * 0.26, 0, 7); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(-r * 0.14, hy - r * 0.3); c.lineTo(r * 0.14, hy - r * 0.3); c.lineTo(r * 0.24, hy + r * 0.12); c.lineTo(-r * 0.24, hy + r * 0.12); c.closePath(); c.fill(); c.stroke();
     c.beginPath(); c.roundRect(-r * 0.36, hy + r * 0.1, r * 0.72, r * 0.16, 3); c.fill(); c.stroke();
+    if (o.dirty && o.dirty.hat) { c.fillStyle = 'rgba(105,62,24,0.72)'; c.beginPath(); c.arc(0, hy - r * 0.55, r * 0.26, 0, 7); c.fill(); c.beginPath(); c.moveTo(-r * 0.14, hy - r * 0.3); c.lineTo(r * 0.14, hy - r * 0.3); c.lineTo(r * 0.24, hy + r * 0.12); c.lineTo(-r * 0.24, hy + r * 0.12); c.closePath(); c.fill(); c.beginPath(); c.roundRect(-r * 0.36, hy + r * 0.1, r * 0.72, r * 0.16, 3); c.fill(); }
   }
   if (o.hat === 'musicbox') {
     const hy = -r * 1.05, w = r * 0.8, hh = r * 0.5; c.fillStyle = '#b5773a'; c.strokeStyle = '#4a2a10'; c.lineWidth = 1.5;
     c.beginPath(); c.roundRect(-w / 2, hy - hh, w, hh, 3); c.fill(); c.stroke();
+    if (o.dirty && o.dirty.hat) { c.fillStyle = 'rgba(105,62,24,0.72)'; c.beginPath(); c.roundRect(-w / 2, hy - hh, w, hh, 3); c.fill(); }
     c.fillStyle = '#e8c27a'; c.fillRect(-w / 2 + 3, hy - hh + 3, w - 6, 3);
     c.strokeStyle = '#555'; c.lineWidth = 2; c.beginPath(); c.moveTo(w / 2, hy - hh * 0.5); c.lineTo(w / 2 + r * 0.28, hy - hh * 0.5); c.stroke(); c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(w / 2 + r * 0.3, hy - hh * 0.5, 3, 0, 7); c.fill();
     c.fillStyle = '#fff'; c.font = 'bold ' + Math.round(r * 0.7) + 'px sans-serif'; c.textAlign = 'center'; c.fillText('\u266A', 0, hy - hh - 4 - 3 * Math.sin((o.t || 0) * 5));
@@ -433,7 +438,7 @@ function drawBlob(c, x, y, r, o) {
   if (o.skin === 'brush') { c.save(); c.translate(r * 0.95, r * 0.1); c.rotate(0.6); c.fillStyle = '#c98b4b'; c.fillRect(-2, -r * 0.8, 4, r * 1.1); c.fillStyle = '#aaa'; c.fillRect(-3, r * 0.2, 6, r * 0.2); c.fillStyle = '#ff6b6b'; c.beginPath(); c.ellipse(0, r * 0.55, 4, r * 0.18, 0, 0, 7); c.fill(); c.restore(); }
   c.restore();
 }
-const meLook = () => ({ col: S.color || undefined, skin: S.eq.skin, hat: S.eq.hat, glasses: S.eq.glasses, shirt: S.eq.shirt, feet: isOn('boots') ? 'boots' : null });
+const meLook = () => ({ dirty: { skin: !!(S.eq.skin && S.dirty[S.eq.skin]), hat: !!(S.eq.hat && S.dirty[S.eq.hat]), glasses: !!(S.eq.glasses && S.dirty[S.eq.glasses]), shirt: !!(S.eq.shirt && S.dirty[S.eq.shirt]) }, col: S.color || undefined, skin: S.eq.skin, hat: S.eq.hat, glasses: S.eq.glasses, shirt: S.eq.shirt, feet: isOn('boots') ? 'boots' : null });
 
 /* ---------------- World ---------------- */
 const P = { x: 480, y: 440, r: 16, t: 0, moving: false, look: 1, sit: false };
@@ -806,10 +811,10 @@ const SC = {
 const pukes = []; let pukeT = 0;
 let passOut = 0, couchT = 0, couchN = 0, dayT = 0; // dayT: seconds into the current day or night (each lasts 3 minutes)
 let lastNight = false;
-function newDay() { // worn clothes use up one clean day; at zero they get dirty and come off
+function newDay() { // worn clothes use up one clean day; at zero they get dirty (and turn brown)
   const worn = ['hat', 'glasses', 'shirt', 'skin'].filter(sl => S.eq[sl]); if (!worn.length) return; let dirtied = 0, left = 99;
-  worn.forEach(sl => { const id = S.eq[sl], days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; S.eq[sl] = null; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
-  save(); toast(dirtied ? 'A new day! Some clothes got dirty and came off. Wash them in the washing machine' : 'A new day! Your clothes are still clean for ' + left + ' more day' + (left === 1 ? '' : 's')); }
+  worn.forEach(sl => { const id = S.eq[sl]; if (S.dirty[id]) return; const days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
+  save(); if (dirtied) toast('A new day! Your clothes got dirty and turned brown. Wash them in the washing machine'); else if (left < 99) toast('A new day! Your clothes are still clean for ' + left + ' more day' + (left === 1 ? '' : 's')); }
 const restWasher = () => { S.washerUsed = false; };
 function updateWorld(dt) {
   if (lastNight && !isNight) newDay(); lastNight = isNight;
