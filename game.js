@@ -33,7 +33,7 @@ const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yell
 const FOREST_TREES = [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]];
 const BEACH_TREES = [[110, 205], [190, 170], [275, 210], [140, 285], [250, 290]]; // the grove next to the beach: chop them all to make room for a house
 const FURN = [['couch', 'Couch', '\uD83D\uDECB\uFE0F', 120, 'A soft purple couch for the living room. Press Q to sit.'], ['washer', 'Washing Machine', '\uD83E\uDDFA', 150, 'Keeps your clothes fresh. Press Q to do the laundry.'],
-  ['bed', 'Bed', '\uD83D\uDECF\uFE0F', 150, 'Press Q to sleep in it (flips day and night, no stuffed animal needed).'], ['tv', 'TV', '\uD83D\uDCFA', 200, 'A big TV in the living room. Press Q to turn it on and off.'],
+  ['bed', 'Bed', '\uD83D\uDECF\uFE0F', 150, 'Press Q to sleep in it (at night, the night is skipped once enough players are asleep).'], ['tv', 'TV', '\uD83D\uDCFA', 200, 'A big TV in the living room. Press Q to turn it on and off.'],
   ['plant', 'Plant', '\uD83E\uDEB4', 40, 'A leafy plant to brighten up the house.'], ['headphones', 'Headphone Stand', '\uD83C\uDFA7', 60, 'Headphones on a little table.'],
   ['piggy', 'Piggy Bank', '\uD83D\uDC37', 50, 'A pink piggy bank on a shelf. Press Q to shake it.'], ['decor', 'Decoration', '\uD83D\uDDBC\uFE0F', 30, 'Pictures and string lights for the upstairs room.']];
 // weapons: id, name, icon, price, hits a monster takes before it dies (bare hands: 15 hits, a landmine: 1 hit)
@@ -658,12 +658,13 @@ function drawFurn(c, id, rot) { const b = FDEF[id], d = fdim(id, rot); c.save();
 const placedIn = (fl, list) => (list || curFl()).map((o, k) => [o, k]).filter(([o]) => o.pos && o.pos[2] === fl && FDEF[o.id]).map(([o, k]) => { const id = o.id, pos = o.pos, rot = (pos[3] | 0) & 3, dm = fdim(id, rot); return { k, id, d: { w: dm[0], h: dm[1], draw: c => drawFurn(c, id, rot) }, cx: pos[0], cy: pos[1], x: pos[0] - dm[0] / 2, y: pos[1] - dm[1] / 2 }; });
 const furnRect = (id, x, y, rot) => { const d = fdim(id, rot | 0); return [x - d[0] / 2, y - d[1] / 2, d[0], d[1]]; };
 const hit2 = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
-function furnValid(k, x, y, rot) {
+function furnValid(k, x, y, rot, sc) {
+  sc = sc || scene;
   const id = S.fl[k].id;
   const r = furnRect(id, x, y, rot); if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > W || r[1] + r[3] > H || r[1] + r[3] < 204) return false;
   if (hit2(r, [786, 86, 148, 168]) || hit2(r, [800, 254, 120, 50])) return false; // the stairs and the spot you arrive on
-  if (scene === 'house' && hit2(r, [420, 540, 120, 60])) return false; // the exit door
-  return !placedIn(scene).some(o => o.k !== k && hit2(r, [o.x, o.y, o.d.w, o.d.h]));
+  if (sc === 'house' && hit2(r, [420, 540, 120, 60])) return false; // the exit door
+  return !placedIn(sc).some(o => o.k !== k && hit2(r, [o.x, o.y, o.d.w, o.d.h]));
 }
 let placing = null, crossUntil = 0;
 function startPlacing(k) { const o = S.fl[k]; placing = { k, id: o.id, from: o.pos, rot: o.pos ? (o.pos[3] | 0) & 3 : 0 }; o.pos = null; m.x = P.x; m.y = P.y; crossUntil = 0; toast('Place it anywhere you want! Click or press Q to place it, R to turn it, X to cancel'); }
@@ -2021,6 +2022,23 @@ $('#cbOk').addEventListener('click', cbAdd); $('#cbNo').addEventListener('click'
 $('#cbIn').addEventListener('input', () => cbErr(''));
 $('#cbIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') cbAdd(); else if (e.key === 'Escape') cbClose(); });
 $('#secBuff').addEventListener('click', () => { cbEl.style.display = 'block'; cbErr(''); $('#cbIn').value = ''; $('#cbIn').focus(); });
+function autoFurnish() { // the spawned house comes with every kind of furniture, all placed on the first floor
+  FURN.forEach(f => { if (FDEF[f[0]] && !furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); });
+  const todo = S.fl.map((o, k) => k).filter(k => !S.fl[k].pos && FDEF[S.fl[k].id]).sort((a, b) => FDEF[S.fl[b].id].w * FDEF[S.fl[b].id].h - FDEF[S.fl[a].id].w * FDEF[S.fl[a].id].h);
+  let placed = 0;
+  for (const k of todo) {
+    const d = fdim(S.fl[k].id, 0);
+    search: for (let y = 210 + d[1] / 2; y < 540; y += 16) for (let x = 40 + d[0] / 2; x < W - 40; x += 16) if (furnValid(k, Math.round(x), Math.round(y), 0, 'house')) { S.fl[k].pos = [Math.round(x), Math.round(y), 'house', 0]; placed++; break search; }
+  }
+  return placed;
+}
+$('#secHouse').addEventListener('click', () => {
+  const T = TREES[scene]; if (!T || game) { toast('Go outside first (the Plaza, Forest or Beach), then spawn your house'); return; }
+  const had = !!S.house;
+  S.house = { s: scene, x: Math.round(clamp(P.x, 110, W - 110)), y: Math.round(clamp(P.y - 88, 80, H - 80)) };
+  T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(scene)[i] = true; });
+  const n = autoFurnish(); save(); setPause(false); toast((had ? 'Your house moved here' : 'A house appeared') + ' with ' + n + ' furniture inside! Walk to the door and press Q');
+});
 $('#secBuy').addEventListener('click', () => {
   ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
   S.owned.axe = S.owned.cleaner = S.owned.phone = true; WEAPONS.forEach(w => { S.owned['w_' + w[0]] = true; }); if (!S.weapon) S.weapon = 'sword'; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
