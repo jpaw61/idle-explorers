@@ -907,7 +907,15 @@ const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = t
 /* ---- Quick chat: preset phrases only (no free typing), shown as speech bubbles ---- */
 const PHRASES = ['Hi!', 'Hello!', 'Bye!', 'Thanks!', 'Good game!', 'Nice!', 'Wow!', 'Haha', 'Follow me!', 'Wait for me', 'Yes', 'No'];
 const me = { say: 0, sid: 0, text: '', t: 0 };
-function sayPhrase(i) { me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5; }
+const TM_CODE = [0, 1, 3, 9, 6]; // secret: Hi!, Hello!, Thanks!, Wait for me, Wow!  (press the five quick chat buttons in a row)
+let tmSeq = [];
+const tmShow = () => { $('#tmCard').style.display = localStorage.getItem('idleExplorers.tm') === '1' ? '' : 'none'; };
+tmShow();
+function sayPhrase(i) {
+  me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5;
+  tmSeq.push(i); tmSeq = tmSeq.slice(-TM_CODE.length);
+  if (tmSeq.join() === TM_CODE.join()) { tmSeq = []; const on = localStorage.getItem('idleExplorers.tm') !== '1'; localStorage.setItem('idleExplorers.tm', on ? '1' : '0'); tmShow(); toast(on ? 'Test mode unlocked! Open the pause menu (P)' : 'Test mode hidden again'); }
+}
 function applySay(r, say, sid, isNew) { // show a bubble when a remote player's counter changes
   if (!Number.isInteger(sid)) return;
   if (isNew) { r.sid = sid; return; }
