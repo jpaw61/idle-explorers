@@ -184,7 +184,7 @@ function renderModal() {
     h += `<div class="empty" style="padding-bottom:6px">${S.house ? 'Your house starts empty. Buy furniture here (as many as you like), then press X inside your house to place it anywhere you want.' : 'Build a house first (buy the Axe in the Items tab, chop a few trees together and say yes to building). Furniture you buy now will be waiting. Press X inside the house to place it.'}</div>` + FURN.map(f => `<div class="row"><div class="nm">${f[2]} ${f[1]}${furnCount(f[0]) ? ' <span class="tag">you have ' + furnCount(f[0]) + '</span>' : ''}<small>${f[4]}</small></div><button data-fbuy="${f[0]}" ${S.points < f[3] ? 'disabled' : ''}>${f[3]} pts</button></div>`).join('');
   } else if (modal === 'dye') {
     const mine = DYES.concat([RAINBOW]).filter(d => S.dyes[d[0]] > 0);
-    h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Needs a clean Cleaning Brush${S.owned.cleaner ? (S.brushDirty ? ' (yours is dirty: wash it in the washing machine)' : ' (you have it; it gets dirty after one use)') : ' (buy it in the Items tab)'}.</small></div><button data-dyeclear="1" ${S.owned.cleaner && !S.brushDirty ? '' : 'disabled'}>Clean</button></div>` : '');
+    h += '<div class="empty" style="padding-bottom:6px">Pour a dye into the fountain to change its water color. Dyes come from the shop\u2019s Items tab.</div>' + (mine.length ? mine.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye <span class="tag">x${S.dyes[d[0]]}</span></div><button data-dyeuse="${d[0]}">Pour</button></div>`).join('') : '<div class="empty">You have no dyes yet. Buy some in the shop (Items tab).</div>') + (S.fountain ? `<div class="row"><div class="nm">\uD83E\uDDF9 Clean the water<small>Back to normal blue. Needs the Cleaning Brush${S.owned.cleaner ? (S.brushDirty ? ' (yours is dirty! It will smear its old color. Wash it in the washing machine first)' : ' (you have it; it gets dirty after one use)') : ' (buy it in the Items tab)'}.</small></div><button data-dyeclear="1" ${S.owned.cleaner ? '' : 'disabled'}>${S.owned.cleaner && S.brushDirty ? 'Use dirty brush' : 'Clean'}</button></div>` : '');
   } else if (modal === 'sell') {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">Nothing to sell yet.</div>';
@@ -219,7 +219,13 @@ $('#modal').addEventListener('click', e => {
   if (d.fstore != null && S.fl[+d.fstore]) { S.fl[+d.fstore].pos = null; toast('Put away'); }
   if (d.housebuild) { const st = houseOffer; if (!S.house && st && st.s === scene && S.points >= HOUSE_COST) { S.points -= HOUSE_COST; S.house = { s: st.s, x: st.x, y: st.y }; const T = TREES[st.s]; T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(st.s)[i] = true; }); toast('Your house is built! Walk to the door and press Q'); } save(); renderBoosts(); return closeModal(); }
   if (d.cleanbuy && !S.owned.cleaner && S.points >= CLEAN_COST) { S.points -= CLEAN_COST; S.owned.cleaner = true; S.brushDirty = false; toast('Bought the Cleaning Brush'); }
-  if (d.dyeclear) { if (S.owned.cleaner && !S.brushDirty && S.fountain) { S.fountain = null; S.brushDirty = true; toast('The water is clean! But the brush is dirty now. Wash it in the washing machine'); } else if (S.fountain) toast(S.owned.cleaner ? 'The brush is dirty. Wash it in the washing machine' : 'You need the Cleaning Brush (shop > Items)'); }
+  if (d.dyeclear) {
+    if (S.owned.cleaner && S.fountain) {
+      if (!S.brushDirty) { S.brushColor = S.fountain; S.fountain = null; S.brushDirty = true; toast('The water is clean! But the brush is dirty now. Wash it in the washing machine'); }
+      else if (S.brushColor && S.brushColor !== S.fountain) { S.fountain = S.brushColor; toast('Oops! The dirty brush smeared its old color into the water'); }
+      else toast('The brush is still dirty. Wash it in the washing machine');
+    } else if (S.fountain) toast('You need the Cleaning Brush (shop > Items)');
+  }
   if (d.xbuy) { const e = EXCL.find(x => x[1] === d.xbuy); if (e && !S.owned['col_' + e[1]] && S.points >= e[2]) { S.points -= e[2]; S.owned['col_' + e[1]] = true; S.color = e[1]; toast('Bought ' + e[0] + ' Upgrade \u2014 equipped! Switch colors in Wardrobe > Colors'); } }
   if (d.buy) { const i = item(d.buy); if (i.limited && !limitedLeft()) toast('The Limited Time Shirt is sold out right now'); else if (S.points >= i.cost && !S.owned[i.id]) { S.points -= i.cost; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; toast('Bought ' + i.name); } }
   if (d.sell) { const i = item(d.sell); delete S.owned[i.id]; delete S.on[i.id]; if (i.slot && S.eq[i.slot] === i.id) S.eq[i.slot] = null; S.points += Math.floor(i.cost / 2); toast('Sold ' + i.name); }
@@ -652,7 +658,12 @@ function houseInter(up) {
     const base = { x: o.cx, y: o.cy, r: Math.max(o.d.w, o.d.h) / 2 + 50 };
     if (o.id === 'couch') a.push(Object.assign(base, { label: 'Sit on the couch', sit: [o.cx, o.cy], couch: true }));
     else if (o.id === 'tv') a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } }));
-    else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() { const n = Object.keys(S.dirty).length + (S.brushDirty ? 1 : 0); if (!n) toast('Nothing to wash right now'); else if (S.washerUsed) toast('The washing machine already ran. Go to sleep first!'); else { S.dirty = {}; S.brushDirty = false; S.washerUsed = true; save(); toast('Washed! Your clothes' + ' and the brush are clean. The washer rests until you sleep'); } } }));
+    else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() {
+        const nc = Object.keys(S.dirty).length; if (!nc && !S.brushDirty) { toast('Nothing to wash right now'); return; }
+        const msg = []; if (S.brushDirty) { S.brushDirty = false; S.brushColor = null; msg.push('The Cleaning Brush is clean again!'); } // the brush can be washed as often as you like
+        if (nc) { if (S.washerUsed) msg.push('Your clothes have to wait: the washer only does clothes once until you sleep'); else { S.dirty = {}; S.washerUsed = true; msg.push('Your clothes are clean!'); } }
+        save(); toast(msg.join(' '));
+      } }));
     else if (o.id === 'piggy') a.push(Object.assign(base, { label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } }));
     else if (o.id === 'bed') a.push(Object.assign(base, { label: P.sleep ? 'Get out of bed' : 'Sleep in the bed', act() { bedSleep(o.cx, o.cy); } }));
   });
