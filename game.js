@@ -20,6 +20,11 @@ const ITEMS = [
   { id: 'boots',   name: 'Swift Boots',        kind: 'boost', cost: 60,  desc: '+40% walk speed' },
   { id: 'magnet',  name: 'Point Magnet',       kind: 'boost', cost: 150, desc: 'Doubles AFK earnings' },
   { id: 'lucky',   name: 'Lucky Charm',        kind: 'boost', cost: 300, desc: '+50% minigame rewards' },
+  { id: 'turbo',   name: 'Turbo Sneakers',     kind: 'boost', cost: 250, desc: '+30% walk speed on top of Swift Boots' },
+  { id: 'mask',    name: 'Sleep Mask',         kind: 'boost', cost: 350, desc: '+3 points every second while you are asleep' },
+  { id: 'golden',  name: 'Golden Touch',       kind: 'boost', cost: 1000, desc: 'Doubles minigame rewards (stacks with the Lucky Charm)' },
+  { id: 'charm',   name: 'Guardian Charm',     kind: 'boost', cost: 450, desc: '30% chance to shrug off a monster hit or a landmine' },
+  { id: 'afk10',   name: 'AFK Mega Booster',   kind: 'boost', cost: 2500, desc: '10 points per second instead of 3 (replaces the AFK Booster)' },
   { id: 'glasses', name: 'Pixel Glasses',      kind: 'cos', slot: 'glasses', cost: 100, desc: 'Deal with it.' },
   { id: 'energy',  name: 'Energy Drink Shirt', kind: 'cos', slot: 'shirt',   cost: 120, desc: 'Gives you wings. Sort of.' },
   { id: 'musicbox', name: 'Music Box Hat',    kind: 'cos', slot: 'hat',     cost: 400, desc: 'Plays tunes only you can hear. Press 9 to play/pause and 0 to change the tune.' },
@@ -37,7 +42,7 @@ const FURN = [['couch', 'Couch', '\uD83D\uDECB\uFE0F', 120, 'A soft purple couch
   ['plant', 'Plant', '\uD83E\uDEB4', 40, 'A leafy plant to brighten up the house.'], ['headphones', 'Headphone Stand', '\uD83C\uDFA7', 60, 'Headphones on a little table.'],
   ['piggy', 'Piggy Bank', '\uD83D\uDC37', 50, 'A pink piggy bank on a shelf. Press Q to shake it.'], ['decor', 'Decoration', '\uD83D\uDDBC\uFE0F', 30, 'Pictures and string lights for the upstairs room.']];
 // weapons: id, name, icon, price, hits a monster takes before it dies (bare hands: 15 hits, a landmine: 1 hit)
-const WEAPONS = [['knife', 'Knife', '\uD83D\uDD2A', 150, 2], ['ninja', 'Ninja Sword', '\uD83E\uDD77', 400, 3], ['scythe', 'Scythe', '\u26CF\uFE0F', 250, 4], ['sword', 'Sword', '\uD83D\uDDE1\uFE0F', 80, 10]];
+const WEAPONS = [['knife', 'Knife', '\uD83D\uDD2A', 150, 2], ['ninja', 'Ninja Sword', '\uD83E\uDD77', 400, 3], ['scythe', 'Scythe', '\u26CF\uFE0F', 250, 4], ['sword', 'Sword', '\uD83D\uDDE1\uFE0F', 80, 10], ['bat', 'Baseball Bat', '\uD83C\uDFCF', 120, 8], ['hammer', 'Hammer', '\uD83D\uDD28', 220, 5], ['trident', 'Trident', '\uD83D\uDD31', 350, 3], ['wand', 'Magic Wand', '\uD83E\uDE84', 600, 2]];
 const weaponHits = () => { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); return w ? w[4] : 15; };
 const SLEEP = [['sleepbag', 'Sleeping Bag', null, 150, 'Sleep anywhere (press B). You need a stuffed animal to cuddle.'],
   ['plush_dog', 'Stuffed Dog', '\uD83D\uDC36', 80, 'A floppy-eared snuggle buddy.'], ['plush_cat', 'Stuffed Cat', '\uD83D\uDC31', 80, 'Purrs quietly in your dreams.'],
@@ -77,7 +82,7 @@ S.shareCodes = S.shareCodes && typeof S.shareCodes === 'object' && !Array.isArra
 S.custom = Array.isArray(S.custom) ? S.custom.filter(c => c && typeof c.id === 'string' && /^cb\d+$/.test(c.id) && typeof c.amt === 'number' && isFinite(c.amt) && c.amt > 0).slice(0, 30) : [];
 const customRate = () => S.custom.reduce((a, c) => a + (isOn(c.id) ? c.amt : 0), 0);
 const fmtAmt = n => (+n).toLocaleString(undefined, { maximumFractionDigits: 1 });
-const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate();
+const rate = () => (isOn('afk10') ? 10 : isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate();
 // Limited Time Shirt: starts unavailable for 30s after you join, then for sale for 10s, then off again, and repeats (40s cycle)
 const JOINED = Date.now(), LIM_OFF = 30000, LIM_ON = 10000;
 function limitedPhase() { const p = (Date.now() - JOINED) % (LIM_OFF + LIM_ON); return p < LIM_OFF ? { on: false, secs: Math.ceil((LIM_OFF - p) / 1000) } : { on: true, secs: Math.ceil((LIM_OFF + LIM_ON - p) / 1000) }; }
@@ -88,7 +93,7 @@ function toast(msg) {
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
 }
 function pay(n, raw) { // reward points for minigames
-  n = Math.round(n * (!raw && isOn('lucky') ? 1.5 : 1));
+  n = Math.round(n * (!raw && isOn('lucky') ? 1.5 : 1) * (!raw && isOn('golden') ? 2 : 1));
   if (n > 0) { S.points += n; save(); toast('+' + n + ' points'); }
   return n;
 }
@@ -276,6 +281,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyL' && gOk) { idadToggle('ps'); return; }
   if (e.code === 'KeyU' && gOk) { idadToggle('pong'); return; }
   if (e.code === 'KeyJ' && gOk) { if (!S.owned.massage) toast('Buy the Massage Gun at Mexicamart'); else if (Date.now() < gCd.massage) toast('Give your muscles a minute...'); else { gCd.massage = Date.now() + 5000; if (S.sick) { S.sick = false; S.sickClock = 0; save(); toast('Bzzzz... ahh! The massage gun cured your sickness'); } else toast('Bzzzz... ahh, so relaxing'); } return; }
+  if (e.code === 'Digit5' && gOk) { if (!S.owned.flashlight) toast('Buy the Flashlight at Mexicamart'); else { flashOn = !flashOn; toast(flashOn ? 'Flashlight on: nights are much brighter' : 'Flashlight off'); } return; }
+  if (e.code === 'Digit6' && gOk) { if (!S.owned.bubbles) toast('Buy the Bubble Wand at Mexicamart'); else { bubOn = !bubOn; toast(bubOn ? 'Bubbles! +1 point every second' : 'Bubble wand away'); } return; }
+  if (e.code === 'KeyN' && gOk) { if (!S.owned.hover) toast('Buy the Hoverboard at Mexicamart'); else { hoverOn = !hoverOn; toast(hoverOn ? 'Hoverboard on: you glide 60% faster' : 'Hoverboard off'); } return; }
+  if (e.code === 'KeyE' && gOk) { if (!S.owned.drone) toast('Buy the Drone at Mexicamart'); else { droneOn = !droneOn; toast(droneOn ? 'Drone launched! +3 points every second' : 'Drone landed'); } return; }
   if (e.code === 'Digit7' && gOk) { if (!S.owned.fan) toast('Buy the Fan at Mexicamart'); else { fanOn = !fanOn; toast(fanOn ? 'Fan on! Better sleep, and it takes 5 hits to knock you down' : 'Fan off'); fanHits = 0; } return; }
   if (e.code === 'KeyI' && !e.repeat && !typing(e) && !game && !modal && !paused && !flight) { idadToggle(); return; }
   if (e.code === 'KeyH' && !e.repeat && !typing(e) && !game && !modal && !paused && !flight && !drive) { const cr = carNear(); if (cr) { startDrive(cr); return; } }
@@ -946,6 +955,7 @@ function healNow() { // the rocking chair fixes you straight away
 function gotRevived() { if (!P.dead || downT <= 0) return; downT = 0; P.dead = false; invuln = 5; toast('A friend revived you! No points lost'); }
 function startDeath() {
   if (S.god) return;
+  if (isOn('charm') && Math.random() < 0.3) { invuln = 2; setTimeout(() => toast('Your Guardian Charm glows! You shrugged it off'), 0); return; }
   if (fanOn && S.owned.fan) { fanHits++; if (fanHits < 5) { invuln = 2; setTimeout(() => toast('Ow! The fan protects you (' + (5 - fanHits) + ' more hits and you go down)'), 0); return; } fanHits = 0; } // alone: you lose 100 points and wake in your bed. With other players nearby they have 25 seconds to revive you
   P.dead = true; P.zz = false; P.sit = false; P.sleep = false; P.moving = false; keys = {}; deadT = 0; monsters.length = 0;
   if (remotes.size > 0) { downT = 25; toast('You are down! Another player can revive you (25 seconds)'); } else { losePoints(); deathFx = { ph: 'out', t: 0 }; }
@@ -989,6 +999,7 @@ function updateWorld(dt) {
   if (playTick(dt)) return;
   if (idadTick(dt)) return;
   if (fanOn && S.owned.fan && P.zz) S.points += 5 * dt;
+  if (S.owned.solar && !isNight) S.points += 2 * dt; if (bubOn && S.owned.bubbles) S.points += dt; if (droneOn && S.owned.drone) S.points += 3 * dt; if (isOn('mask') && P.zz) S.points += 3 * dt;
   if (!modal) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
@@ -1003,7 +1014,7 @@ function updateWorld(dt) {
     if (vx || vy) { P.sit = false; P.sleep = false; P.couch = false; }
     P.moving = !!(vx || vy) && !P.sit && !P.sleep;
     if (P.moving) {
-      const l = Math.hypot(vx, vy), sp = 175 * (isOn('boots') ? 1.4 : 1) * (drive ? 2.3 : 1);
+      const l = Math.hypot(vx, vy), sp = 175 * (isOn('boots') ? 1.4 : 1) * (isOn('turbo') ? 1.3 : 1) * (hoverOn && S.owned.hover ? 1.6 : 1) * (drive ? 2.3 : 1);
       if (vx) P.look = Math.sign(vx);
       const hit = (x, y) => sc.solids.some(s => { const cx = clamp(x, s[0], s[0] + s[2]), cy = clamp(y, s[1], s[1] + s[3]); return Math.hypot(x - cx, y - cy) < P.r * 0.8; });
       const stuck = hit(P.x, P.y); // if we ever start inside an obstacle, let us walk out
@@ -1250,6 +1261,11 @@ const MART_EXTRA = [IDAD,
   { id: 'pong', name: 'Mini Cup Pong', kind: 'gadget', cost: 200, desc: 'Mexicamart exclusive. Press U to play: a ball is tossed every 4 seconds, and half the time it lands for +30 points. Play over 1.5 minutes and you get dizzy (reversed controls)!', martOnly: true },
   { id: 'massage', name: 'Massage Gun', kind: 'gadget', cost: 350, desc: 'Mexicamart exclusive. Press J to relax your muscles. It cures sickness!', martOnly: true },
   { id: 'speaker', name: 'Smart Speaker', kind: 'gadget', cost: 300, desc: 'Mexicamart exclusive. Plays tunes just like the Music Box Hat (press 9 to play or pause, 0 to change the tune), no hat needed!', martOnly: true },
+  { id: 'flashlight', name: 'Flashlight', kind: 'gadget', cost: 120, desc: 'Mexicamart exclusive. Press 5 to turn it on and the night gets much brighter.', martOnly: true },
+  { id: 'bubbles', name: 'Bubble Wand', kind: 'gadget', cost: 100, desc: 'Mexicamart exclusive. Press 6 to blow bubbles around you: +1 point every second.', martOnly: true },
+  { id: 'hover', name: 'Hoverboard', kind: 'gadget', cost: 700, desc: 'Mexicamart exclusive. Press N to hop on and glide 60% faster.', martOnly: true },
+  { id: 'drone', name: 'Drone', kind: 'gadget', cost: 600, desc: 'Mexicamart exclusive. Press E to launch it. It follows you and collects +3 points every second.', martOnly: true },
+  { id: 'solar', name: 'Solar Panel', kind: 'gadget', cost: 400, desc: 'Mexicamart exclusive. Always on: +2 points every second during the day.', martOnly: true },
   { id: 'fan', name: 'Fan', kind: 'gadget', cost: 150, desc: 'Mexicamart exclusive. Press 7 to turn it on. You sleep better (+5 points every second asleep) and it takes 5 hits to knock you down instead of 1!', martOnly: true }];
 const MART_ITEMS = () => MART_EXTRA.concat(ITEMS.filter(i => i.martOnly), ITEMS.filter(i => !i.limited && !i.martOnly));
 const MART = {}; // id -> { out, rot, sale }
@@ -1583,6 +1599,7 @@ function leaveLab() {
   goto('hub', 480, 500); save(); renderBoosts(); renderInv(); renderHud(); toast('Back in the Plaza. Your real game is just as you left it');
 }
 
+let flashOn = false, bubOn = false, hoverOn = false, droneOn = false;
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
   BASE_SOLIDS[n] = SC[n].solids.slice(); const d0 = SC[n].draw;
@@ -1659,6 +1676,9 @@ function drawWorld() {
   if (isNH(scene)) NPCS.filter(n => npcArea(n) === scene).forEach(n => ents.push({ y: n.y, f: () => drawNpc(n) }));
   (CARS[scene] || []).forEach(q => ents.push({ y: q.y + 10, f: () => { drawCar(q.x, q.y, q.look, q.col, true); } }));
   if (drive) ents.push({ y: P.y + 2, f: () => drawCar(P.x, P.y + 4, P.look || 1, drive.col, false) });
+  if (hoverOn && S.owned.hover) ents.push({ y: P.y - 1, f: () => { const c = ctx; c.save(); c.fillStyle = '#00e5ff66'; c.beginPath(); c.ellipse(P.x, P.y + 24, 30 + Math.sin(tNow * 6) * 2, 9, 0, 0, 7); c.fill(); c.fillStyle = '#2b2f4a'; c.strokeStyle = '#00e5ff'; c.lineWidth = 2; c.beginPath(); c.roundRect(P.x - 26, P.y + 14, 52, 8, 4); c.fill(); c.stroke(); c.restore(); } });
+  if (droneOn && S.owned.drone) ents.push({ y: P.y - 60, f: () => { const c = ctx, dx = P.x + 40 + Math.sin(tNow * 1.7) * 10, dy = P.y - 62 + Math.sin(tNow * 3) * 5; c.save(); c.fillStyle = '#333'; c.strokeStyle = '#111'; c.lineWidth = 2; c.beginPath(); c.roundRect(dx - 10, dy - 4, 20, 9, 4); c.fill(); c.stroke(); c.strokeStyle = '#aaa'; c.lineWidth = 3; const r = Math.sin(tNow * 40) * 9; c.beginPath(); c.moveTo(dx - 18 + r * 0.3, dy - 7); c.lineTo(dx - 4 - r * 0.3, dy - 7); c.moveTo(dx + 4 + r * 0.3, dy - 7); c.lineTo(dx + 18 - r * 0.3, dy - 7); c.stroke(); c.fillStyle = '#e63946'; c.fillRect(dx - 2, dy + 5, 4, 3); c.restore(); } });
+  if (bubOn && S.owned.bubbles) ents.push({ y: P.y + 3, f: () => { const c = ctx; c.save(); c.lineWidth = 1.5; for (let i = 0; i < 7; i++) { const ph = (tNow * 0.5 + i / 7) % 1, bx = P.x + Math.sin(i * 2.4 + tNow) * 32, by = P.y + 6 - ph * 70, r = 4 + (i % 3) * 3; c.globalAlpha = 1 - ph; c.strokeStyle = '#bff'; c.fillStyle = '#ffffff33'; c.beginPath(); c.arc(bx, by, r, 0, 7); c.fill(); c.stroke(); } c.restore(); } });
   if (fanOn) ents.push({ y: P.y + 2, f: () => shadowTxt('\uD83C\uDF00', P.x + 26, P.y - 40 + Math.sin(tNow * 8) * 2, 16, '#fff') });
   if (idad) ents.push({ y: P.y + 2, f: () => shadowTxt(idad.pong ? '\uD83E\uDD64 cup pong' : idad.ps ? '\uD83C\uDFAE +4/sec' : idad.run ? '\uD83D\uDCF1 uncontrollable!' : '\uD83D\uDCF1 +10/sec', P.x, P.y - 48, 13, '#9fe') });
   monsters.forEach(mo => { if (mo.s === scene) ents.push({ y: mo.y, f: () => { drawMonster(mo); if (mo.hp != null && mo.hp < 1) { const c = ctx; c.fillStyle = '#000a'; c.fillRect(mo.x - 14, mo.y - 36, 28, 5); c.fillStyle = '#ff4040'; c.fillRect(mo.x - 13, mo.y - 35, 26 * Math.max(0, mo.hp), 3); } if (mo.hurt > 0) { const c = ctx; c.save(); c.globalAlpha = 0.45; c.fillStyle = '#ff2020'; c.beginPath(); c.arc(mo.x, mo.y, 18, 0, 7); c.fill(); c.restore(); } } }); });
@@ -2351,7 +2371,7 @@ function toggleSleep() {
 }
 function drawNight(dt) {
   nightLevel += ((isNight ? 1 : 0) - nightLevel) * Math.min(1, dt * 1.6); if (nightLevel < 0.01) return;
-  const c = mainCtx; c.save(); c.globalAlpha = 0.62 * nightLevel; c.fillStyle = '#0a1040'; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
+  const c = mainCtx; c.save(); c.globalAlpha = 0.62 * nightLevel * (flashOn && S.owned.flashlight ? 0.45 : 1); c.fillStyle = '#0a1040'; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
   if (scene === 'hub') { c.globalCompositeOperation = 'screen'; ctx = c; HUB_LAMPS.forEach(l => glow(l[0], l[1] - 10, 58, '#ffd98a', 0.40 * nightLevel)); }
   c.globalCompositeOperation = 'source-over'; c.fillStyle = '#fff'; for (let i = 0; i < 26; i++) { c.globalAlpha = nightLevel * (0.35 + 0.35 * Math.sin(tNow * 2 + i * 7)); const sx = (i * 197) % W, sy = (i * 83) % 70 + 6; c.fillRect(sx, sy, 2, 2); }
   c.restore();
