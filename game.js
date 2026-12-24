@@ -26,8 +26,6 @@ const ITEMS = [
   { id: 'pawn',    name: 'Pawn Hat',           kind: 'cos', slot: 'hat',     cost: 80,  desc: 'A humble little piece.' },
   { id: 'heart',   name: 'Heart Skin',         kind: 'cos', slot: 'skin',    cost: 200, desc: 'Full of love.' },
   { id: 'brush',   name: 'Paintbrush Skin',    kind: 'cos', slot: 'skin',    cost: 200, desc: 'Splashy and colorful.' },
-  { id: 'sombrero', name: 'Sombrero', kind: 'cos', slot: 'hat', cost: 150, desc: 'Mexicamart exclusive. Ol\u00E9!', martOnly: true },
-  { id: 'burrito', name: 'Mega Burrito', kind: 'boost', cost: 250, desc: 'Mexicamart exclusive. +25% points per second', martOnly: true },
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. For sale for 10 seconds out of every 40!', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
@@ -78,7 +76,7 @@ S.shareCodes = S.shareCodes && typeof S.shareCodes === 'object' && !Array.isArra
 S.custom = Array.isArray(S.custom) ? S.custom.filter(c => c && typeof c.id === 'string' && /^cb\d+$/.test(c.id) && typeof c.amt === 'number' && isFinite(c.amt) && c.amt > 0).slice(0, 30) : [];
 const customRate = () => S.custom.reduce((a, c) => a + (isOn(c.id) ? c.amt : 0), 0);
 const fmtAmt = n => (+n).toLocaleString(undefined, { maximumFractionDigits: 1 });
-const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) * (isOn('burrito') ? 1.25 : 1) + customRate();
+const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate();
 // Limited Time Shirt: starts unavailable for 30s after you join, then for sale for 10s, then off again, and repeats (40s cycle)
 const JOINED = Date.now(), LIM_OFF = 30000, LIM_ON = 10000;
 function limitedPhase() { const p = (Date.now() - JOINED) % (LIM_OFF + LIM_ON); return p < LIM_OFF ? { on: false, secs: Math.ceil((LIM_OFF - p) / 1000) } : { on: true, secs: Math.ceil((LIM_OFF + LIM_ON - p) / 1000) }; }
@@ -265,7 +263,7 @@ $('#modal').addEventListener('click', e => {
 $('#wardrobeBtn').addEventListener('click', () => { if (!game) { setPause(false); openModal('wardrobe', false); } });
 
 /* ---------------- Input ---------------- */
-let drive = null, idad = null;
+let drive = null, idad = null, fanOn = false;
 let keys = {}, tap = {}; // tap: keys pressed since the last frame, so very quick taps still count
 const m = { x: W / 2, y: H / 2, down: false };
 let paused = false;
@@ -273,6 +271,11 @@ const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', pau
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
   if (drive && e.code === 'Escape') { exitDrive(); return; }
+  const gOk = !e.repeat && !typing(e) && !game && !modal && !paused && !flight && !P.dead;
+  if (e.code === 'KeyL' && gOk) { idadToggle('ps'); return; }
+  if (e.code === 'KeyU' && gOk) { idadToggle('pong'); return; }
+  if (e.code === 'KeyJ' && gOk) { if (!S.owned.massage) toast('Buy the Massage Gun at Mexicamart'); else if (Date.now() < gCd.massage) toast('Give your muscles a minute...'); else { gCd.massage = Date.now() + 5000; if (S.sick) { S.sick = false; S.sickClock = 0; save(); toast('Bzzzz... ahh! The massage gun cured your sickness'); } else toast('Bzzzz... ahh, so relaxing'); } return; }
+  if (e.code === 'Digit7' && gOk) { if (!S.owned.fan) toast('Buy the Fan at Mexicamart'); else { fanOn = !fanOn; toast(fanOn ? 'Fan on! Better sleep, and it takes 5 hits to knock you down' : 'Fan off'); fanHits = 0; } return; }
   if (e.code === 'KeyI' && !e.repeat && !typing(e) && !game && !modal && !paused && !flight) { idadToggle(); return; }
   if (e.code === 'KeyH' && !e.repeat && !typing(e) && !game && !modal && !paused && !flight && !drive) { const cr = carNear(); if (cr) { startDrive(cr); return; } }
   if (flight) { if (e.code === 'Escape') finishFlight(); return; }
@@ -936,7 +939,8 @@ function healNow() { // the rocking chair fixes you straight away
   toast(did ? 'The rocking chair fixes you right up! You feel great' : 'Rock, rock, rock... you are already in perfect health');
 }
 function gotRevived() { if (!P.dead || downT <= 0) return; downT = 0; P.dead = false; invuln = 5; toast('A friend revived you! No points lost'); }
-function startDeath() { // alone: you lose 100 points and wake in your bed. With other players nearby they have 25 seconds to revive you
+function startDeath() {
+  if (fanOn && S.owned.fan) { fanHits++; if (fanHits < 5) { invuln = 2; setTimeout(() => toast('Ow! The fan protects you (' + (5 - fanHits) + ' more hits and you go down)'), 0); return; } fanHits = 0; } // alone: you lose 100 points and wake in your bed. With other players nearby they have 25 seconds to revive you
   P.dead = true; P.zz = false; P.sit = false; P.sleep = false; P.moving = false; keys = {}; deadT = 0; monsters.length = 0;
   if (remotes.size > 0) { downT = 25; toast('You are down! Another player can revive you (25 seconds)'); } else { losePoints(); deathFx = { ph: 'out', t: 0 }; }
 }
@@ -977,10 +981,12 @@ function updateWorld(dt) {
   const sc = SC[scene];
   if (playTick(dt)) return;
   if (idadTick(dt)) return;
+  if (fanOn && S.owned.fan && P.zz) S.points += 5 * dt;
   if (!modal) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
     if (joy.on) { vx += joy.x; vy += joy.y; }
+    if (Date.now() < dizzyUntil) { vx = -vx; vy = -vy; }
     if (P.dead || deathFx) { vx = 0; vy = 0; P.sit = false; P.moving = false; }
     if (passOut > 0) { vx = 0; vy = 0; passOut -= dt; if (passOut <= 0) { P.sleep = false; toast('You wake up, feeling rested'); } }
     else if (P.sit && P.couch) { // napping on the couch: day and night flip 3 times, then you pass out
@@ -1012,8 +1018,8 @@ function nearest() {
   const list = sc.inter.slice();
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
   allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
+  (CARS[scene] || []).forEach(q => list.push({ x: q.x, y: q.y, r: 70, label: 'Take the car (H)', act() { startDrive(q); } }));
   if (isNH(scene)) {
-    (CARS[scene] || []).forEach(q => list.push({ x: q.x, y: q.y, r: 70, label: 'Take the car (H)', act() { startDrive(q); } }));
     if (scene === 'neighborhood') NPCS.forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
     NH_LOTS.forEach(l => { if (l.a !== scene || l.npc != null || allHouses(scene).some(x => x.h.x === l.x && x.h.y === l.y)) return; list.push({ x: l.x, y: l.y + 81, r: 70, label: 'Buy this furnished house (' + SALE_PRICE + ' pts)', act() { buyLotHouse(l); } }); });
   }
@@ -1208,7 +1214,12 @@ function lotHouse() { // the empty lot closest to you (for placing your own hous
 
 /* ---------------- Mexicamart (Neighborhood store) ---------------- */
 const IDAD = { id: 'idad', name: 'iDad', kind: 'gadget', cost: 800, desc: 'Mexicamart exclusive. Press I to use it: +10 points every second. The Wi-Fi is not always reliable!', martOnly: true };
-const MART_ITEMS = () => [IDAD].concat(ITEMS.filter(i => i.martOnly), ITEMS.filter(i => !i.limited && !i.martOnly));
+const MART_EXTRA = [IDAD,
+  { id: 'ps', name: 'PlayStation Controller', kind: 'gadget', cost: 500, desc: 'Mexicamart exclusive. Press L to play games: +4 points every second. Move to stop.', martOnly: true },
+  { id: 'pong', name: 'Mini Cup Pong', kind: 'gadget', cost: 200, desc: 'Mexicamart exclusive. Press U to play: a ball is tossed every 4 seconds, and half the time it lands for +30 points. Play over 1.5 minutes and you get dizzy (reversed controls)!', martOnly: true },
+  { id: 'massage', name: 'Massage Gun', kind: 'gadget', cost: 350, desc: 'Mexicamart exclusive. Press J to relax your muscles. It cures sickness!', martOnly: true },
+  { id: 'fan', name: 'Fan', kind: 'gadget', cost: 150, desc: 'Mexicamart exclusive. Press 7 to turn it on. You sleep better (+5 points every second asleep) and it takes 5 hits to knock you down instead of 1!', martOnly: true }];
+const MART_ITEMS = () => MART_EXTRA.concat(ITEMS.filter(i => i.martOnly), ITEMS.filter(i => !i.limited && !i.martOnly));
 const MART = {}; // id -> { out, rot, sale }
 let martT = 0, martInit = false;
 function martRoll() { // a new rotation: sold-out items come back (or stay out and eventually go on sale)
@@ -1219,7 +1230,7 @@ function martRoll() { // a new rotation: sold-out items come back (or stay out a
     else if (Math.random() < 0.25) { m.out = true; m.rot = 1; } });
   martInit = true;
 }
-function martNewDay() { if (S.nameLock) { S.name = S.nameBack || ''; S.nameLock = false; const ni = $('#nameIn'); if (ni) ni.value = S.name; save(); toast('The iDad Kid curse is over. You can pick your name again'); } Object.values(MART).forEach(m => { m.sale = false; }); }
+function martNewDay() { fanHits = 0; if (S.nameLock) { S.name = S.nameBack || ''; S.nameLock = false; const ni = $('#nameIn'); if (ni) ni.value = S.name; save(); toast('The iDad Kid curse is over. You can pick your name again'); } Object.values(MART).forEach(m => { m.sale = false; }); }
 setInterval(() => { martT++; if (martT >= 60) { martT = 0; martRoll(); if (martEl.style.display === 'block') martRender(); } }, 1000);
 const martEl = document.createElement('div');
 martEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(520px,94vw);max-height:86vh;overflow:auto;background:#2a1209f5;border:3px solid #ff9f1c;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
@@ -1233,18 +1244,18 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { martEl.style.display = 'none'; }
+function martHide() { martEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out || S.owned[i.id]) return; if (S.points < p) { toast('Not enough points'); return; } S.points -= p; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
-  const prev = NH_AREAS[k], next = NH_AREAS[k + 2];
+  const prev = k === 0 ? 'parking' : NH_AREAS[k], next = NH_AREAS[k + 2];
   SC[a] = { arrows: [next ? { x: 900, y: 205, label: () => 'More houses \u2192', act: () => goto(next, 45, 260) } : null, { x: 60, y: 205, label: () => '\u2190 Back', act: () => goto(prev, 915, 260) }].filter(Boolean),
     edges: Object.assign({ left: [prev, 915, 260, 224, 296] }, next ? { right: [next, 45, 260, 224, 296] } : {}), inter: [], portals: [],
     get solids() { return NH_SOLIDS.slice(NPCS.length).concat(allHouses(a).map(x => houseRect(x.h))); },
     draw() { drawNeighborhood(); allHouses(a).forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); } };
 });
 SC.neighborhood = {
-  arrows: [{ x: 900, y: 205, label: () => 'More houses \u2192', act: () => goto('neighborhood2', 45, 260) }, { x: 70, y: 205, label: () => '\u2190 Park', act: () => goto('park', 915, 260) }], edges: { right: ['neighborhood2', 45, 260, 224, 296], left: ['park', 915, 260, 224, 296] }, inter: [{ x: 490, y: 222, r: 60, label: 'Shop at Mexicamart', act() { martOpen(); } }], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
+  arrows: [{ x: 880, y: 205, label: () => 'Fiexa & parking \u2192', act: () => goto('parking', 45, 260) }, { x: 70, y: 205, label: () => '\u2190 Park', act: () => goto('park', 915, 260) }], edges: { right: ['parking', 45, 260, 224, 296], left: ['park', 915, 260, 224, 296] }, inter: [{ x: 490, y: 222, r: 60, label: 'Shop at Mexicamart', act() { martOpen(); } }], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
   get solids() { return NH_SOLIDS.concat([[440, 90, 100, 110]], allHouses('neighborhood').map(x => houseRect(x.h))); },
   draw() { drawNeighborhood(); allHouses('neighborhood').forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); }
 };
@@ -1305,12 +1316,13 @@ SC.park = {
 };
 
 /* ---------------- iDad and cars ---------------- */
-function idadToggle() {
-  if (!S.owned.idad) { toast('Buy the iDad at Mexicamart (Neighborhood)'); return; }
-  if (idad) { idad = null; P.sit = false; toast('You put the iDad away'); return; }
+function idadToggle(kind) {
+  const ps = kind === 'ps', pong = kind === 'pong';
+  if (!S.owned[kind || 'idad']) { toast('Buy the ' + (ps ? 'PlayStation Controller' : pong ? 'Mini Cup Pong' : 'iDad') + ' at Mexicamart (Neighborhood)'); return; }
+  if (idad) { idad = null; P.sit = false; toast('You stopped playing'); return; }
   if (P.dead || game) return;
-  idad = { t: 0, total: 0, run: null }; P.sit = true; P.couch = false;
-  if (Math.random() < 0.1) { idad.run = { i: 0, wp: [[60, 262], [900, 262], [P.x, P.y]] }; toast('The iDad glitched! You cannot control yourself!'); } else toast('On the iDad: +10 points every second (move to put it away)');
+  idad = { t: 0, total: 0, run: null, ps, pong, toss: 0 }; P.sit = true; P.couch = false;
+  if (ps) toast('Gaming time: +4 points every second (move to stop)'); else if (pong) toast('Mini Cup Pong! Keep tossing (move to stop). Too much fizzy juice and you get dizzy...'); else if (Math.random() < 0.1) { idad.run = { i: 0, wp: [[60, 262], [900, 262], [P.x, P.y]] }; toast('The iDad glitched! You cannot control yourself!'); } else toast('On the iDad: +10 points every second (move to put it away)');
 }
 function idadTick(dt) {
   if (!idad) return false;
@@ -1324,10 +1336,13 @@ function idadTick(dt) {
   }
   const mv = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || Math.abs(joy.x) + Math.abs(joy.y) > 0.4;
   if (mv && idad.t > 0.6) { idad = null; P.sit = false; toast('You put the iDad away'); return false; }
-  P.sit = true; P.moving = false; S.points += 10 * dt; idad.total += dt;
-  if (idad.total >= 360 && !S.nameLock) { S.nameBack = S.name; S.name = 'iDad Kid'; S.nameLock = true; const ni = $('#nameIn'); if (ni) ni.value = S.name; save(); toast('You spent the whole day on the iDad. Your name is now iDad Kid until tomorrow!'); }
+  P.sit = true; P.moving = false; S.points += (idad.ps ? 4 : idad.pong ? 0 : 10) * dt; idad.total += dt;
+  if (idad.pong) { idad.toss += dt; if (idad.toss >= 4) { idad.toss = 0; if (Math.random() < 0.5) { S.points += 30; toast('SPLASH! Into the cup: +30 points'); } else toast('Bounced off the rim!'); } if (idad.total >= 90) { if (dizzyUntil < Date.now()) toast('Whoa, too much fizzy juice! You are dizzy: your controls are reversed'); dizzyUntil = Date.now() + 60000; } }
+  if (!idad.ps && !idad.pong && idad.total >= 360 && !S.nameLock) { S.nameBack = S.name; S.name = 'iDad Kid'; S.nameLock = true; const ni = $('#nameIn'); if (ni) ni.value = S.name; save(); toast('You spent the whole day on the iDad. Your name is now iDad Kid until tomorrow!'); }
   return true;
 }
+const gCd = { massage: 0 };
+let fanHits = 0, dizzyUntil = 0;
 const CARS = {}; const CAR_COLS = ['#e63946', '#4dabf7', '#ffd23f', '#2a9d8f', '#c56cf0'];
 NH_AREAS.forEach((a, k) => { CARS[a] = [{ x: 220 + k * 40, y: 276, col: CAR_COLS[k % 5], look: 1 }, { x: 720 - k * 30, y: 246, col: CAR_COLS[(k + 2) % 5], look: -1 }]; });
 function drawCar(x, y, look, col, full) {
@@ -1340,6 +1355,36 @@ function drawCar(x, y, look, col, full) {
 function carNear() { const a = CARS[scene]; if (!a) return null; let b = null, bd = 90; a.forEach(q => { const d = Math.hypot(P.x - q.x, P.y - q.y); if (d < bd) { bd = d; b = q; } }); return b; }
 function startDrive(car) { if (drive || P.dead || game || modal) return; const a = CARS[scene]; a.splice(a.indexOf(car), 1); drive = { col: car.col }; P.sit = false; P.couch = false; idad = null; toast('You took the car! (WASD or arrows to drive, Esc to get out)'); }
 function exitDrive(silent) { if (!drive) return; (CARS[scene] || (CARS[scene] = [])).push({ x: P.x, y: P.y, col: drive.col, look: P.look || 1 }); drive = null; if (!silent) toast('You got out of the car'); }
+
+/* ---------------- Parking lot and Fiexa restaurant ---------------- */
+CARS.parking = [[120, 350, 1], [300, 350, -1], [520, 350, 1], [740, 350, -1], [200, 500, -1], [420, 500, 1], [640, 500, -1], [820, 500, 1]].map((p, k) => ({ x: p[0], y: p[1], look: p[2], col: CAR_COLS[k % 5] }));
+const DISHES = [['\uD83C\uDF2F', 'Burrito'], ['\uD83C\uDF2E', 'Tacos'], ['\uD83E\uDD6A', 'Quesadilla'], ['\uD83E\uDDC0', 'Nachos'], ['\uD83C\uDF69', 'Churros']];
+const FIEXA_FEE = 10, FIEXA_EAT = 50, dishCd = {};
+const fiexaEl = document.createElement('div');
+fiexaEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(480px,94vw);background:#3a0d0df5;border:3px solid #ffd23f;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(fiexaEl);
+function fiexaRender() {
+  fiexaEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF7D\uFE0F Fiexa</b><button data-fclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0 8px">Order a dish for ' + FIEXA_FEE + ' points. Eating it gives you ' + FIEXA_EAT + ' points!</div>' +
+    DISHES.map((d, i) => { const w = Math.ceil(Math.max(0, (dishCd[i] || 0) - Date.now()) / 1000); return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #ffd23f44"><div style="flex:1;font-size:17px">${d[0]} <b>${d[1]}</b></div><button data-fdish="${i}" ${w || S.points < FIEXA_FEE ? 'disabled' : ''} style="padding:8px 12px;border-radius:10px;border:0;background:#ffd23f;color:#222;font:800 14px sans-serif;cursor:pointer">${w ? 'cooking ' + w + 's' : 'Eat (' + FIEXA_FEE + ' pts)'}</button></div>`; }).join('');
+}
+function fiexaOpen() { fiexaRender(); fiexaEl.style.display = 'block'; modal = 'fiexa'; }
+setInterval(() => { if (fiexaEl.style.display === 'block') fiexaRender(); }, 1000);
+fiexaEl.addEventListener('click', e => { if (e.target.closest('[data-fclose]')) { closeModal(); return; } const b = e.target.closest('[data-fdish]'); if (!b) return; const i = +b.dataset.fdish; if ((dishCd[i] || 0) > Date.now()) return; if (S.points < FIEXA_FEE) { toast('Not enough points'); return; } S.points += FIEXA_EAT - FIEXA_FEE; dishCd[i] = Date.now() + 15000; save(); toast('Yum! You ate the ' + DISHES[i][1] + ': +' + FIEXA_EAT + ' points (fee ' + FIEXA_FEE + ')'); fiexaRender(); });
+function drawParking() {
+  const c = ctx; rect(0, 0, W, H, '#6cc063'); rect(0, 210, W, 390, '#55555e'); rect(0, 224, W, 72, '#4a4a52'); c.fillStyle = '#ffd23f'; for (let x = 10; x < W; x += 60) c.fillRect(x, 259, 34, 4);
+  c.fillStyle = '#fff'; [[80, 320], [260, 320], [480, 320], [700, 320], [160, 470], [380, 470], [600, 470], [780, 470]].forEach(p => { c.fillRect(p[0], p[1], 4, 80); c.fillRect(p[0] + 150, p[1], 4, 80); });
+  rect(380, 56, 200, 142, '#c0392b'); rect(372, 44, 216, 20, '#7b1e2e'); rr(396, 70, 168, 30, 8, '#ffd23f', '#7b1e2e'); txt('FIEXA', 480, 92, 24, '#7b1e2e');
+  for (let i = 0; i < 7; i++) rect(380 + i * 29, 106, 29, 12, i % 2 ? '#fff' : '#e63946'); rect(452, 140, 56, 58, '#5a2d0c'); rect(458, 146, 44, 52, isNight ? '#ffd27a' : '#ffe9a8'); rect(398, 130, 40, 34, '#8fd3ff'); rect(522, 130, 40, 34, '#8fd3ff');
+  txt('\uD83C\uDF7D\uFE0F', 424, 182, 16, '#fff'); lamp(340, 250); lamp(620, 250);
+  shadowTxt('Parking lot', 120, 44, 20, '#fff');
+}
+SC.parking = {
+  arrows: [{ x: 880, y: 205, label: () => 'More houses \u2192', act: () => goto('neighborhood2', 45, 260) }, { x: 70, y: 205, label: () => '\u2190 Neighborhood', act: () => goto('neighborhood', 915, 260) }],
+  edges: { right: ['neighborhood2', 45, 260, 224, 296], left: ['neighborhood', 915, 260, 224, 296] }, portals: [],
+  get solids() { return [[380, 56, 200, 142]]; },
+  inter: [{ x: 480, y: 214, r: 62, label: 'Eat at Fiexa', act() { fiexaOpen(); } }],
+  draw() { drawParking(); }
+};
 
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
@@ -1417,7 +1462,8 @@ function drawWorld() {
   if (scene === 'neighborhood') NPCS.forEach(n => ents.push({ y: n.y, f: () => drawNpc(n) }));
   (CARS[scene] || []).forEach(q => ents.push({ y: q.y + 10, f: () => { drawCar(q.x, q.y, q.look, q.col, true); } }));
   if (drive) ents.push({ y: P.y + 2, f: () => drawCar(P.x, P.y + 4, P.look || 1, drive.col, false) });
-  if (idad) ents.push({ y: P.y + 2, f: () => shadowTxt(idad.run ? '\uD83D\uDCF1 uncontrollable!' : '\uD83D\uDCF1 +10/sec', P.x, P.y - 48, 13, '#9fe') });
+  if (fanOn) ents.push({ y: P.y + 2, f: () => shadowTxt('\uD83C\uDF00', P.x + 26, P.y - 40 + Math.sin(tNow * 8) * 2, 16, '#fff') });
+  if (idad) ents.push({ y: P.y + 2, f: () => shadowTxt(idad.pong ? '\uD83E\uDD64 cup pong' : idad.ps ? '\uD83C\uDFAE +4/sec' : idad.run ? '\uD83D\uDCF1 uncontrollable!' : '\uD83D\uDCF1 +10/sec', P.x, P.y - 48, 13, '#9fe') });
   monsters.forEach(mo => { if (mo.s === scene) ents.push({ y: mo.y, f: () => { drawMonster(mo); if (mo.hp != null && mo.hp < 1) { const c = ctx; c.fillStyle = '#000a'; c.fillRect(mo.x - 14, mo.y - 36, 28, 5); c.fillStyle = '#ff4040'; c.fillRect(mo.x - 13, mo.y - 35, 26 * Math.max(0, mo.hp), 3); } if (mo.hurt > 0) { const c = ctx; c.save(); c.globalAlpha = 0.45; c.fillStyle = '#ff2020'; c.beginPath(); c.arc(mo.x, mo.y, 18, 0, 7); c.fill(); c.restore(); } } }); });
   { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); if (w && !P.dead && !P.sleep && MON_SCENES.includes(scene)) ents.push({ y: P.y + 1, f: () => { const c = ctx, l = P.look || 1, a = swingFx ? (swingFx.t / 0.25) : 0; c.save(); c.translate(P.x + l * 22, P.y - 2); c.rotate(l * (-0.5 + a * 1.6)); c.font = '22px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[2], 0, 0); c.restore(); if (swingFx) { c.save(); c.globalAlpha = 0.7 * (1 - a); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(P.x, P.y, 44, l > 0 ? -1.0 : Math.PI - 0.6, l > 0 ? 0.6 : Math.PI + 1.0); c.stroke(); c.restore(); } } }); } 
   if (rchair && rchair.s === scene) ents.push({ y: rchair.y + 20, f: () => { const a = Math.sin(performance.now() / 380) * 0.16; ctx.save(); ctx.translate(rchair.x, rchair.y + 22); ctx.rotate(a); ctx.font = '44px serif'; ctx.textAlign = 'center'; ctx.fillText('\uD83E\uDE91', 0, 0); ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -22, 26, 0.35, Math.PI - 0.35); ctx.stroke(); ctx.restore(); } });
@@ -1528,7 +1574,7 @@ if (!/^[a-z0-9]{8}$/.test(S.pid || '')) { S.pid = (Math.random().toString(36) + 
 const netScene = () => game ? '_game' : (scene === 'house' || scene === 'house2') ? scene + ':' + (visiting ? visiting.pid : S.pid) : scene;
 let serverId = ''; // our id when playing through server.js (the relay uses myId)
 const peers = new Map(); // id -> last time we heard from them
-const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox', 'sombrero'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
+const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
 let rws = null, relayTry = 0, relayBuf = new Uint8Array(0), relayTick = 0, relayReady = false;
 const enc = new TextEncoder(), dec = new TextDecoder();
 const mqStr = x => { const b = enc.encode(x); return [b.length >> 8, b.length & 255, ...b]; };
@@ -1829,7 +1875,7 @@ function spawnBot() {
   for (const k in EQV) if (k !== 'color' && Math.random() < 0.5) eq[k] = pickRand(EQV[k]);
   bots.push({ good: Math.random() < 0.5, name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
 }
-const SCENE_NAMES = { park: 'Park', neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
+const SCENE_NAMES = { parking: 'Parking lot', park: 'Park', neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
 const BOT_EXITS = { // where a bot walks to leave an area, and where it shows up on the other side
   hub: [{ to: 'forest', x: 185, y: 566, sx: 480, sy: 70 }, { to: 'beach', x: 775, y: 566, sx: 480, sy: 70 }, { to: 'arcade', x: 950, y: 286, sx: 45, sy: 286 }, { to: 'stadium', x: 10, y: 286, sx: 915, sy: 286 }],
   forest: [{ to: 'hub', x: 480, y: 12, sx: 185, sy: 525 }], beach: [{ to: 'hub', x: 480, y: 12, sx: 775, sy: 525 }],
@@ -2486,7 +2532,7 @@ $('#secHouse').addEventListener('click', () => {
 $('#secSell').addEventListener('click', () => {
   if (!confirm('Sell EVERYTHING you own (items, colors, weapons, furniture, house) for half the points back?')) return;
   let back = 0; const sell = (key, cost) => { if (S.owned[key]) { back += Math.floor(cost / 2); S.owned[key] = false; S.on[key] = false; } };
-  ITEMS.forEach(i => sell(i.id, i.cost)); sell('idad', IDAD.cost); EXCL.forEach(e => sell('col_' + e[1], e[2])); SLEEP.forEach(x => sell(x[0], x[3])); WEAPONS.forEach(w => sell('w_' + w[0], w[3]));
+  ITEMS.forEach(i => sell(i.id, i.cost)); MART_EXTRA.forEach(i => sell(i.id, i.cost)); fanOn = false; EXCL.forEach(e => sell('col_' + e[1], e[2])); SLEEP.forEach(x => sell(x[0], x[3])); WEAPONS.forEach(w => sell('w_' + w[0], w[3]));
   sell('axe', AXE_COST); sell('cleaner', CLEAN_COST); sell('phone', PHONE_COST);
   S.fl.forEach(o => { const f = FURN.find(x => x[0] === o.id); if (f) back += Math.floor(f[3] / 2); }); S.fl = [];
   if (S.house) { back += Math.floor(HOUSE_COST / 2); S.house = null; }

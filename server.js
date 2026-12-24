@@ -24,8 +24,8 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 1024 });
-const SCENES = new Set(['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'park', 'neighborhood2', 'neighborhood3', 'house', 'house2', '_game']); // _game = inside a minigame (hidden from the world)
-const EQ = { color: ["#55d68a", "#8d949e", "#c8cdd6", "#e6b422", "#e53935", "#3b82f6", "#ffd23f", "#ff9f43", "#8e5cf0", "#8b5a2b", "#ff6b9d", "#7b1e2e", "#14b8a6", "#4dd8ff", "#a3e635", "#f1f5f9", "#2b2f3a", "#ff0000", "#00c853", "#0000ff", "#00ffff", "#ff00ff", "#ffff00", "#000000", "#ffffff", "#ff2bd6", "#00b3ff", "#ff6a00", "#6a00ff", "shimmer", "rainbow"], hat: ['pawn', 'musicbox', 'sombrero'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
+const SCENES = new Set(['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'park', 'parking', 'neighborhood2', 'neighborhood3', 'house', 'house2', '_game']); // _game = inside a minigame (hidden from the world)
+const EQ = { color: ["#55d68a", "#8d949e", "#c8cdd6", "#e6b422", "#e53935", "#3b82f6", "#ffd23f", "#ff9f43", "#8e5cf0", "#8b5a2b", "#ff6b9d", "#7b1e2e", "#14b8a6", "#4dd8ff", "#a3e635", "#f1f5f9", "#2b2f3a", "#ff0000", "#00c853", "#0000ff", "#00ffff", "#ff00ff", "#ffff00", "#000000", "#ffffff", "#ff2bd6", "#00b3ff", "#ff6a00", "#6a00ff", "shimmer", "rainbow"], hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
 const players = new Map();
 let nextId = 1;
 
@@ -55,7 +55,7 @@ wss.on('connection', ws => {
     if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
     if (Number.isInteger(m.eq && m.eq.dirty)) eq.dirty = m.eq.dirty & 31; // bits: hat, glasses, shirt, skin look brown; 16 = knocked down
     if (typeof m.pid === 'string' && /^[a-z0-9]{8}$/.test(m.pid)) p.pid = m.pid;
-    if ('house' in m) p.house = m.house && typeof m.house === 'object' && ['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'park', 'neighborhood2', 'neighborhood3'].includes(m.house.s) ? { s: m.house.s, x: num(m.house.x, 0, 960, 480), y: num(m.house.y, 0, 600, 300) } : null;
+    if ('house' in m) p.house = m.house && typeof m.house === 'object' && ['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'park', 'parking', 'neighborhood2', 'neighborhood3'].includes(m.house.s) ? { s: m.house.s, x: num(m.house.x, 0, 960, 480), y: num(m.house.y, 0, 600, 300) } : null;
     if (Array.isArray(m.hf)) p.hf = m.hf.slice(0, 40).filter(a => Array.isArray(a)).map(a => [Math.floor(num(a[0], 0, 15, 0)), Math.round(num(a[1], 0, 960, 0)), Math.round(num(a[2], 0, 600, 0)), a[3] ? 1 : 0, Math.floor(num(a[4], 0, 3, 0))]);
     p.room = typeof m.room === 'string' && /^[A-Z0-9]{4,10}$/.test(m.room) ? m.room : ''; // friends lobby code ('' = public)
     p.sh = Array.isArray(m.sh) && typeof m.sh[0] === 'string' && /^[A-Z]{3}$/.test(m.sh[0]) ? [m.sh[0], Math.floor(num(m.sh[1], 0, 999999, 0))] : null; // share-an-item claim
