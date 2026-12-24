@@ -940,6 +940,7 @@ function healNow() { // the rocking chair fixes you straight away
 }
 function gotRevived() { if (!P.dead || downT <= 0) return; downT = 0; P.dead = false; invuln = 5; toast('A friend revived you! No points lost'); }
 function startDeath() {
+  if (S.god) return;
   if (fanOn && S.owned.fan) { fanHits++; if (fanHits < 5) { invuln = 2; setTimeout(() => toast('Ow! The fan protects you (' + (5 - fanHits) + ' more hits and you go down)'), 0); return; } fanHits = 0; } // alone: you lose 100 points and wake in your bed. With other players nearby they have 25 seconds to revive you
   P.dead = true; P.zz = false; P.sit = false; P.sleep = false; P.moving = false; keys = {}; deadT = 0; monsters.length = 0;
   if (remotes.size > 0) { downT = 25; toast('You are down! Another player can revive you (25 seconds)'); } else { losePoints(); deathFx = { ph: 'out', t: 0 }; }
@@ -2618,6 +2619,9 @@ $('#secBuy').addEventListener('click', () => {
   save(); renderBoosts(); renderInv(); toast('Bought everything in the shop!');
 });
 $('#secNight').addEventListener('click', () => { setClock(isNight ? 0 : 180); isNight = !isNight; secretRender(); });
+const godLabel = () => { $('#secGod').textContent = S.god ? 'Invincible: ON (click to turn off)' : 'Invincible: OFF (click to turn on)'; };
+$('#secGod').addEventListener('click', () => { S.god = !S.god; save(); godLabel(); toast(S.god ? 'You are invincible until you turn it off!' : 'Invincible is off'); });
+godLabel();
 $('#secDie').addEventListener('click', () => { setPause(false); P.dead = true; P.sit = false; P.sleep = false; P.moving = false; toast('You lie down on the ground... press G to get up'); });
 $('#secDirty').addEventListener('click', () => { ['hat', 'glasses', 'shirt', 'skin'].forEach(sl => { const id = S.eq[sl]; if (id) { S.dirty[id] = true; delete S.cleanDays[id]; } }); save(); toast('The clothes you are wearing are dirty!'); });
 $('#secSick').addEventListener('click', () => { S.sick = true; S.sickClock = 0; pukeT = 0; save(); toast('You feel sick... sleep in your bed to get better'); });
