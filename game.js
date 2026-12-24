@@ -26,6 +26,8 @@ const ITEMS = [
   { id: 'pawn',    name: 'Pawn Hat',           kind: 'cos', slot: 'hat',     cost: 80,  desc: 'A humble little piece.' },
   { id: 'heart',   name: 'Heart Skin',         kind: 'cos', slot: 'skin',    cost: 200, desc: 'Full of love.' },
   { id: 'brush',   name: 'Paintbrush Skin',    kind: 'cos', slot: 'skin',    cost: 200, desc: 'Splashy and colorful.' },
+  { id: 'sombrero', name: 'Sombrero', kind: 'cos', slot: 'hat', cost: 150, desc: 'Mexicamart exclusive. Ol\u00E9!', martOnly: true },
+  { id: 'burrito', name: 'Mega Burrito', kind: 'boost', cost: 250, desc: 'Mexicamart exclusive. +25% points per second', martOnly: true },
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. For sale for 10 seconds out of every 40!', limited: true },
 ];
 const item = id => ITEMS.find(i => i.id === id);
@@ -76,7 +78,7 @@ S.shareCodes = S.shareCodes && typeof S.shareCodes === 'object' && !Array.isArra
 S.custom = Array.isArray(S.custom) ? S.custom.filter(c => c && typeof c.id === 'string' && /^cb\d+$/.test(c.id) && typeof c.amt === 'number' && isFinite(c.amt) && c.amt > 0).slice(0, 30) : [];
 const customRate = () => S.custom.reduce((a, c) => a + (isOn(c.id) ? c.amt : 0), 0);
 const fmtAmt = n => (+n).toLocaleString(undefined, { maximumFractionDigits: 1 });
-const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate();
+const rate = () => (isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) * (isOn('burrito') ? 1.25 : 1) + customRate();
 // Limited Time Shirt: starts unavailable for 30s after you join, then for sale for 10s, then off again, and repeats (40s cycle)
 const JOINED = Date.now(), LIM_OFF = 30000, LIM_ON = 10000;
 function limitedPhase() { const p = (Date.now() - JOINED) % (LIM_OFF + LIM_ON); return p < LIM_OFF ? { on: false, secs: Math.ceil((LIM_OFF - p) / 1000) } : { on: true, secs: Math.ceil((LIM_OFF + LIM_ON - p) / 1000) }; }
@@ -179,7 +181,7 @@ function renderModal() {
   else h += `<button data-tab="wardrobe" class="${modal === 'wardrobe' ? 'cur' : ''}">Wardrobe</button><button data-tab="colors" class="${modal === 'colors' ? 'cur' : ''}">Colors</button><span class="sp"></span><b style="color:var(--acc)">${fmtPts(S.points)} pts</b> <button data-close="1">Close (Q)</button></div>`;
   if (modal === 'buy' || modal === 'upgrades') {
     const kind = modal === 'upgrades' ? 'boost' : 'cos';
-    const rows = ITEMS.filter(i => i.kind === kind && !S.owned[i.id]).map(i => {
+    const rows = ITEMS.filter(i => i.kind === kind && !S.owned[i.id] && !i.martOnly).map(i => {
       const gone = i.limited && !limitedLeft();
       let note = '';
       if (i.limited) { const l = limitedPhase(); note = ` <span class="tag" id="limTag">${limTagText(l)}</span>`; }
@@ -263,12 +265,16 @@ $('#modal').addEventListener('click', e => {
 $('#wardrobeBtn').addEventListener('click', () => { if (!game) { setPause(false); openModal('wardrobe', false); } });
 
 /* ---------------- Input ---------------- */
+let drive = null, idad = null;
 let keys = {}, tap = {}; // tap: keys pressed since the last frame, so very quick taps still count
 const m = { x: W / 2, y: H / 2, down: false };
 let paused = false;
 const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); renderLobby(); renderShare(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
+  if (drive && e.code === 'Escape') { exitDrive(); return; }
+  if (e.code === 'KeyI' && !e.repeat && !typing(e) && !game && !modal && !paused && !flight) { idadToggle(); return; }
+  if (e.code === 'KeyH' && !e.repeat && !typing(e) && !game && !modal && !paused && !flight && !drive) { const cr = carNear(); if (cr) { startDrive(cr); return; } }
   if (flight) { if (e.code === 'Escape') finishFlight(); return; }
   if (talkNpc && e.code === 'Escape') { closeTalk(); return; }
   if (P.dead && downT <= 0 && !deathFx && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; deadT = 0; invuln = 5; toast('You get back up'); return; }
@@ -462,6 +468,12 @@ function drawBlob(c, x, y, r, o) {
     c.beginPath(); c.roundRect(-r * 0.36, hy + r * 0.1, r * 0.72, r * 0.16, 3); c.fill(); c.stroke();
     if (o.dirty && o.dirty.hat) { c.fillStyle = 'rgba(105,62,24,0.72)'; c.beginPath(); c.arc(0, hy - r * 0.55, r * 0.26, 0, 7); c.fill(); c.beginPath(); c.moveTo(-r * 0.14, hy - r * 0.3); c.lineTo(r * 0.14, hy - r * 0.3); c.lineTo(r * 0.24, hy + r * 0.12); c.lineTo(-r * 0.24, hy + r * 0.12); c.closePath(); c.fill(); c.beginPath(); c.roundRect(-r * 0.36, hy + r * 0.1, r * 0.72, r * 0.16, 3); c.fill(); }
   }
+  if (o.hat === 'sombrero') {
+    const hy = -r * 0.95; c.fillStyle = '#e9c46a'; c.strokeStyle = '#8a5a14'; c.lineWidth = 1.5;
+    c.beginPath(); c.ellipse(0, hy + r * 0.08, r * 1.05, r * 0.22, 0, 0, 7); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(-r * 0.32, hy - r * 0.5, r * 0.64, r * 0.55, [r * 0.3, r * 0.3, 0, 0]); c.fill(); c.stroke();
+    c.fillStyle = '#e63946'; c.fillRect(-r * 0.32, hy - r * 0.08, r * 0.64, r * 0.1);
+  }
   if (o.hat === 'musicbox') {
     const hy = -r * 1.05, w = r * 0.8, hh = r * 0.5; c.fillStyle = '#b5773a'; c.strokeStyle = '#4a2a10'; c.lineWidth = 1.5;
     c.beginPath(); c.roundRect(-w / 2, hy - hh, w, hh, 3); c.fill(); c.stroke();
@@ -495,7 +507,7 @@ function spawnChests() { // 1 to 5 chests, fresh every time you enter the forest
   for (let tries = 0; chests.length < n && tries < 400; tries++) { const x = rand(60, 900), y = rand(130, 540); if (!blocked(x, y)) chests.push({ x, y, t: Math.random() * 9 }); }
 }
 let visiting = null; // when you are inside another player's house: { pid, name, h, fl }
-function goto(name, x, y) { if (name !== 'house' && name !== 'house2') visiting = null; if (typeof placing !== 'undefined' && placing) cancelPlace(); if (name === 'forest') spawnChests(); if (name === 'beach') spawnShells(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
+function goto(name, x, y) { if (drive && !/^(neighborhood|park)/.test(name)) exitDrive(true); if (name !== 'house' && name !== 'house2') visiting = null; if (typeof placing !== 'undefined' && placing) cancelPlace(); if (name === 'forest') spawnChests(); if (name === 'beach') spawnShells(); discover(name); scene = name; P.x = x; P.y = y; P.sit = false; portalCd = 0.5; }
 const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 
 function building(x, y, w, h, wall, roof, label, doorX) {
@@ -964,6 +976,7 @@ function updateWorld(dt) {
   worldTick();
   const sc = SC[scene];
   if (playTick(dt)) return;
+  if (idadTick(dt)) return;
   if (!modal) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
@@ -977,7 +990,7 @@ function updateWorld(dt) {
     if (vx || vy) { P.sit = false; P.sleep = false; P.couch = false; }
     P.moving = !!(vx || vy) && !P.sit && !P.sleep;
     if (P.moving) {
-      const l = Math.hypot(vx, vy), sp = 175 * (isOn('boots') ? 1.4 : 1);
+      const l = Math.hypot(vx, vy), sp = 175 * (isOn('boots') ? 1.4 : 1) * (drive ? 2.3 : 1);
       if (vx) P.look = Math.sign(vx);
       const hit = (x, y) => sc.solids.some(s => { const cx = clamp(x, s[0], s[0] + s[2]), cy = clamp(y, s[1], s[1] + s[3]); return Math.hypot(x - cx, y - cy) < P.r * 0.8; });
       const stuck = hit(P.x, P.y); // if we ever start inside an obstacle, let us walk out
@@ -1000,6 +1013,7 @@ function nearest() {
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
   allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   if (isNH(scene)) {
+    (CARS[scene] || []).forEach(q => list.push({ x: q.x, y: q.y, r: 70, label: 'Take the car (H)', act() { startDrive(q); } }));
     if (scene === 'neighborhood') NPCS.forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
     NH_LOTS.forEach(l => { if (l.a !== scene || l.npc != null || allHouses(scene).some(x => x.h.x === l.x && x.h.y === l.y)) return; list.push({ x: l.x, y: l.y + 81, r: 70, label: 'Buy this furnished house (' + SALE_PRICE + ' pts)', act() { buyLotHouse(l); } }); });
   }
@@ -1193,17 +1207,19 @@ function lotHouse() { // the empty lot closest to you (for placing your own hous
 }
 
 /* ---------------- Mexicamart (Neighborhood store) ---------------- */
+const IDAD = { id: 'idad', name: 'iDad', kind: 'gadget', cost: 800, desc: 'Mexicamart exclusive. Press I to use it: +10 points every second. The Wi-Fi is not always reliable!', martOnly: true };
+const MART_ITEMS = () => [IDAD].concat(ITEMS.filter(i => i.martOnly), ITEMS.filter(i => !i.limited && !i.martOnly));
 const MART = {}; // id -> { out, rot, sale }
 let martT = 0, martInit = false;
 function martRoll() { // a new rotation: sold-out items come back (or stay out and eventually go on sale)
-  ITEMS.filter(i => !i.limited).forEach(i => { const m = MART[i.id] || (MART[i.id] = { out: false, rot: 0, sale: false });
+  MART_ITEMS().forEach(i => { const m = MART[i.id] || (MART[i.id] = { out: false, rot: 0, sale: false });
     if (!martInit) { m.out = Math.random() < 0.25; m.rot = m.out ? 1 : 0; return; }
     if (m.sale) return;
     if (m.out) { m.rot++; if (m.rot > 3) { m.out = false; m.sale = true; } else if (Math.random() < 0.5) { m.out = false; m.rot = 0; } }
     else if (Math.random() < 0.25) { m.out = true; m.rot = 1; } });
   martInit = true;
 }
-function martNewDay() { Object.values(MART).forEach(m => { m.sale = false; }); }
+function martNewDay() { if (S.nameLock) { S.name = S.nameBack || ''; S.nameLock = false; const ni = $('#nameIn'); if (ni) ni.value = S.name; save(); toast('The iDad Kid curse is over. You can pick your name again'); } Object.values(MART).forEach(m => { m.sale = false; }); }
 setInterval(() => { martT++; if (martT >= 60) { martT = 0; martRoll(); if (martEl.style.display === 'block') martRender(); } }, 1000);
 const martEl = document.createElement('div');
 martEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(520px,94vw);max-height:86vh;overflow:auto;background:#2a1209f5;border:3px solid #ff9f1c;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
@@ -1211,14 +1227,14 @@ document.body.appendChild(martEl);
 function martPrice(i) { return MART[i.id].sale ? Math.ceil(i.cost / 2) : i.cost; }
 function martRender() {
   if (!martInit) martRoll();
-  const rows = ITEMS.filter(i => !i.limited && !S.owned[i.id]).map(i => { const m = MART[i.id], p = martPrice(i);
+  const rows = MART_ITEMS().filter(i => !S.owned[i.id]).map(i => { const m = MART[i.id], p = martPrice(i);
     const btn = m.out ? '<button disabled style="padding:8px 12px;border-radius:10px;border:0;background:#555;color:#ccc;font:700 14px sans-serif">SOLD OUT</button>' : `<button data-mbuy="${i.id}" ${S.points < p ? 'disabled' : ''} style="padding:8px 12px;border-radius:10px;border:0;background:#ff9f1c;color:#222;font:800 14px sans-serif;cursor:pointer">${m.sale ? '<s style="opacity:.6">' + i.cost + '</s> ' : ''}${p} pts</button>`;
-    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #ff9f1c44"><div style="flex:1"><b>${i.name}</b>${m.sale ? ' <span style="background:#e63946;border-radius:6px;padding:1px 6px;font-size:12px">ON SALE</span>' : ''}<br><small style="opacity:.75">${i.desc}</small></div>${btn}</div>`; });
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #ff9f1c44"><div style="flex:1"><b>${i.name}</b>${i.martOnly ? ' <span style="background:#2a9d8f;border-radius:6px;padding:1px 6px;font-size:12px">EXCLUSIVE</span>' : ''}${m.sale ? ' <span style="background:#e63946;border-radius:6px;padding:1px 6px;font-size:12px">ON SALE</span>' : ''}<br><small style="opacity:.75">${i.desc}</small></div>${btn}</div>`; });
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
 function martHide() { martEl.style.display = 'none'; }
-martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = item(b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out || S.owned[i.id]) return; if (S.points < p) { toast('Not enough points'); return; } S.points -= p; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
+martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out || S.owned[i.id]) return; if (S.points < p) { toast('Not enough points'); return; } S.points -= p; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
   const prev = NH_AREAS[k], next = NH_AREAS[k + 2];
@@ -1287,6 +1303,43 @@ SC.park = {
   ],
   draw() { drawPark(); }
 };
+
+/* ---------------- iDad and cars ---------------- */
+function idadToggle() {
+  if (!S.owned.idad) { toast('Buy the iDad at Mexicamart (Neighborhood)'); return; }
+  if (idad) { idad = null; P.sit = false; toast('You put the iDad away'); return; }
+  if (P.dead || game) return;
+  idad = { t: 0, total: 0, run: null }; P.sit = true; P.couch = false;
+  if (Math.random() < 0.1) { idad.run = { i: 0, wp: [[60, 262], [900, 262], [P.x, P.y]] }; toast('The iDad glitched! You cannot control yourself!'); } else toast('On the iDad: +10 points every second (move to put it away)');
+}
+function idadTick(dt) {
+  if (!idad) return false;
+  if (P.dead || game || scene === 'house' || scene === 'house2') { idad = null; return false; }
+  idad.t += dt;
+  if (idad.run) {
+    const w = idad.run.wp[idad.run.i], dx = w[0] - P.x, dy = w[1] - P.y, d = Math.hypot(dx, dy);
+    if (d < 12) { if (++idad.run.i >= idad.run.wp.length) { idad.run = null; P.sit = true; toast('Back on the iDad. The Wi-Fi is still on!'); } }
+    else { P.x += dx / d * 300 * dt; P.y += dy / d * 300 * dt; P.look = Math.sign(dx) || P.look; P.moving = true; P.sit = false; }
+    return true;
+  }
+  const mv = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || Math.abs(joy.x) + Math.abs(joy.y) > 0.4;
+  if (mv && idad.t > 0.6) { idad = null; P.sit = false; toast('You put the iDad away'); return false; }
+  P.sit = true; P.moving = false; S.points += 10 * dt; idad.total += dt;
+  if (idad.total >= 360 && !S.nameLock) { S.nameBack = S.name; S.name = 'iDad Kid'; S.nameLock = true; const ni = $('#nameIn'); if (ni) ni.value = S.name; save(); toast('You spent the whole day on the iDad. Your name is now iDad Kid until tomorrow!'); }
+  return true;
+}
+const CARS = {}; const CAR_COLS = ['#e63946', '#4dabf7', '#ffd23f', '#2a9d8f', '#c56cf0'];
+NH_AREAS.forEach((a, k) => { CARS[a] = [{ x: 220 + k * 40, y: 276, col: CAR_COLS[k % 5], look: 1 }, { x: 720 - k * 30, y: 246, col: CAR_COLS[(k + 2) % 5], look: -1 }]; });
+function drawCar(x, y, look, col, full) {
+  const c = ctx; c.save(); c.translate(x, y); c.scale(look < 0 ? -1 : 1, 1);
+  if (full) { c.fillStyle = '#0004'; c.beginPath(); c.ellipse(0, 22, 44, 8, 0, 0, 7); c.fill(); rr(-30, -14, 56, 22, 8, col, '#0008'); rr(-18, -26, 34, 16, 6, '#cfefff', '#0008'); }
+  rr(-42, 0, 84, 24, 9, col, '#0008'); c.fillStyle = '#ffe9a0'; c.fillRect(36, 6, 6, 6); c.fillStyle = '#e63946'; c.fillRect(-42, 6, 5, 6);
+  c.fillStyle = '#222'; [-24, 24].forEach(wx => { c.beginPath(); c.arc(wx, 24, 8, 0, 7); c.fill(); });
+  c.restore();
+}
+function carNear() { const a = CARS[scene]; if (!a) return null; let b = null, bd = 90; a.forEach(q => { const d = Math.hypot(P.x - q.x, P.y - q.y); if (d < bd) { bd = d; b = q; } }); return b; }
+function startDrive(car) { if (drive || P.dead || game || modal) return; const a = CARS[scene]; a.splice(a.indexOf(car), 1); drive = { col: car.col }; P.sit = false; P.couch = false; idad = null; toast('You took the car! (WASD or arrows to drive, Esc to get out)'); }
+function exitDrive(silent) { if (!drive) return; (CARS[scene] || (CARS[scene] = [])).push({ x: P.x, y: P.y, col: drive.col, look: P.look || 1 }); drive = null; if (!silent) toast('You got out of the car'); }
 
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
@@ -1362,6 +1415,9 @@ function drawWorld() {
   mines.forEach(mi => { if (mi.s === scene) ents.push({ y: mi.y - 30, f: () => drawMine(mi) }); });
   booms.forEach(b => { if (b.s === scene) ents.push({ y: b.y + 40, f: () => drawBoom(b) }); });
   if (scene === 'neighborhood') NPCS.forEach(n => ents.push({ y: n.y, f: () => drawNpc(n) }));
+  (CARS[scene] || []).forEach(q => ents.push({ y: q.y + 10, f: () => { drawCar(q.x, q.y, q.look, q.col, true); } }));
+  if (drive) ents.push({ y: P.y + 2, f: () => drawCar(P.x, P.y + 4, P.look || 1, drive.col, false) });
+  if (idad) ents.push({ y: P.y + 2, f: () => shadowTxt(idad.run ? '\uD83D\uDCF1 uncontrollable!' : '\uD83D\uDCF1 +10/sec', P.x, P.y - 48, 13, '#9fe') });
   monsters.forEach(mo => { if (mo.s === scene) ents.push({ y: mo.y, f: () => { drawMonster(mo); if (mo.hp != null && mo.hp < 1) { const c = ctx; c.fillStyle = '#000a'; c.fillRect(mo.x - 14, mo.y - 36, 28, 5); c.fillStyle = '#ff4040'; c.fillRect(mo.x - 13, mo.y - 35, 26 * Math.max(0, mo.hp), 3); } if (mo.hurt > 0) { const c = ctx; c.save(); c.globalAlpha = 0.45; c.fillStyle = '#ff2020'; c.beginPath(); c.arc(mo.x, mo.y, 18, 0, 7); c.fill(); c.restore(); } } }); });
   { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); if (w && !P.dead && !P.sleep && MON_SCENES.includes(scene)) ents.push({ y: P.y + 1, f: () => { const c = ctx, l = P.look || 1, a = swingFx ? (swingFx.t / 0.25) : 0; c.save(); c.translate(P.x + l * 22, P.y - 2); c.rotate(l * (-0.5 + a * 1.6)); c.font = '22px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[2], 0, 0); c.restore(); if (swingFx) { c.save(); c.globalAlpha = 0.7 * (1 - a); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(P.x, P.y, 44, l > 0 ? -1.0 : Math.PI - 0.6, l > 0 ? 0.6 : Math.PI + 1.0); c.stroke(); c.restore(); } } }); } 
   if (rchair && rchair.s === scene) ents.push({ y: rchair.y + 20, f: () => { const a = Math.sin(performance.now() / 380) * 0.16; ctx.save(); ctx.translate(rchair.x, rchair.y + 22); ctx.rotate(a); ctx.font = '44px serif'; ctx.textAlign = 'center'; ctx.fillText('\uD83E\uDE91', 0, 0); ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -22, 26, 0.35, Math.PI - 0.35); ctx.stroke(); ctx.restore(); } });
@@ -1472,7 +1528,7 @@ if (!/^[a-z0-9]{8}$/.test(S.pid || '')) { S.pid = (Math.random().toString(36) + 
 const netScene = () => game ? '_game' : (scene === 'house' || scene === 'house2') ? scene + ':' + (visiting ? visiting.pid : S.pid) : scene;
 let serverId = ''; // our id when playing through server.js (the relay uses myId)
 const peers = new Map(); // id -> last time we heard from them
-const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
+const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox', 'sombrero'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
 let rws = null, relayTry = 0, relayBuf = new Uint8Array(0), relayTick = 0, relayReady = false;
 const enc = new TextEncoder(), dec = new TextDecoder();
 const mqStr = x => { const b = enc.encode(x); return [b.length >> 8, b.length & 255, ...b]; };
@@ -1572,7 +1628,7 @@ function netUpdate(dt) {
 setInterval(() => { const now = Date.now(); for (const [pid, v] of housesSeen) if (now - v.t > 8000) housesSeen.delete(pid); }, 2000);
 const REMOTE_COLS = ['#ff9f43', '#4dd8ff', '#c56cf0', '#ff6b81', '#feca57', '#7bed9f', '#70a1ff'];
 $('#nameIn').value = S.name;
-$('#nameIn').addEventListener('input', e => { S.name = e.target.value.replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16); save(); });
+$('#nameIn').addEventListener('input', e => { if (S.nameLock) { e.target.value = S.name; return; } S.name = e.target.value.replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16); save(); });
 netConnect();
 
 /* ---------------- Rock paper scissors: sit at a table next to a friend (or a bot) and press 8 ---------------- */
