@@ -1019,7 +1019,7 @@ function nearest() {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
-  allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
+  allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); const gate = knGate(x, v); if (gate) { toast(gate); return; } visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   (CARS[scene] || []).forEach(q => list.push({ x: q.x, y: q.y, r: 70, label: 'Take the car (H)', act() { startDrive(q); } }));
   if (isNH(scene)) {
     if (scene === 'neighborhood') NPCS.forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
@@ -1181,8 +1181,10 @@ function enterNpcHouse(n) {
   else { const lost = Math.min(500, Math.floor(S.points)); S.points -= lost; save(); n.text = 'Hey! Get out of my house!'; n.t2 = 4; toast('Trespassing! ' + n.name + ' fined you ' + lost + ' points. Knock first next time (press M)'); }
   visiting = { pid: n.id, name: n.name, h: { s: 'neighborhood', x: g.cx, y: g.doorY - 81 }, fl: npcFl(n) }; goto('house', 480, 510);
 }
-function knockNear() { // press M at a resident's door to knock (otherwise M buries a landmine)
-  if (scene !== 'neighborhood' || game || modal || P.dead) return false;
+function knockNear() { // press M at a door to knock (otherwise M buries a landmine)
+  if (game || modal || P.dead) return false;
+  if (knockPlayerHouse()) return true;
+  if (scene !== 'neighborhood') return false;
   const n = NPCS.find(q => Math.hypot(P.x - npcGeo(q).cx, P.y - npcGeo(q).doorY) < 80); if (!n) return false;
   const now = Date.now(); if (now < n.knockCd) return true; n.knockCd = now + 1200;
   if (Math.random() < 0.5) { n.open = now + 30000; n.knocks = 0; n.knockedUntil = 0; n.text = 'Come in!'; n.t2 = 4; toast('Knock knock! ' + n.name + ' opened the door: "Come in!" (walk in with Q, no fine)'); return true; }
@@ -1461,6 +1463,52 @@ SC.casino = {
   }
 };
 
+/* ---------------- Knocking on another player's door ---------------- */
+const cleanKn = v => Array.isArray(v) ? v.slice(0, 3).filter(k => Array.isArray(k) && typeof k[0] === 'string' && /^[a-z0-9]{1,12}$/.test(k[0]) && Number.isInteger(k[1]) && k[1] >= 0 && k[1] < 1e6 && [1, 2, 3, 4].includes(k[2])).map(k => [k[0], k[1], k[2], Math.max(0, Math.min(1000, k[3] | 0)), String(k[4] || '').replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16)]) : null;
+let knOut = [], knPend = [], knSeen = new Set(), knMine = null, knState = new Map(); // knState: house owner pid -> { ok, until }
+function knClean() { const now = Date.now(); knOut = knOut.filter(k => k.until > now); }
+function knSend(to, st, amt) { knOut.push({ to, n: Math.floor(Math.random() * 900000) + 1, st, amt: amt || 0, until: Date.now() + 6000 }); if (knOut.length > 3) knOut.shift(); sendNow(); }
+function knockPlayerHouse() {
+  const x = allHouses(scene).find(h => !h.own && Math.hypot(P.x - h.h.x, P.y - (h.h.y + 81)) < 90); if (!x) return false;
+  const v = housesSeen.get(x.pid); if (!v || !v.id) { toast('Nobody is home right now'); return true; }
+  const now = Date.now(); if (knMine && now - knMine.t < 3000) return true;
+  knState.delete(x.pid); const n = Math.floor(Math.random() * 900000) + 1; knMine = { to: v.id, pid: x.pid, name: x.name, n, t: now, until: now + 30000 };
+  knOut.push({ to: v.id, n, st: 1, until: now + 30000 }); if (knOut.length > 3) knOut.shift(); sendNow();
+  toast('Knock knock! You knocked on ' + x.name + "'s door. Waiting for an answer...");
+  return true;
+}
+function knGate(x, v) { // returns a message if you may not walk in, else null (and may charge the fine)
+  const st = knState.get(x.pid), now = Date.now();
+  if (st && st.until > now) { if (st.ok) return null; return x.name + ' said no. Knock again (press M) and wait for them to accept'; }
+  if (S.tmBackup != null) return null;
+  const fine = Math.min(500, Math.floor(S.points)); S.points -= fine; save();
+  if (v && v.id && fine > 0) knSend(v.id, 4, fine);
+  setTimeout(() => toast('Trespassing! You paid ' + x.name + ' ' + fine + ' points. Knock first next time (press M at the door)'), 100);
+  return null;
+}
+const knEl = document.createElement('div');
+knEl.style.cssText = 'position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:47;width:min(420px,92vw);background:#1b1730f5;border:3px solid #ffd23f;border-radius:16px;padding:14px;color:#fff;font:700 16px sans-serif;text-align:center;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(knEl);
+function knShow() {
+  if (!knPend.length) { knEl.style.display = 'none'; return; }
+  const k = knPend[0]; knEl.style.display = 'block';
+  knEl.innerHTML = '\uD83D\uDEAA <b>' + (k.name || 'Someone') + '</b> would like to enter your house.<br>Do you accept?<div style="margin-top:10px"><button data-kn="2" style="padding:9px 20px;margin:0 6px;border:0;border-radius:10px;background:#2ecc71;color:#022;font:800 15px sans-serif;cursor:pointer">Accept</button><button data-kn="3" style="padding:9px 20px;margin:0 6px;border:0;border-radius:10px;background:#e63946;color:#fff;font:800 15px sans-serif;cursor:pointer">Decline</button></div>';
+}
+knEl.addEventListener('click', e => { const b = e.target.closest('[data-kn]'); if (!b || !knPend.length) return; const k = knPend.shift(); knOut.push({ to: k.from, n: k.n, st: +b.dataset.kn, until: Date.now() + 8000 }); sendNow(); toast(b.dataset.kn === '2' ? 'You let ' + (k.name || 'them') + ' in' : 'You declined'); knShow(); });
+function knTick() {
+  const now = Date.now(), others = lobbyOthers(), me = myRid(), live = new Set();
+  for (const o of others) { const kn = o[6]; if (!Array.isArray(kn) || !o[3]) continue;
+    for (const k of kn) { if (k[0] !== me) continue; const key = o[3] + ':' + k[1] + ':' + k[2];
+      if (k[2] === 1) { live.add(o[3] + ':' + k[1]); if (!knSeen.has(key)) { knSeen.add(key); knPend.push({ from: String(o[3]), n: k[1], name: k[4] }); knShow(); } }
+      else if (k[2] === 4) { if (!knSeen.has(key)) { knSeen.add(key); S.points += k[3]; save(); toast((k[4] || 'Someone') + ' walked into your house without knocking and paid you ' + k[3] + ' points'); } }
+      else if (knMine && k[1] === knMine.n && !knSeen.has(key)) { knSeen.add(key);
+        if (k[2] === 2) { knState.set(knMine.pid, { ok: true, until: now + 300000 }); toast(knMine.name + ' said "Come in!" You can walk in for free (press Q at the door)'); }
+        else { knState.set(knMine.pid, { ok: false, until: now + 300000 }); toast(knMine.name + ' declined. You cannot go in until you knock again and they accept'); }
+        knMine = null; } } }
+  const before = knPend.length; knPend = knPend.filter(k => live.has(k.from + ':' + k.n)); if (knPend.length !== before) knShow(); // they took the knock back / left
+  if (knMine && now > knMine.until) { toast('Nobody answered your knock'); knMine = null; }
+}
+
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
   BASE_SOLIDS[n] = SC[n].solids.slice(); const d0 = SC[n].draw;
@@ -1684,12 +1732,12 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   if (o.gone) { peers.delete(o.id); remotes.delete(o.id); relayInfo.delete(o.id); return; }
   if (!peers.has(o.id) && peers.size >= 60) return;
   peers.set(o.id, Date.now());
-  relayInfo.set(o.id, { zz: o.zz ? 1 : 0, off: Array.isArray(o.clk) && isFinite(+o.clk[0]) ? clamp(+o.clk[0], 0, 360000) : 0, ts: Array.isArray(o.clk) && isFinite(+o.clk[1]) ? clamp(Math.floor(+o.clk[1]), 0, 4e12) : 0, sh: cleanSh(o.sh), gv: cleanGv(o.gv), t: Date.now() });
+  relayInfo.set(o.id, { zz: o.zz ? 1 : 0, off: Array.isArray(o.clk) && isFinite(+o.clk[0]) ? clamp(+o.clk[0], 0, 360000) : 0, ts: Array.isArray(o.clk) && isFinite(+o.clk[1]) ? clamp(Math.floor(+o.clk[1]), 0, 4e12) : 0, sh: cleanSh(o.sh), gv: cleanGv(o.gv), kn: cleanKn(o.kn), t: Date.now() });
   if (typeof o.pid === 'string' && /^[a-z0-9]{8}$/.test(o.pid) && o.pid !== S.pid) { // remember this player's house (it may be in another room)
     const hh = o.house && typeof o.house === 'object' && HOUSE_SCENES.includes(o.house.s) ? { s: o.house.s, x: clamp(+o.house.x || 0, 0, W), y: clamp(+o.house.y || 0, 0, H) } : null;
     const nm = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
     let v = housesSeen.get(o.pid); if (!v) { v = { pid: o.pid, fl: [] }; housesSeen.set(o.pid, v); }
-    v.name = nm; v.h = hh; v.t = Date.now(); if (Array.isArray(o.hf)) { v.fl = decodeFl(o.hf); if (visiting && visiting.pid === o.pid) visiting.fl = v.fl; }
+    v.name = nm; v.h = hh; v.t = Date.now(); v.id = String(o.id); if (Array.isArray(o.hf)) { v.fl = decodeFl(o.hf); if (visiting && visiting.pid === o.pid) visiting.fl = v.fl; }
   }
   const mine = netScene();
   if (mine === '_game' || o.scene !== mine || typeof o.scene !== 'string' || !/^[a-z0-9]+(:[a-z0-9]{8})?$/.test(o.scene) || !SC[o.scene.split(':')[0]]) { remotes.delete(o.id); return; }
@@ -1716,8 +1764,8 @@ function netConnect() {
     let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
     if (d.t === 'hello') { serverId = String(d.id); return; } // the id the Node server gave us
     if (d.t !== 's') return;
-    if (Array.isArray(d.h)) for (const [pid, nm, hs, hx, hy] of d.h) { if (typeof pid !== 'string' || pid === S.pid) continue; let v = housesSeen.get(pid); if (!v) { v = { pid, fl: [] }; housesSeen.set(pid, v); } v.name = String(nm || '').slice(0, 16); v.h = { s: hs, x: clamp(+hx || 0, 0, W), y: clamp(+hy || 0, 0, H) }; v.t = Date.now(); }
-    if (Array.isArray(d.w)) { srvW = d.w.slice(0, 100).map(a => [a && a[0] ? 1 : 0, +(a && a[1]) || 0, +(a && a[2]) || 0, String((a && a[3]) || ''), cleanSh(a && a[4]), cleanGv(a && a[5])]); srvWt = Date.now(); }
+    if (Array.isArray(d.h)) for (const [pid, nm, hs, hx, hy, hid] of d.h) { if (typeof pid !== 'string' || pid === S.pid) continue; let v = housesSeen.get(pid); if (!v) { v = { pid, fl: [] }; housesSeen.set(pid, v); } v.name = String(nm || '').slice(0, 16); v.h = { s: hs, x: clamp(+hx || 0, 0, W), y: clamp(+hy || 0, 0, H) }; v.t = Date.now(); if (hid) v.id = String(hid); }
+    if (Array.isArray(d.w)) { srvW = d.w.slice(0, 100).map(a => [a && a[0] ? 1 : 0, +(a && a[1]) || 0, +(a && a[2]) || 0, String((a && a[3]) || ''), cleanSh(a && a[4]), cleanGv(a && a[5]), cleanKn(a && a[6])]); srvWt = Date.now(); }
     if (d.hf && visiting && d.hf.pid === visiting.pid) visiting.fl = decodeFl(d.hf.fl);
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
@@ -1740,7 +1788,7 @@ setInterval(() => {
   ws.send(JSON.stringify(posMsg()));
 }, 100);
 function netUpdate(dt) {
-  rpsTick(dt); shareTick();
+  rpsTick(dt); shareTick(); knTick();
   for (const r of remotes.values()) {
     r.t += dt; if (r.t2 > 0) r.t2 -= dt; const f = Math.min(1, dt * 10), px = r.x, py = r.y;
     r.x += (r.tx - r.x) * f; r.y += (r.ty - r.y) * f; if (Math.hypot(r.x - px, r.y - py) > 0.2) r.moving = 1;
@@ -1845,7 +1893,7 @@ function renderShare() {
 }
 let shClaim = null, shGrant = null; const shDone = new Set();
 function sendNow() { try { if (useRelay) relayPublish(posMsg()); else if (ws && ws.readyState === 1) ws.send(JSON.stringify(posMsg())); } catch (e) {} } // send right away instead of waiting for the next tick
-function shareOut() { return { sh: shClaim ? [shClaim.c, shClaim.n] : undefined, gv: shGrant ? [shGrant.to, shGrant.key, shGrant.n] : undefined }; }
+function shareOut() { knClean(); return { kn: knOut.length ? knOut.map(k => [k.to, k.n, k.st, k.amt || 0, S.name || 'Someone']) : undefined, sh: shClaim ? [shClaim.c, shClaim.n] : undefined, gv: shGrant ? [shGrant.to, shGrant.key, shGrant.n] : undefined }; }
 function receiveItem(key) {
   const name = shareName(key);
   if (S.owned[key]) { toast('You already have the ' + name); return; }
@@ -2193,7 +2241,7 @@ let srvW = [], srvWt = 0; // other players in the lobby as the Node server repor
 const relayInfo = new Map(); // same thing through the public relay: id -> { zz, off, ts, t }
 const cleanSh = v => Array.isArray(v) && typeof v[0] === 'string' && /^[A-Z]{3}$/.test(v[0]) && Number.isInteger(v[1]) ? [v[0], v[1]] : null;
 const cleanGv = v => Array.isArray(v) && typeof v[0] === 'string' && /^[a-z0-9]{1,12}$/.test(v[0]) && typeof v[1] === 'string' && /^[a-z0-9_]{1,24}$/.test(v[1]) && Number.isInteger(v[2]) ? [v[0], v[1], v[2]] : null;
-const lobbyOthers = () => { if (useRelay) { const now = Date.now(), a = []; for (const [id, v] of relayInfo) { if (now - v.t > 6000) relayInfo.delete(id); else a.push([v.zz, v.off, v.ts, id, v.sh, v.gv]); } return a; } return Date.now() - srvWt < 3000 ? srvW : []; };
+const lobbyOthers = () => { if (useRelay) { const now = Date.now(), a = []; for (const [id, v] of relayInfo) { if (now - v.t > 6000) relayInfo.delete(id); else a.push([v.zz, v.off, v.ts, id, v.sh, v.gv, v.kn]); } return a; } return Date.now() - srvWt < 3000 ? srvW : []; };
 const iSleep = () => !!(P.sleep && P.zz && !P.dead && !deathFx);
 const sleepCount = () => { const o = lobbyOthers(), total = o.length + 1; return { total, need: Math.min(total, 3), asleep: (iSleep() ? 1 : 0) + o.filter(x => x[0]).length }; };
 function worldTick() {

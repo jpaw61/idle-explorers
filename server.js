@@ -62,6 +62,7 @@ wss.on('connection', ws => {
     p.gv = Array.isArray(m.gv) && typeof m.gv[0] === 'string' && /^[a-z0-9]{1,12}$/.test(m.gv[0]) && typeof m.gv[1] === 'string' && /^[a-z0-9_]{1,24}$/.test(m.gv[1]) ? [m.gv[0], m.gv[1], Math.floor(num(m.gv[2], 0, 999999, 0))] : null; // share-an-item grant
     p.zz = m.zz ? 1 : 0; p.clk = Array.isArray(m.clk) ? [num(m.clk[0], 0, 360000, 0), num(m.clk[1], 0, 4e12, 0)] : [0, 0]; // asleep flag and day/night clock
     p.rps = m.rps && typeof m.rps === 'object' && typeof m.rps.to === 'string' && /^[a-z0-9]{1,12}$/.test(m.rps.to) ? { to: m.rps.to, n: Math.floor(num(m.rps.n, 0, 999999, 0)), st: Math.floor(num(m.rps.st, 1, 3, 1)), pk: Math.floor(num(m.rps.pk, -1, 2, -1)) } : null; // rock paper scissors state
+    p.kn = Array.isArray(m.kn) ? m.kn.slice(0, 3).filter(k => Array.isArray(k) && typeof k[0] === 'string' && /^[a-z0-9]{1,12}$/.test(k[0])).map(k => [k[0], Math.floor(num(k[1], 0, 999999, 0)), Math.floor(num(k[2], 1, 4, 1)), Math.floor(num(k[3], 0, 1000, 0)), String(k[4] || '').replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16)]) : []; // knock on a house door: [to, nonce, 1 knock/2 yes/3 no/4 fine paid, amount, name]
     p.rv = typeof m.rv === 'string' && /^[a-z0-9]{1,12}$/.test(m.rv) ? m.rv : ''; // id of a downed player this one is reviving right now
     p.eq = eq; p.last = now;
   });
@@ -77,9 +78,9 @@ setInterval(() => {
     const o = list.filter(p => p.id !== me.id && p.scene === me.scene && p.scene !== '_game' && (p.room || '') === (me.room || ''))
       .map(p => [p.id, p.name, Math.round(p.x), Math.round(p.y), p.look, p.moving, p.eq, p.say, p.sid, p.rv || '', p.rps || null]);
     const same = list.filter(p => p.id !== me.id && (p.room || '') === (me.room || ''));
-    const h = same.filter(p => p.pid && p.house && p.house.s === me.scene).map(p => [p.pid, p.name, p.house.s, p.house.x, p.house.y]); // houses standing in my area
+    const h = same.filter(p => p.pid && p.house && p.house.s === me.scene).map(p => [p.pid, p.name, p.house.s, p.house.x, p.house.y, String(p.id)]); // houses standing in my area
     const vm = /^house2?:([a-z0-9]{8})$/.exec(me.scene), owner = vm && same.find(p => p.pid === vm[1]);
-    const w = same.map(p => [p.zz | 0, Math.round((p.clk || [0, 0])[0]), Math.round((p.clk || [0, 0])[1]), String(p.id), p.sh || 0, p.gv || 0]); // everyone else in the lobby: asleep? and their clock
+    const w = same.map(p => [p.zz | 0, Math.round((p.clk || [0, 0])[0]), Math.round((p.clk || [0, 0])[1]), String(p.id), p.sh || 0, p.gv || 0, (p.kn && p.kn.length) ? p.kn : 0]); // everyone else in the lobby: asleep? and their clock
     ws.send(JSON.stringify({ t: 's', n: list.length, o, h, w, hf: owner ? { pid: owner.pid, fl: owner.hf || [] } : undefined }));
   }
 }, 100);
