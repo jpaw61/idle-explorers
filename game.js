@@ -1022,7 +1022,7 @@ function nearest() {
   allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); const gate = knGate(x, v); if (gate) { toast(gate); return; } visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   (CARS[scene] || []).forEach(q => list.push({ x: q.x, y: q.y, r: 70, label: 'Take the car (H)', act() { startDrive(q); } }));
   if (isNH(scene)) {
-    if (scene === 'neighborhood') NPCS.forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
+    if (isNH(scene)) NPCS.filter(n => npcArea(n) === scene).forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
     NH_LOTS.forEach(l => { if (l.a !== scene || l.npc != null || allHouses(scene).some(x => x.h.x === l.x && x.h.y === l.y)) return; list.push({ x: l.x, y: l.y + 81, r: 70, label: 'Buy this furnished house (' + SALE_PRICE + ' pts)', act() { buyLotHouse(l); } }); });
   }
   const TT = TREES[scene];
@@ -1100,7 +1100,7 @@ const NH_LOTS = [{ x: 130, y: 140, npc: 0 }, { x: 330, y: 140 }, { x: 630, y: 14
 const NPCS = [
   { id: 'npc00001', name: 'Mia', age: 34, lot: 0, color: '#ff9f43', eq: { hat: 'pawn' }, hue: 0, furn: ['couch', 'tv', 'bed', 'plant', 'washer', 'decor'],
     chatter: ['Lovely day!', 'Hi neighbor!', 'Mind the flowers!'], greet: 'Hi there! Welcome to the Neighborhood!',
-    opts: [{ q: 'Who lives here?', a: ['Me, Grandpa Bo, Pip and Dot! The empty lots are free for new neighbors.', 'Four of us so far. Want to move in?'] }, { q: 'What do you do for fun?', a: ['I bake cookies. Do not tell Pip!', 'Long walks, and rock paper scissors!'] }, { q: 'Any tips?', a: ['Knock first (press M at a door) or you get fined 500 points!', 'Be polite. Knock, then wait for the door.'] }] },
+    opts: [{ q: 'Who lives here?', a: ['Me, Grandpa Bo, Pip and Dot here. More neighbors live east, past the parking lot!', 'Twelve of us in all. Houses for sale are 150 points, want to move in?'] }, { q: 'What do you do for fun?', a: ['I bake cookies. Do not tell Pip!', 'Long walks, and rock paper scissors!'] }, { q: 'Any tips?', a: ['Knock first (press M at a door) or you get fined 500 points!', 'Be polite. Knock, then wait for the door.'] }] },
   { id: 'npc00002', name: 'Grandpa Bo', age: 76, lot: 2, color: '#9aa4b8', eq: { glasses: 'glasses' }, hue: 200, furn: ['bed', 'tv', 'plant'],
     chatter: ['Back in my day...', 'Hmph. Kids.', 'Nice weather for a nap.'], greet: 'Well hello, youngster. Back in my day we only had one TV channel.',
     opts: [{ q: 'Why is your house so tiny?', a: ['Tiny home, tiny worries!', 'Fewer rooms to clean, my friend.'] }, { q: 'Tell me a story', a: ['Once I flew through a storm. The airplane snacks were terrible.', 'I once met a zombie. We shared a sandwich.'] }, { q: 'Can I come in?', a: ['Knock first, youngster. And do NOT knock five times!', 'Only if you knock politely. Press M.'] }] },
@@ -1121,7 +1121,28 @@ const NH_TREES = [[40, 560], [920, 560], [250, 535], [710, 535]];
 NH_LOTS.forEach(l => { l.a = 'neighborhood'; });
 const NH_AREAS = ['neighborhood', 'neighborhood2', 'neighborhood3'], isNH = sc => NH_AREAS.includes(sc);
 NH_AREAS.slice(1).forEach(a => [[130, 140], [330, 140], [630, 140], [830, 140], [130, 390], [330, 390], [630, 390], [830, 390]].forEach(p => NH_LOTS.push({ x: p[0], y: p[1], a })));
-const NH_SOLIDS = NPCS.map(n => npcGeo(n).rect).concat(NH_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]));
+/* more residents in the East and Far East streets */
+const MORE_NPCS = [
+  { name: 'Rosa', age: 28, lot: 8, color: '#ff6b81', eq: { hat: 'pawn' }, hue: 330, furn: ['couch', 'tv', 'bed', 'plant', 'decor'], chatter: ['Nice to meet you!', 'I love this street.', 'Hola!'], greet: 'Hola! I just moved in. Do you like my house?',
+    opts: [{ q: 'Where did you move from?', a: ['The beach! Too much sand.', 'Far away. The airport was great.'] }, { q: 'Do you like it here?', a: ['I love it. Everybody waves.', 'Very quiet. Except Max.'] }, { q: 'Any tips?', a: ['Knock before you enter, always!', 'Try Fiexa. The food is okay.'] }] },
+  { name: 'Max', age: 12, lot: 10, color: '#2ecc71', eq: {}, hue: 120, furn: ['bed', 'tv', 'headphones', 'piggy'], chatter: ['I am so bored!', 'Race you!', 'Did you see that car?'], greet: 'Hey! Wanna race to the park?',
+    opts: [{ q: 'What do you like?', a: ['Video games. And pizza.', 'Cars! Not stealing them though. Okay maybe once.'] }, { q: 'Are you in school?', a: ['Ugh, yes. Do not remind me.', 'Summer break! Best time.'] }, { q: 'Can I see your room?', a: ['Knock first!', 'Mom says ask nicely. Press M.'] }] },
+  { name: 'Granny Lou', age: 82, lot: 13, color: '#e6b8d4', eq: { glasses: 'glasses' }, hue: 40, furn: ['bed', 'plant', 'tv'], chatter: ['Where are my glasses?', 'Cookies, dear?', 'Kids these days...'], greet: 'Oh hello dear! Come closer, I cannot see you.',
+    opts: [{ q: 'How old are you?', a: ['Old enough to know better, dear.', 'I stopped counting. Eighty-something.'] }, { q: 'What is your secret?', a: ['Naps. Many naps.', 'Cookies, and no landmines.'] }, { q: 'Can I come in?', a: ['Knock softly, dear. My ears are fine.', 'Press M and wait, sweetie.'] }] },
+  { name: 'Ted', age: 55, lot: 15, color: '#f5cd79', eq: { shirt: 'energy' }, hue: 70, furn: ['couch', 'tv', 'bed', 'washer', 'plant'], chatter: ['Grilling today!', 'Hot enough for you?', 'Mind the grass.'], greet: 'Howdy neighbor! Hungry?',
+    opts: [{ q: 'What is cooking?', a: ['Burgers. Do not tell Dot!', 'Everything. It is a big grill.'] }, { q: 'Do you work?', a: ['Plumber! I fix toilets.', 'Retired soon. Very soon.'] }, { q: 'Nice yard!', a: ['Thanks! Twelve years of mowing.', 'The grass is greener over here.'] }] },
+  { name: 'Zoe', age: 7, lot: 16, color: '#ff9ff3', eq: {}, hue: 300, furn: ['bed', 'piggy', 'decor', 'plant'], chatter: ['I can do a cartwheel!', 'Tag!', 'Look, a bug!'], greet: 'Hi! I am seven and a half!',
+    opts: [{ q: 'What are you doing?', a: ['Looking for bugs.', 'Playing pretend. I am a queen.'] }, { q: 'Do you have a pet?', a: ['A pet rock named Steve.', 'A goldfish. He is shy.'] }, { q: 'Want to play?', a: ['Yes! Tag, you are it!', 'Later, mom says dinner soon.'] }] },
+  { name: 'Chef Sal', age: 47, lot: 18, color: '#ff7f50', eq: { hat: 'pawn' }, hue: 15, furn: ['couch', 'tv', 'bed', 'washer', 'plant', 'decor'], chatter: ['Mamma mia!', 'Smells delicious!', 'More salt!'], greet: 'Ah, a visitor! Have you eaten?',
+    opts: [{ q: 'Do you work at Fiexa?', a: ['I taught them everything. Sort of.', 'Their pasta needs more love.'] }, { q: 'Favorite food?', a: ['Pizza. Always pizza.', 'Anything I did not burn.'] }, { q: 'Can I have a taste?', a: ['Visit Fiexa, they pay me for it!', 'Maybe. Knock first.'] }] },
+  { name: 'Old Pete', age: 70, lot: 21, color: '#b2bec3', eq: { glasses: 'glasses' }, hue: 220, furn: ['bed', 'tv', 'plant'], chatter: ['Get off my lawn!', 'Humph.', 'In my day, no landmines.'], greet: 'You there! Mind the garden!',
+    opts: [{ q: 'Are you grumpy?', a: ['I am NOT grumpy!', 'Only on weekdays. And weekends.'] }, { q: 'Tell me about this place', a: ['Used to be all trees. Then came houses.', 'Quietest street in town. Was.'] }, { q: 'Can I come in?', a: ['Knock. Politely. Then wait.', 'Hmph. Press M, I suppose.'] }] },
+  { name: 'Kit', age: 19, lot: 22, color: '#74b9ff', eq: { shirt: 'energy' }, hue: 190, furn: ['couch', 'tv', 'bed', 'headphones', 'decor'], chatter: ['Vibing.', 'New song drop!', 'Wanna hang?'], greet: 'Yo! Just chilling. What is up?',
+    opts: [{ q: 'What music do you like?', a: ['Everything with a beat.', 'Lo-fi. Great for naps.'] }, { q: 'Do you go to college?', a: ['Next year. Scary.', 'Online. In my pajamas.'] }, { q: 'Nice place!', a: ['Thanks! It is mostly posters.', 'Mom still pays the rent. Shh.'] }] },
+];
+MORE_NPCS.forEach((n, i) => { n.id = 'npc' + String(5 + i).padStart(5, '0'); NPCS.push(n); NH_LOTS[n.lot].npc = NPCS.length - 1; n.seed = (NPCS.length) * 3.7; n.text = ''; n.t2 = 0; n.chat = 2; n.open = 0; n.knockedUntil = 0; n.knocks = 0; n.knockCd = 0; const g = npcGeo(n); n.x = g.cx + (NH_LOTS[n.lot].x > 700 ? -100 : 100) * g.s; n.y = g.doorY + 16; });
+const npcArea = n => NH_LOTS[n.lot].a;
+const nhSolids = a => NPCS.filter(n => npcArea(n) === a).map(n => npcGeo(n).rect).concat(a === 'neighborhood' || true ? NH_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]) : []);
 function drawNeighborhood() {
   const c = ctx;
   rect(0, 0, W, H, '#6cc063');
@@ -1153,8 +1174,8 @@ function drawNpc(n) {
   shadowTxt(n.name + ' (' + n.age + ')', n.x, n.y - 42, 13, '#fff'); if (near) drawBubble(n.text, n.x, n.y - 66, n.t2);
 }
 function npcTick(dt) {
-  if (scene !== 'neighborhood') { if (talkNpc) closeTalk(); return; }
-  for (const n of NPCS) {
+  if (!isNH(scene)) { if (talkNpc) closeTalk(); return; }
+  for (const n of NPCS) { if (npcArea(n) !== scene) continue;
     if (n.t2 > 0) n.t2 -= dt;
     if (Math.hypot(P.x - n.x, P.y - n.y) < 170 && (n.chat -= dt) <= 0) { n.chat = 7 + Math.random() * 5; if (n.t2 <= 0) { n.text = pickRand(n.chatter); n.t2 = 3.5; } }
   }
@@ -1179,13 +1200,13 @@ function enterNpcHouse(n) {
   else if (n.knockedUntil > now) { toast('Nobody answered the door. Knock again with M'); return; }
   else if (S.tmBackup != null) toast('Trespassing! (no fine in test mode)');
   else { const lost = Math.min(500, Math.floor(S.points)); S.points -= lost; save(); n.text = 'Hey! Get out of my house!'; n.t2 = 4; toast('Trespassing! ' + n.name + ' fined you ' + lost + ' points. Knock first next time (press M)'); }
-  visiting = { pid: n.id, name: n.name, h: { s: 'neighborhood', x: g.cx, y: g.doorY - 81 }, fl: npcFl(n) }; goto('house', 480, 510);
+  visiting = { pid: n.id, name: n.name, h: { s: npcArea(n), x: g.cx, y: g.doorY - 81 }, fl: npcFl(n) }; goto('house', 480, 510);
 }
 function knockNear() { // press M at a door to knock (otherwise M buries a landmine)
   if (game || modal || P.dead) return false;
   if (knockPlayerHouse()) return true;
-  if (scene !== 'neighborhood') return false;
-  const n = NPCS.find(q => Math.hypot(P.x - npcGeo(q).cx, P.y - npcGeo(q).doorY) < 80); if (!n) return false;
+  if (!isNH(scene)) return false;
+  const n = NPCS.find(q => npcArea(q) === scene && Math.hypot(P.x - npcGeo(q).cx, P.y - npcGeo(q).doorY) < 80); if (!n) return false;
   const now = Date.now(); if (now < n.knockCd) return true; n.knockCd = now + 1200;
   if (Math.random() < 0.5) { n.open = now + 30000; n.knocks = 0; n.knockedUntil = 0; n.text = 'Come in!'; n.t2 = 4; toast('Knock knock! ' + n.name + ' opened the door: "Come in!" (walk in with Q, no fine)'); return true; }
   n.knockedUntil = now + 60000; n.knocks++;
@@ -1257,13 +1278,13 @@ NH_AREAS.slice(1).forEach((a, k) => {
   const prev = k === 0 ? 'parking' : NH_AREAS[k], next = NH_AREAS[k + 2];
   SC[a] = { arrows: [next ? { x: 900, y: 205, label: () => 'More houses \u2192', act: () => goto(next, 45, 260) } : null, { x: 60, y: 205, label: () => '\u2190 Back', act: () => goto(prev, 915, 260) }].filter(Boolean),
     edges: Object.assign({ left: [prev, 915, 260, 224, 296] }, next ? { right: [next, 45, 260, 224, 296] } : {}), inter: [], portals: [],
-    get solids() { return NH_SOLIDS.slice(NPCS.length).concat(allHouses(a).map(x => houseRect(x.h))); },
+    get solids() { return nhSolids(a).concat(allHouses(a).map(x => houseRect(x.h))); },
     draw() { drawNeighborhood(); allHouses(a).forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); } };
 });
 SC.neighborhood3.portals = [{ x: 440, y: 560, w: 80, h: 30, to: 'casino', sx: 480, sy: 520 }]; SC.neighborhood3.arrows.push({ x: 480, y: 520, label: () => '\u2193 Casino', act: () => goto('casino', 480, 520) });
 SC.neighborhood = {
   arrows: [{ x: 880, y: 205, label: () => 'Fiexa & parking \u2192', act: () => goto('parking', 45, 260) }, { x: 70, y: 205, label: () => '\u2190 Park', act: () => goto('park', 915, 260) }], edges: { right: ['parking', 45, 260, 224, 296], left: ['park', 915, 260, 224, 296] }, inter: [{ x: 490, y: 222, r: 60, label: 'Shop at Mexicamart', act() { martOpen(); } }], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
-  get solids() { return NH_SOLIDS.concat([[440, 90, 100, 110]], allHouses('neighborhood').map(x => houseRect(x.h))); },
+  get solids() { return nhSolids('neighborhood').concat([[440, 90, 100, 110]], allHouses('neighborhood').map(x => houseRect(x.h))); },
   draw() { drawNeighborhood(); allHouses('neighborhood').forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); }
 };
 /* ---------------- The Park (play structure) ---------------- */
@@ -1582,7 +1603,7 @@ function drawWorld() {
   planted.forEach(pl => { if (pl.s === scene) ents.push({ y: pl.y - 30, f: () => { const c = ctx; c.save(); c.translate(pl.x, pl.y); c.fillStyle = '#3a4a3a'; c.strokeStyle = '#111'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 10, 6, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = Math.sin(pl.t * 3) > 0 ? '#30ff60' : '#146628'; c.beginPath(); c.arc(0, -2, 2.5, 0, 7); c.fill(); c.restore(); } }); });
   mines.forEach(mi => { if (mi.s === scene) ents.push({ y: mi.y - 30, f: () => drawMine(mi) }); });
   booms.forEach(b => { if (b.s === scene) ents.push({ y: b.y + 40, f: () => drawBoom(b) }); });
-  if (scene === 'neighborhood') NPCS.forEach(n => ents.push({ y: n.y, f: () => drawNpc(n) }));
+  if (isNH(scene)) NPCS.filter(n => npcArea(n) === scene).forEach(n => ents.push({ y: n.y, f: () => drawNpc(n) }));
   (CARS[scene] || []).forEach(q => ents.push({ y: q.y + 10, f: () => { drawCar(q.x, q.y, q.look, q.col, true); } }));
   if (drive) ents.push({ y: P.y + 2, f: () => drawCar(P.x, P.y + 4, P.look || 1, drive.col, false) });
   if (fanOn) ents.push({ y: P.y + 2, f: () => shadowTxt('\uD83C\uDF00', P.x + 26, P.y - 40 + Math.sin(tNow * 8) * 2, 16, '#fff') });
