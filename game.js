@@ -1141,6 +1141,7 @@ function drawNeighborhood() {
   if (scene === 'neighborhood') { rect(442, 202, 96, 8, '#0003'); rect(440, 100, 100, 100, '#e9c46a'); rect(436, 88, 108, 18, '#2a9d8f'); rect(440, 106, 100, 6, '#e63946'); rect(440, 112, 100, 6, '#fff'); rect(440, 118, 100, 6, '#2a9d8f'); rr(448, 128, 84, 18, 5, '#fff', '#2a9d8f'); txt('MEXICAMART', 490, 141, 11, '#1b5e20'); rect(468, 160, 44, 40, '#7a4a21'); rect(472, 164, 36, 36, '#8fd3ff'); rect(446, 152, 14, 14, '#8fd3ff'); rect(520, 152, 14, 14, '#8fd3ff'); }
   lamp(250, 266); lamp(710, 266);
   NH_TREES.forEach(t => tree(t[0], t[1], 1.2, true));
+  if (scene === 'neighborhood3') { rect(430, 540, 100, 60, '#7b1e2e'); rect(436, 546, 88, 54, '#2b0a14'); rect(430, 534, 100, 10, '#ffd23f'); rr(436, 506, 88, 22, 6, '#7b1e2e', '#ffd23f'); txt('CASINO', 480, 521, 13, '#ffd23f'); txt('\uD83C\uDFB0', 480, 580, 16, '#fff'); }
   if (scene === 'neighborhood') { rect(430, 540, 100, 60, '#9aa4b8'); rect(436, 546, 88, 54, '#dfe4ee'); rect(430, 534, 100, 10, '#e63946'); rr(436, 506, 88, 22, 6, '#1b2a4a', '#fff'); txt('AIRPORT', 480, 521, 13, '#fff'); txt('GATE', 480, 575, 12, '#44506a'); }
   shadowTxt('The Neighborhood' + (scene === 'neighborhood' ? '' : scene === 'neighborhood2' ? ' (East)' : ' (Far East)'), 480, 44, 26, '#fff');
 }
@@ -1245,7 +1246,7 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { martEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+function martHide() { martEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out || S.owned[i.id]) return; if (S.points < p) { toast('Not enough points'); return; } S.points -= p; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
@@ -1255,6 +1256,7 @@ NH_AREAS.slice(1).forEach((a, k) => {
     get solids() { return NH_SOLIDS.slice(NPCS.length).concat(allHouses(a).map(x => houseRect(x.h))); },
     draw() { drawNeighborhood(); allHouses(a).forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); } };
 });
+SC.neighborhood3.portals = [{ x: 440, y: 560, w: 80, h: 30, to: 'casino', sx: 480, sy: 520 }]; SC.neighborhood3.arrows.push({ x: 480, y: 520, label: () => '\u2193 Casino', act: () => goto('casino', 480, 520) });
 SC.neighborhood = {
   arrows: [{ x: 880, y: 205, label: () => 'Fiexa & parking \u2192', act: () => goto('parking', 45, 260) }, { x: 70, y: 205, label: () => '\u2190 Park', act: () => goto('park', 915, 260) }], edges: { right: ['parking', 45, 260, 224, 296], left: ['park', 915, 260, 224, 296] }, inter: [{ x: 490, y: 222, r: 60, label: 'Shop at Mexicamart', act() { martOpen(); } }], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
   get solids() { return NH_SOLIDS.concat([[440, 90, 100, 110]], allHouses('neighborhood').map(x => houseRect(x.h))); },
@@ -1413,6 +1415,48 @@ function econNewDay() { // every 5 days you pay tax, every 25 days rent for a Ne
   if (S.dayN % 25 === 0 && S.house && isNH(S.house.s)) { const rent = Math.min(200, Math.floor(S.points)); S.points -= rent; setTimeout(() => toast('Rent day! You paid ' + rent + ' points for your Neighborhood house'), 2500); }
   save();
 }
+
+/* ---------------- The Casino (far east end of the Neighborhood) ---------------- */
+const SLOTS = [[150, 130], [310, 130], [470, 130], [630, 130], [790, 130], [230, 330], [710, 330]];
+const casinoEl = document.createElement('div');
+casinoEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(440px,94vw);background:#2b0a14f5;border:3px solid #ffd23f;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;text-align:center;box-shadow:0 8px 30px #000a';
+document.body.appendChild(casinoEl);
+let casinoSpin = false;
+const cbtn = 'padding:8px 12px;margin:3px;border-radius:10px;border:0;background:#ffd23f;color:#222;font:800 14px sans-serif;cursor:pointer';
+function casinoRender(msg, reels) {
+  casinoEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1;text-align:left">\uD83C\uDFB0 Slot machine</b><button data-cclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Leave</button></div>' +
+    '<div style="opacity:.85;margin:6px 0">50/50: win and your bet is doubled, lose and the bet is gone.</div>' +
+    '<div style="font-size:44px;letter-spacing:10px;margin:8px 0">' + (reels || '\uD83C\uDF52\uD83C\uDF4B\uD83D\uDD14') + '</div>' +
+    '<div>You have <b>' + Math.floor(S.points).toLocaleString() + '</b> points</div>' +
+    '<div style="margin:8px 0"><input id="betIn" type="number" min="1" placeholder="Bet amount" style="width:150px;padding:8px;border-radius:8px;border:0;font:700 16px sans-serif;text-align:center"></div>' +
+    '<div><button data-bet="0.1" style="' + cbtn + '">10%</button><button data-bet="0.5" style="' + cbtn + '">Half</button><button data-bet="1" style="' + cbtn + '">All in!</button></div>' +
+    '<div style="margin-top:6px"><button data-spin="1" style="' + cbtn + ';background:#e63946;color:#fff;font-size:17px;padding:10px 26px" ' + (casinoSpin ? 'disabled' : '') + '>SPIN!</button></div>' +
+    '<div id="casMsg" style="min-height:24px;margin-top:8px;font-size:17px">' + (msg || '') + '</div>';
+}
+function casinoOpen() { casinoRender(''); casinoEl.style.display = 'block'; modal = 'casino'; }
+casinoEl.addEventListener('click', e => {
+  if (e.target.closest('[data-cclose]')) { closeModal(); return; }
+  const q = e.target.closest('[data-bet]'); if (q) { const v = Math.max(1, Math.floor(S.points * +q.dataset.bet)); const bi = $('#betIn'); if (bi) bi.value = v; return; }
+  if (!e.target.closest('[data-spin]') || casinoSpin) return;
+  const bi = $('#betIn'), raw = bi ? bi.value : '', bet = Math.floor(+raw);
+  if (!raw || !(bet >= 1)) { casinoRender('Type a bet first (1 or more).'); return; }
+  if (bet > Math.floor(S.points)) { casinoRender('You only have ' + Math.floor(S.points).toLocaleString() + ' points!'); return; }
+  casinoSpin = true; const em = ['\uD83C\uDF52', '\uD83C\uDF4B', '\uD83D\uDD14', '\u2B50', '\uD83D\uDC8E', '7\uFE0F\u20E3']; let n = 0;
+  const iv = setInterval(() => { const el = casinoEl.querySelector('div[style*="font-size:44px"]'); if (el) el.textContent = [0, 1, 2].map(() => pickRand(em)).join(''); if (++n >= 12) { clearInterval(iv); const win = Math.random() < 0.5; casinoSpin = false;
+    if (win) { S.points += bet; save(); casinoRender('YOU WIN! +' + bet.toLocaleString() + ' points \uD83C\uDF89', '\uD83D\uDC8E\uD83D\uDC8E\uD83D\uDC8E'); } else { S.points -= bet; save(); casinoRender('You lost ' + bet.toLocaleString() + ' points. Better luck next time!', '\uD83C\uDF4B\uD83C\uDF52\uD83D\uDD14'); } } }, 90);
+});
+function drawSlot(x, y) { const c = ctx; rect(x - 28, y - 44, 56, 78, '#7b1e2e'); rect(x - 22, y - 38, 44, 34, '#111'); c.fillStyle = '#ffd23f'; ['\uD83C\uDF52', '7\uFE0F\u20E3', '\uD83D\uDD14'].forEach((e, i) => { c.font = '13px serif'; c.textAlign = 'center'; c.fillText(e, x - 14 + i * 14, y - 16); }); rect(x - 22, y + 4, 44, 6, '#ffd23f'); rect(x + 28, y - 30, 6, 26, '#999'); c.fillStyle = '#e63946'; c.beginPath(); c.arc(x + 31, y - 32, 6, 0, 7); c.fill(); const b = 0.5 + 0.5 * Math.sin(tNow * 5 + x); glow(x, y - 20, 50, '#ffd23f', 0.15 * b); }
+SC.casino = {
+  arrows: [{ x: 480, y: 555, label: () => '\u2193 Exit', act: () => goto('neighborhood3', 480, 520) }], portals: [{ x: 430, y: 580, w: 100, h: 20, to: 'neighborhood3', sx: 480, sy: 520 }],
+  solids: SLOTS.map(p => [p[0] - 28, p[1] - 40, 56, 70]),
+  inter: SLOTS.map(p => ({ x: p[0], y: p[1] + 40, r: 56, label: 'Play the slot machine', act() { casinoOpen(); } })),
+  draw() {
+    const c = ctx; rect(0, 0, W, H, '#4a0f1c'); c.fillStyle = '#5a1424'; for (let y = 0; y < H; y += 40) for (let x = ((y / 40) % 2) * 40; x < W; x += 80) c.fillRect(x, y, 40, 40);
+    rect(0, 0, W, 70, '#2b0a14'); for (let i = 0; i < 24; i++) { c.fillStyle = (Math.floor(tNow * 3) + i) % 2 ? '#ffd23f' : '#e63946'; c.beginPath(); c.arc(20 + i * 40, 60, 5, 0, 7); c.fill(); }
+    shadowTxt('\uD83C\uDFB0 THE CASINO \uD83C\uDFB0', 480, 40, 28, '#ffd23f'); rect(420, 470, 120, 130, '#8a1226'); SLOTS.forEach(p => drawSlot(p[0], p[1]));
+    shadowTxt('Press Q at a machine. 50/50: double or nothing!', 480, 440, 16, '#fff');
+  }
+};
 
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
@@ -1903,7 +1947,7 @@ function spawnBot() {
   for (const k in EQV) if (k !== 'color' && Math.random() < 0.5) eq[k] = pickRand(EQV[k]);
   bots.push({ good: Math.random() < 0.5, name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
 }
-const SCENE_NAMES = { parking: 'Parking lot', park: 'Park', neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
+const SCENE_NAMES = { casino: 'Casino', parking: 'Parking lot', park: 'Park', neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
 const BOT_EXITS = { // where a bot walks to leave an area, and where it shows up on the other side
   hub: [{ to: 'forest', x: 185, y: 566, sx: 480, sy: 70 }, { to: 'beach', x: 775, y: 566, sx: 480, sy: 70 }, { to: 'arcade', x: 950, y: 286, sx: 45, sy: 286 }, { to: 'stadium', x: 10, y: 286, sx: 915, sy: 286 }],
   forest: [{ to: 'hub', x: 480, y: 12, sx: 185, sy: 525 }], beach: [{ to: 'hub', x: 480, y: 12, sx: 775, sy: 525 }],
