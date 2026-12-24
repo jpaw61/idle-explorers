@@ -1326,7 +1326,7 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { if (typeof phoneEl !== 'undefined') { phoneEl.style.display = 'none'; clearInterval(tikTimer); } window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+function martHide() { if (typeof phoneEl !== 'undefined') { phoneEl.style.display = 'none'; clearInterval(tikTimer); clearInterval(totiTimer); } window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out) return; if (S.owned[i.id] || gadgetHeld(i.id)) { toast('You already have the ' + i.name + (S.owned[i.id] ? '' : ' (it is in a chest)')); return; } if (S.points < p) { toast('Not enough points'); return; } if (i.kind === 'gadget') { if (!addItem(i.id)) { toast(S.owned.backpack ? 'Your backpack is full! Put something in a chest first' : 'You need a Backpack to carry gadgets (shop > Items)'); return; } } else S.owned[i.id] = true; S.points -= p; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
@@ -1749,15 +1749,16 @@ $('#moneyGo').addEventListener('click', () => { sendMoney($('#moneyTo').value, $
 const phoneEl = document.createElement('div');
 phoneEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:47;width:min(300px,92vw);background:#0b0b12;border:4px solid #444;border-radius:28px;padding:14px;color:#fff;font:600 14px sans-serif;display:none;box-shadow:0 8px 30px #000b;text-align:center';
 document.body.appendChild(phoneEl);
-let tikTimer = 0, tikN = 0, tikSecs = 0;
+let tikTimer = 0, tikN = 0, tikSecs = 0, totiTimer = 0, totiStyle = 'All';
 const TIK_VIDS = [['\uD83D\uDC31', 'cat does a flip', '#ff7aa8'], ['\uD83D\uDC36', 'puppy vs. vacuum', '#ffb347'], ['\uD83E\uDD84', 'unicorn dance', '#b57bff'], ['\uD83C\uDF55', 'giant pizza slice', '#ffd24a'], ['\uD83E\uDD16', 'robot learns to dance', '#5fd0ff'], ['\uD83E\uDD86', 'duck in a tiny hat', '#7ee08a'], ['\uD83D\uDE80', 'rocket in the backyard', '#ff6a6a'], ['\uD83E\uDDC1', 'cupcake art', '#ff9ad5'], ['\uD83D\uDC38', 'frog sings the blues', '#8be04a'], ['\uD83C\uDFAE', 'speedrun fails', '#7a8bff']];
 const TIK_NAMES = ['@zoomy_blob', '@cat_lord', '@pizza_pal', '@dance_duck', '@fizzy_fan', '@tiny_hat'];
 function phoneOpen() { modal = 'phone'; keys = {}; phoneHome(); phoneEl.style.display = 'block'; }
 function phoneHome() {
-  clearInterval(tikTimer); phoneEl.dataset.v = 'home';
+  clearInterval(tikTimer); clearInterval(totiTimer); phoneEl.dataset.v = 'home';
   phoneEl.innerHTML = '<div style="font-size:22px;margin-bottom:10px">\uD83D\uDCF1 Phone</div>'
     + '<button data-ph="shop" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:#ffd24a">\uD83D\uDECD\uFE0F Shop online</button>'
     + '<button data-ph="tok" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:linear-gradient(90deg,#25f4ee,#fe2c55)">\uD83C\uDFB5 FickFok</button>'
+    + '<button data-ph="toti" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:linear-gradient(90deg,#7a5cff,#2ecc71)">\uD83C\uDFA7 Totitiy</button>'
     + '<button data-ph="close" style="padding:8px 16px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer;margin-top:6px">Close</button>';
 }
 function tikCard() {
@@ -1770,11 +1771,27 @@ function tikCard() {
 }
 function tikStat() { const el = phoneEl.querySelector('#tikStat'); if (el) el.innerHTML = '\uD83E\uDD2A <b style="color:#ffd24a">Stimulated!</b> +30 points/sec on top of your buffs (now +' + rate().toFixed(0) + '/sec)'; }
 function tikStart() { phoneEl.dataset.v = 'tok'; tikN = Math.floor(Math.random() * 50); tikUntil = Date.now() + 30000; tikCard(); clearInterval(tikTimer); tikTimer = setInterval(() => { tikUntil = Date.now() + 30000; tikStat(); }, 500); }
+
+function totiNow() { const el = phoneEl.querySelector('#totiNow'); if (!el) return; const t = MUSIC.tune; el.innerHTML = (MUSIC.on ? '\u25B6 ' : '\u23F8 ') + '<b>' + t.title + '</b><br><small>' + t.artist + ' \u00B7 ' + t.style + '</small>'; const pb = phoneEl.querySelector('[data-ph="tpp"]'); if (pb) pb.textContent = MUSIC.on ? '\u23F8' : '\u25B6'; phoneEl.querySelectorAll('[data-tsel]').forEach(b => { b.style.background = +b.dataset.tsel === MUSIC.idx ? '#2b6b45' : '#1a1830'; }); }
+function totiOpen() {
+  phoneEl.dataset.v = 'toti'; clearInterval(tikTimer);
+  const styles = ['All'].concat([...new Set(MUSIC.list.map(t => t.style))]);
+  phoneEl.innerHTML = '<div style="display:flex;align-items:center"><b style="flex:1;text-align:left;font-size:17px">\uD83C\uDFA7 Totitiy</b><button data-ph="back" style="padding:5px 10px;border-radius:9px;border:0;font:700 13px sans-serif;cursor:pointer">Back</button></div>'
+    + '<div id="totiNow" style="margin:8px 0;min-height:38px"></div>'
+    + '<div style="display:flex;gap:6px;justify-content:center;margin-bottom:6px"><button data-ph="tprev" style="padding:6px 12px;border-radius:9px;border:0;font:700 16px sans-serif;cursor:pointer">\u23EE</button><button data-ph="tpp" style="padding:6px 16px;border-radius:9px;border:0;font:700 16px sans-serif;cursor:pointer;background:#2ecc71"></button><button data-ph="tnext" style="padding:6px 12px;border-radius:9px;border:0;font:700 16px sans-serif;cursor:pointer">\u23ED</button><button data-ph="tshuf" style="padding:6px 12px;border-radius:9px;border:0;font:700 16px sans-serif;cursor:pointer">\uD83D\uDD00</button></div>'
+    + '<select data-ph="tstyle" style="width:100%;padding:5px;border-radius:8px;margin-bottom:6px">' + styles.map(x => '<option' + (x === totiStyle ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
+    + '<div style="max-height:190px;overflow:auto;text-align:left">' + MUSIC.list.map((t, i) => (totiStyle === 'All' || t.style === totiStyle) ? '<button data-tsel="' + i + '" style="display:block;width:100%;text-align:left;padding:5px 8px;margin:2px 0;border-radius:8px;border:0;background:#1a1830;color:#fff;font:600 12px sans-serif;cursor:pointer">' + (i + 1) + '. ' + t.title + '<br><small style="opacity:.7">' + t.artist + ' \u00B7 ' + t.style + '</small></button>' : '').join('') + '</div>'
+    + '<small style="opacity:.6">' + MUSIC.list.length + ' made-up songs. The music keeps playing when you close the phone.</small>';
+  totiNow(); clearInterval(totiTimer); totiTimer = setInterval(totiNow, 400);
+}
+function totiPlay(i) { totiUsed = true; if (i == null) { MUSIC.toggle(); } else MUSIC.select(i); totiNow(); }
 phoneEl.addEventListener('click', e => {
-  const b = e.target.closest('[data-ph]'); if (!b) return; const a = b.dataset.ph;
-  if (a === 'close') closeModal(); else if (a === 'shop') { closeModal(); openModal('buy', true); } else if (a === 'tok') tikStart();
+  const t = e.target.closest('[data-tsel]'); if (t) { totiPlay(+t.dataset.tsel); return; } const b = e.target.closest('[data-ph]'); if (!b || b.tagName === 'SELECT') return; const a = b.dataset.ph;
+  if (a === 'close') closeModal(); else if (a === 'shop') { closeModal(); openModal('buy', true); } else if (a === 'tok') tikStart(); else if (a === 'toti') totiOpen();
+  else if (a === 'tpp') totiPlay(); else if (a === 'tnext') totiPlay(MUSIC.idx + 1); else if (a === 'tprev') totiPlay(MUSIC.idx - 1); else if (a === 'tshuf') totiPlay(Math.floor(Math.random() * MUSIC.list.length));
   else if (a === 'back') phoneHome(); else if (a === 'next') { tikN++; tikCard(); tikUntil = Date.now() + 30000; }
 });
+phoneEl.addEventListener('change', e => { const b = e.target.closest('[data-ph="tstyle"]'); if (b) { totiStyle = b.value; totiOpen(); } });
 phoneEl.addEventListener('wheel', e => { if (phoneEl.dataset.v === 'tok') { e.preventDefault(); tikN += e.deltaY < 0 ? -1 : 1; tikCard(); tikUntil = Date.now() + 30000; } }, { passive: false });
 
 /* ---------------- Full inventory window (Space or Tab once you own the Backpack) ---------------- */
@@ -2465,6 +2482,59 @@ const MUSIC = (() => {
       { wave: 'square', vol: 0.22, len: 0.9, lp: 900, pat: bars('C2 . C2 . C2 . C2 . C2 . C2 . C2 . C2 .', 'A1 . A1 . A1 . A1 . A1 . A1 . A1 . A1 .', 'D2 . D2 . D2 . D2 . D2 . D2 . D2 . D2 .', 'G1 . G1 . G1 . G1 . G1 . G1 . G1 . G1 .') }],
       drums: { k: [0, 4, 8, 12], s: [4, 12], h: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], hv: 0.25 } }
   ];
+  /* Totitiy: 48 more made-up songs, written by a little seeded composer (same songs every time) */
+  (function composeMore() {
+    let seed = 20240607;
+    const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const pick = a => a[Math.floor(rnd() * a.length)], ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    const SC = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11], penta: [0, 2, 4, 7, 9] };
+    const D4 = { k: [0, 4, 8, 12], s: [4, 12], h: [2, 6, 10, 14], hv: 0.4 };
+    const STY = [
+      { n: 'Pop', sc: 'major', bpm: [104, 124], w: ['triangle', 'square'], mw: ['triangle', 'sine'], dr: D4, dens: 0.55 },
+      { n: 'Chill', sc: 'dorian', bpm: [70, 86], w: ['sine', 'triangle'], mw: ['sine'], dr: { k: [0, 10], s: [8], h: [2, 6, 10, 14], hv: 0.25, soft: true }, dens: 0.35 },
+      { n: 'Funk', sc: 'dorian', bpm: [96, 112], w: ['sawtooth', 'square'], mw: ['triangle'], dr: { k: [0, 6, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], hv: 0.45 }, dens: 0.6 },
+      { n: 'Chiptune', sc: 'major', bpm: [136, 168], w: ['square'], mw: ['square'], dr: { k: [0, 8], s: [4, 12], h: [2, 6, 10, 14], hv: 0.3, noisy: true }, dens: 0.8 },
+      { n: 'Dance', sc: 'minor', bpm: [120, 132], w: ['sawtooth', 'square'], mw: ['square', 'sawtooth'], dr: { k: [0, 4, 8, 12], s: [4, 12], h: [2, 6, 10, 14], hv: 0.5 }, dens: 0.7 },
+      { n: 'Lullaby', sc: 'penta', bpm: [56, 68], w: ['sine'], mw: ['sine', 'triangle'], dr: {}, dens: 0.25 },
+      { n: 'Spooky', sc: 'minor', bpm: [78, 96], w: ['sawtooth'], mw: ['triangle', 'sine'], dr: { k: [0, 8], s: [12], h: [4, 12], hv: 0.2, soft: true }, dens: 0.4 },
+      { n: 'Epic', sc: 'minor', bpm: [118, 140], w: ['sawtooth', 'triangle'], mw: ['square', 'sawtooth'], dr: { k: [0, 3, 8, 11], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], hv: 0.4 }, dens: 0.65 },
+      { n: 'Jazzy', sc: 'dorian', bpm: [88, 108], w: ['triangle'], mw: ['triangle', 'sine'], dr: { k: [0, 10], s: [4, 12], h: [0, 3, 6, 8, 11, 14], hv: 0.3, soft: true }, dens: 0.5 },
+      { n: 'Space', sc: 'lydian', bpm: [64, 82], w: ['sine', 'triangle'], mw: ['sine', 'square'], dr: { k: [0], h: [8], hv: 0.18, soft: true }, dens: 0.3 },
+      { n: 'Party', sc: 'major', bpm: [124, 140], w: ['square', 'triangle'], mw: ['square', 'sawtooth'], dr: { k: [0, 4, 8, 12], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], hv: 0.45 }, dens: 0.75 },
+      { n: 'Acoustic', sc: 'penta', bpm: [84, 100], w: ['triangle'], mw: ['triangle', 'sine'], dr: { k: [0, 8], s: [12], h: [4, 12], hv: 0.2, soft: true }, dens: 0.45 }
+    ];
+    const ADJ = ['Sleepy', 'Bouncy', 'Cosmic', 'Sparkly', 'Wobbly', 'Golden', 'Secret', 'Fuzzy', 'Turbo', 'Midnight', 'Sunny', 'Giggly', 'Frosty', 'Jelly', 'Neon', 'Tiny', 'Mighty', 'Silly', 'Dreamy', 'Rocket', 'Cheesy', 'Wild', 'Lazy', 'Super', 'Magic', 'Bubbly', 'Crispy', 'Funky', 'Royal', 'Lucky'];
+    const NOUN = ['Waffles', 'Dragon', 'Parade', 'Cloud', 'Pancake', 'Robot', 'Jungle', 'Pizza', 'Comet', 'Marshmallow', 'Island', 'Dino', 'Castle', 'Pirate', 'Sneakers', 'Volcano', 'Moon', 'Taco', 'Penguin', 'Disco', 'Treehouse', 'Ninja', 'Nacho', 'Unicorn', 'Bubble', 'Blob', 'Rainbow', 'Thunder', 'Cupcake', 'Spaceship'];
+    const ART = ['DJ Blobby', 'The Wobble Crew', 'Captain Crunch-Time', 'Lil Marshmallow', 'The Sneaky Snails', 'MC Pancake', 'Princess Pixel', 'The Fuzzy Dice', 'Professor Beat', 'Banana Orchestra', 'Sir Hops-a-Lot', 'The Moon Mice', 'Dino Disco Club', 'Aunt Echo', 'The Jelly Beans', 'Cosmo & the Comets'];
+    const PROG = [[0, 4, 5, 3], [0, 5, 3, 4], [5, 3, 0, 4], [0, 3, 4, 3], [0, 2, 5, 4], [0, 5, 1, 4], [0, 3, 5, 4]];
+    const BASSP = [[0, 4, 8, 12], [0, 3, 6, 8, 11, 14], [0, 2, 4, 6, 8, 10, 12, 14], [0, 6, 8, 14], [0, 8], [0, 4, 8, 10, 12]];
+    const used = new Set(TUNES.map(t => t.title));
+    for (let si = 0; si < STY.length; si++) for (let k = 0; k < 4; k++) {
+      const st = STY[si], sc = SC[st.sc], sc7 = st.sc === 'penta' ? SC.major : sc, n = sc.length, n7 = sc7.length;
+      let title; do { title = pick(ADJ) + ' ' + pick(NOUN); } while (used.has(title)); used.add(title);
+      const key = ri(0, 11), prog = pick(PROG), bp = pick(BASSP);
+      const deg = (d, S, N) => 12 * Math.floor(d / N) + S[((d % N) + N) % N];
+      const bass = [], pad = [], mel = [];
+      for (let bar = 0; bar < 4; bar++) {
+        const root = prog[bar], rb = 36 + key + deg(root, sc7, n7), ch = [0, 2, 4].map(o => 60 + key + deg(root + o, sc7, n7));
+        const b = new Array(16).fill(null), p = new Array(16).fill(null);
+        bp.forEach(x => { b[x] = [rb + (x === 8 && rnd() < 0.3 ? 7 : 0)]; }); p[0] = ch; if (st.dens > 0.5) p[8] = ch;
+        bass.push(...b); pad.push(...p);
+      }
+      let d = ri(2, 4); const mA = [];
+      for (let bar = 0; bar < 2; bar++) for (let i = 0; i < 16; i++) {
+        const strong = i % 4 === 0; let m = null;
+        if (rnd() < (strong ? st.dens + 0.25 : st.dens * 0.6)) { d += pick([-2, -1, -1, 0, 1, 1, 2]); d = Math.max(0, Math.min(n * 2 - 1, d)); m = [72 + key + deg(d, sc, n)]; }
+        mA.push(m);
+      }
+      const mB = mA.map((m, i) => (i > 26 && rnd() < 0.7) ? [72 + key + deg(ri(0, n * 2 - 1), sc, n)] : m);
+      mel.push(...mA, ...mB);
+      TUNES.push({ title, artist: pick(ART), style: st.n, bpm: ri(st.bpm[0], st.bpm[1]), tracks: [
+        { wave: pick(st.w), vol: 0.24, len: 1.7, lp: 900, pat: bass },
+        { wave: 'triangle', vol: 0.07, len: st.n === 'Lullaby' || st.n === 'Space' ? 14 : 7, att: 0.05, lp: 1800, pat: pad },
+        { wave: pick(st.mw), vol: 0.14, len: st.n === 'Chiptune' ? 0.9 : 2, lp: st.n === 'Chiptune' ? 0 : 3200, pat: mel }], drums: st.dr });
+    }
+  })();
   let ac = null, master = null, noise = null, on = false, idx = 0, step = 0, nextT = 0, timer = null, onchange = () => {};
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   function init() {
@@ -2496,7 +2566,8 @@ const MUSIC = (() => {
   }
   const stopTimer = () => { if (timer) { clearInterval(timer); timer = null; } };
   const api = {
-    get on() { return on; }, get tune() { return TUNES[idx]; },
+    get on() { return on; }, get tune() { return TUNES[idx]; }, get idx() { return idx; }, get list() { return TUNES; },
+    select(i) { idx = ((i % TUNES.length) + TUNES.length) % TUNES.length; step = 0; if (ac) nextT = ac.currentTime + 0.08; if (!on) api.play(); else onchange(); },
     set onchange(f) { onchange = f; },
     play() { init(); ac.resume(); if (on) return; on = true; step = 0; nextT = ac.currentTime + 0.08; timer = setInterval(schedule, 50); onchange(); },
     pause() { if (!on) return; on = false; stopTimer(); onchange(); },
@@ -2506,7 +2577,8 @@ const MUSIC = (() => {
   };
   return api;
 })();
-const musicAllowed = () => (S.eq.hat === 'musicbox' && !!S.owned.musicbox) || !!S.owned.speaker;
+let totiUsed = false;
+const musicAllowed = () => (S.eq.hat === 'musicbox' && !!S.owned.musicbox) || !!S.owned.speaker || (totiUsed && !!S.owned.phone);
 function musicNote() { const el = $('#nowplay'); if (!el) return; if (!musicAllowed()) { el.style.display = 'none'; return; } const t = MUSIC.tune; el.style.display = 'block'; el.textContent = (MUSIC.on ? '♪ ' : '⏸ ') + t.title + ' — ' + t.artist + '  [9 play/pause · 0 next]'; }
 MUSIC.onchange = musicNote;
 setInterval(() => { if (!musicAllowed() && MUSIC.on) MUSIC.stop(); musicNote(); }, 500);
