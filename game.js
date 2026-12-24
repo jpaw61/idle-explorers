@@ -1081,7 +1081,7 @@ function drawFlight() {
   const gh = Math.max(Math.max(0, (p - 0.74) / 0.26), Math.max(0, (0.16 - p) / 0.16)) * 170;
   if (gh > 0) { c.fillStyle = '#5bb450'; c.fillRect(0, H - gh, W, gh); c.fillStyle = '#444'; c.fillRect(0, H - gh + 18, W, Math.min(40, gh)); c.fillStyle = '#fff'; for (let x = ((((t * 300 * dir) % 80) + 80) % 80) - 80; x < W; x += 80) c.fillRect(x, H - gh + 36, 40, 4); }
   const px = dir > 0 ? W * (0.12 + 0.76 * p) : W * (0.88 - 0.76 * p), bob = Math.sin(t * 2.2) * 7;
-  const py = 200 + bob + (p < 0.16 ? (0.16 - p) / 0.16 * 170 : 0) + (p > 0.74 ? (p - 0.74) / 0.26 * 190 : 0), ang = (p < 0.16 ? -0.14 : p > 0.74 ? 0.1 : 0) * dir;
+  const py = 200 + bob + (p < 0.16 ? (0.16 - p) / 0.16 * 170 : 0) + (p > 0.74 ? (p - 0.74) / 0.26 * 190 : 0), ang = p < 0.16 ? -0.14 : p > 0.74 ? 0.1 : 0; // the plane is mirrored by scale(dir), so the tilt is the same both ways
   c.save(); c.translate(px, py); c.scale(dir, 1); c.rotate(ang);
   c.fillStyle = '#0003'; c.beginPath(); c.ellipse(0, 36, 90, 8, 0, 0, 7); c.fill();
   c.fillStyle = '#d9dee9'; c.beginPath(); c.moveTo(-20, 0); c.lineTo(-70, -48); c.lineTo(-48, -48); c.lineTo(10, 0); c.closePath(); c.fill();
