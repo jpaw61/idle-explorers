@@ -69,7 +69,8 @@ try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}'));
 S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; S.landmines = Math.max(0, Math.floor(+S.landmines || 0)); if (!WEAPONS.some(w => w[0] === S.weapon && S.owned['w_' + w[0]])) S.weapon = null; S.cleanDays = S.cleanDays && typeof S.cleanDays === 'object' ? S.cleanDays : {}; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
 S.fl = S.fl.filter(f => f && typeof f.id === 'string' && (f.pos == null || Array.isArray(f.pos))).slice(0, 200); const furnCount = id => S.fl.filter(f => f.id === id).length; S.fountain = (typeof S.fountain === 'string' && /^#[0-9a-f]{6}$/i.test(S.fountain)) || S.fountain === 'rainbow' ? S.fountain : null; S.fountainN = Math.max(0, Math.min(50, Math.floor(+S.fountainN) || 0));
 S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let labBackup = null; // while you are in the Testing Grounds, nothing is saved (your real game comes back when you leave)
+const save = () => { if (labBackup) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
 // Custom buffs from the secret menu: each adds its own points per second while switched on
 S.shareCodes = S.shareCodes && typeof S.shareCodes === 'object' && !Array.isArray(S.shareCodes) ? S.shareCodes : {};
@@ -289,7 +290,8 @@ addEventListener('keydown', e => {
   if (paused && e.code === 'Escape') { if (typing(e)) { document.activeElement.blur(); return; } setPause(false); return; }
   if (e.code === 'Escape') { if (rps && rps.phase !== 'declined') rpsClose(); else if (placing) cancelPlace(); else if (mapOpen) mapOpen = false; else if (modal) closeModal(); else if (game) { leaveGame(); save(); } return; }
   if (typing(e)) return;
-  if (e.code === 'Backslash' && !e.repeat) { cmdToggle(); return; }
+  if (e.code === 'Digit4' && !e.repeat && scene === 'lab' && !modal && !paused) { leaveLab(); return; }
+  if ((e.code === 'Backslash' || (e.code === 'Slash' && scene === 'lab')) && !e.repeat) { e.preventDefault(); cmdToggle(); return; }
   if (e.code === 'Digit8' && !e.repeat) { rpsStart(); return; }
   if (/^(Digit|Numpad)[09]$/.test(e.code) && !e.repeat) { if (musicAllowed()) { if (e.code.endsWith('9')) MUSIC.toggle(); else MUSIC.next(); } else if (S.owned.musicbox) toast('Wear the Music Box Hat to play music (Wardrobe)'); return; }
   if (paused && !e.repeat && e.code === 'KeyP') { setPause(false); return; }
@@ -760,9 +762,10 @@ const SC = {
       { x: 98, y: 246, label: () => S.seen.stadium ? '← Stadium' : '← ???', act: () => goto('stadium', 915, 286) },
       { x: 185, y: 556, label: () => S.seen.forest ? '↓ Forest' : '↓ ???', act: () => goto('forest', 480, 70) },
       { x: 775, y: 556, label: () => S.seen.beach ? '↓ Beach' : '↓ ???', act: () => goto('beach', 480, 70) },
+      { x: 480, y: 590, label: () => '↓ Testing Grounds', act: () => enterLab() },
     ],
     solids: [[382, 300, 196, 60], [400, 268, 160, 124], [425, 248, 110, 164], [450, 234, 60, 192], [265, 435, 40, 40], [655, 435, 40, 40], [365, 195, 40, 40], [555, 195, 40, 40], [40, 70, 36, 40], [900, 70, 36, 40], [40, 470, 36, 40], [900, 470, 36, 40]].slice(0, 5).concat([[8, 388, 120, 84]], HUB_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]), HUB_LAMPS.map(l => [l[0] - 6, l[1] - 5, 12, 8])),
-    portals: [{ x: 36, y: 500, w: 64, h: 50, fly: 'neighborhood' }, { x: 130, y: 575, w: 110, h: 25, to: 'forest', sx: 480, sy: 70 }, { x: 720, y: 575, w: 110, h: 25, to: 'beach', sx: 480, sy: 70 }],
+    portals: [{ x: 440, y: 578, w: 80, h: 22, lab: true }, { x: 36, y: 500, w: 64, h: 50, fly: 'neighborhood' }, { x: 130, y: 575, w: 110, h: 25, to: 'forest', sx: 480, sy: 70 }, { x: 720, y: 575, w: 110, h: 25, to: 'beach', sx: 480, sy: 70 }],
     inter: [
       { x: 480, y: 50, r: 64, label: 'Go to the Shop', act() { openModal('buy', true); } },
       { x: 480, y: 330, r: 150, label: 'Use the fountain (dyes)', act() { openModal('dye', false); } },
@@ -780,10 +783,10 @@ const SC = {
     draw() {
       rect(0, 0, W, H, '#5bb450'); HUB_FLOWERS.forEach(f => flowers(f[0], f[1]));
       ctx.fillStyle = '#d8c08a';
-      [[450, 0, 60, 250], [0, 268, 320, 36], [640, 268, 320, 36], [140, 470, 200, 40], [140, 470, 80, 130], [620, 470, 200, 40], [740, 470, 80, 130]].forEach(p => ctx.fillRect(...p));
+      [[450, 0, 60, 250], [450, 400, 60, 200], [0, 268, 320, 36], [640, 268, 320, 36], [140, 470, 200, 40], [140, 470, 80, 130], [620, 470, 200, 40], [740, 470, 80, 130]].forEach(p => ctx.fillRect(...p));
       ctx.fillStyle = '#bfc3cc'; ctx.beginPath(); ctx.arc(480, 330, 170, 0, 7); ctx.fill();
       ctx.strokeStyle = '#9a9eaa'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(480, 330, 170, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(480, 330, 100, 0, 7); ctx.stroke();
-      drawFountain();
+      drawFountain(); rr(412, 548, 136, 24, 8, '#222c', '#ffd23f'); txt('TESTING GROUNDS', 480, 561, 11, '#ffd23f');
       cafeTable(285, 455); cafeTable(675, 455); cafeTable(385, 215); cafeTable(575, 215);
       HUB_LAMPS.forEach(l => lamp(l[0], l[1]));
       drawAirport();
@@ -876,7 +879,7 @@ const pukes = []; let pukeT = 0;
 let passOut = 0, couchT = 0, couchN = 0, dayT = 0; // dayT: seconds into the current day or night (each lasts 3 minutes)
 /* ---- Night monsters: zombies, ghosts and guard dogs chase you outside at night. If one catches you, you faint for a few seconds. ---- */
 const MON = { zombie: { sp: 70, r: 16 }, ghost: { sp: 95, r: 15 }, dog: { sp: 130, r: 14 } };
-const MON_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium'];
+const MON_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium', 'lab'];
 const monsters = [], mines = [], booms = [], planted = []; let monSpawnT = 0, invuln = 0, deadT = 0, mineScene = null;
 function updateMonsters(dt) {
   if (downT > 0 && P.dead) { downT -= dt; if (downT <= 0) { downT = 0; losePoints(); deathFx = { ph: 'out', t: 0 }; } }
@@ -885,22 +888,24 @@ function updateMonsters(dt) {
   monsters.forEach(mo => { if (mo.hurt > 0) mo.hurt -= dt; });
   if (P.dead && deadT > 0) { deadT -= dt; if (deadT <= 0) { P.dead = false; invuln = 5; toast('You wake up! Run!'); } }
   for (let i = booms.length - 1; i >= 0; i--) { booms[i].t += dt; if (booms[i].t > 0.7) booms.splice(i, 1); }
-  if (!isNight || !MON_SCENES.includes(scene)) { monsters.length = 0; mines.length = 0; mineScene = null; monSpawnT = 0; return; }
+  const inLab = scene === 'lab';
+  if (inLab) { mines.length = 0; mineScene = null; }
+  if (!inLab && (!isNight || !MON_SCENES.includes(scene))) { monsters.length = 0; mines.length = 0; mineScene = null; monSpawnT = 0; return; }
   if (modal || mapOpen || tpOpen || peek) return; // monsters and mines wait while a menu (shop, map...) is open, so you cannot die while shopping
-  if (mineScene !== scene) { // landmines are buried on the ground at night (they blink red)
+  if (!inLab && mineScene !== scene) { // landmines are buried on the ground at night (they blink red)
     mineScene = scene; mines.length = 0; const sc0 = SC[scene];
     for (let n = 0, t = 0; n < 5 && t < 200; t++) { const x = rand(40, W - 40), y = rand(130, H - 40); if (Math.hypot(x - P.x, y - P.y) > 160 && !(sc0.solids || []).some(sd => Math.hypot(x - clamp(x, sd[0], sd[0] + sd[2]), y - clamp(y, sd[1], sd[1] + sd[3])) < 30)) { mines.push({ x, y, s: scene, t: Math.random() * 6 }); n++; } }
   }
   for (let i = mines.length - 1; i >= 0; i--) { const mi = mines[i]; mi.t += dt; if (invuln <= 0 && !P.dead && Math.hypot(P.x - mi.x, P.y - mi.y) < P.r + 8) { booms.push({ x: mi.x, y: mi.y, s: scene, t: 0 }); mines.splice(i, 1); startDeath(); toast('BOOM! You stepped on a landmine! You faint...'); monsters.length = 0; } }
   for (let i = monsters.length - 1; i >= 0; i--) if (monsters[i].s !== scene) monsters.splice(i, 1);
   monSpawnT += dt;
-  if (monsters.length < 4 && monSpawnT >= 4) { monSpawnT = 0; for (let t = 0; t < 20; t++) { const x = Math.random() < 0.5 ? rand(30, W - 30) : (Math.random() < 0.5 ? 30 : W - 30), y = Math.random() < 0.5 ? rand(120, H - 30) : (Math.random() < 0.5 ? 120 : H - 30); if (Math.hypot(x - P.x, y - P.y) > 280) { monsters.push({ k: pickRand(['zombie', 'ghost', 'dog']), x, y, s: scene, t: Math.random() * 9 }); break; } } }
+  if (!inLab && monsters.length < 4 && monSpawnT >= 4) { monSpawnT = 0; for (let t = 0; t < 20; t++) { const x = Math.random() < 0.5 ? rand(30, W - 30) : (Math.random() < 0.5 ? 30 : W - 30), y = Math.random() < 0.5 ? rand(120, H - 30) : (Math.random() < 0.5 ? 120 : H - 30); if (Math.hypot(x - P.x, y - P.y) > 280) { monsters.push({ k: pickRand(['zombie', 'ghost', 'dog']), x, y, s: scene, t: Math.random() * 9 }); break; } } }
   for (let i = planted.length - 1; i >= 0; i--) { const pl = planted[i]; pl.t += dt; if (!pl.armed && Math.hypot(P.x - pl.x, P.y - pl.y) > 40) pl.armed = true; if (pl.armed && pl.s === scene && !P.dead && !deathFx && invuln <= 0 && Math.hypot(P.x - pl.x, P.y - pl.y) < P.r + 8) { booms.push({ x: pl.x, y: pl.y, s: scene, t: 0 }); planted.splice(i, 1); startDeath(); toast('BOOM! You stepped on your own landmine!'); monsters.length = 0; continue; } const j = monsters.findIndex(mo => mo.s === pl.s && Math.hypot(mo.x - pl.x, mo.y - pl.y) < MON[mo.k].r + 10); if (j >= 0) { monsters.splice(j, 1); booms.push({ x: pl.x, y: pl.y, s: pl.s, t: 0 }); planted.splice(i, 1); toast('BOOM! Your landmine blew up a monster!'); } }
   for (const mo of monsters) {
     mo.t += dt; if (P.dead || P.sit && false) continue;
     const d = Math.hypot(P.x - mo.x, P.y - mo.y) || 1, sp = MON[mo.k].sp;
     mo.x += (P.x - mo.x) / d * sp * dt; mo.y += (P.y - mo.y) / d * sp * dt; mo.look = P.x > mo.x ? 1 : -1;
-    if (invuln <= 0 && !P.dead && d < P.r + MON[mo.k].r) { startDeath(); toast(mo.k === 'zombie' ? 'A zombie got you! You faint...' : mo.k === 'ghost' ? 'A ghost spooked you! You faint...' : 'A guard dog got you! You faint...'); monsters.length = 0; }
+    if (invuln <= 0 && !P.dead && !(inLab && S.god) && d < P.r + MON[mo.k].r) { startDeath(); toast(mo.k === 'zombie' ? 'A zombie got you! You faint...' : mo.k === 'ghost' ? 'A ghost spooked you! You faint...' : 'A guard dog got you! You faint...'); monsters.length = 0; }
   }
 }
 function drawMine(mi) { const c = ctx; c.save(); c.translate(mi.x, mi.y); c.fillStyle = '#2a2a30'; c.strokeStyle = '#111'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 10, 6, 0, 0, 7); c.fill(); c.stroke(); const on = Math.sin(mi.t * 5) > 0; c.fillStyle = on ? '#ff2020' : '#661010'; c.beginPath(); c.arc(0, -2, 2.5, 0, 7); c.fill(); if (on) { c.globalAlpha = 0.35; c.fillStyle = '#ff4040'; c.beginPath(); c.arc(0, -2, 8, 0, 7); c.fill(); } c.restore(); }
@@ -1002,8 +1007,8 @@ function updateWorld(dt) {
       if (vx) P.look = Math.sign(vx);
       const hit = (x, y) => sc.solids.some(s => { const cx = clamp(x, s[0], s[0] + s[2]), cy = clamp(y, s[1], s[1] + s[3]); return Math.hypot(x - cx, y - cy) < P.r * 0.8; });
       const stuck = hit(P.x, P.y); // if we ever start inside an obstacle, let us walk out
-      const nx = clamp(P.x + vx / l * sp * dt, P.r, W - P.r); if (stuck || !hit(nx, P.y)) P.x = nx;
-      const ny = clamp(P.y + vy / l * sp * dt, P.r, H - P.r); if (stuck || !hit(P.x, ny)) P.y = ny;
+      const nx = clamp(P.x + vx / l * sp * dt, P.r, (sc.ww || W) - P.r); if (stuck || !hit(nx, P.y)) P.x = nx;
+      const ny = clamp(P.y + vy / l * sp * dt, P.r, (sc.wh || H) - P.r); if (stuck || !hit(P.x, ny)) P.y = ny;
     }
     if (portalCd <= 0 && sc.edges && !P.sit) {
       const ed = sc.edges;
@@ -1012,7 +1017,7 @@ function updateWorld(dt) {
       else if (vx < 0 && P.x <= P.r + 1 && ed.left && inY(ed.left)) goto(ed.left[0], ed.left[1], ed.left[2]);
       else if (vy < 0 && P.y <= P.r + 1 && ed.up && P.x >= ed.up.x0 && P.x <= ed.up.x1) { P.y += 40; portalCd = 0.5; ed.up.act(); }
     }
-    if (portalCd <= 0) for (const p of sc.portals) if (P.x > p.x && P.x < p.x + p.w && P.y > p.y - 4 && P.y < p.y + p.h + 4) { if (p.fly) startFlight(p.fly); else goto(p.to, p.sx, p.sy); break; }
+    if (portalCd <= 0) for (const p of sc.portals) if (P.x > p.x && P.x < p.x + p.w && P.y > p.y - 4 && P.y < p.y + p.h + 4) { if (p.fly) startFlight(p.fly); else if (p.lab) enterLab(); else goto(p.to, p.sx, p.sy); break; }
   }
 }
 function nearest() {
@@ -1530,6 +1535,54 @@ function knTick() {
   if (knMine && now > knMine.until) { toast('Nobody answered your knock'); knMine = null; }
 }
 
+/* ---------------- The Testing Grounds: a huge map, every item, infinite points ---------------- */
+let camX = 0, camY = 0;
+const LAB_W = 5000, LAB_H = 4000, LAB_GX = 1000, LAB_GY = 800, LAB_OX = 500, LAB_OY = 400; // a fountain + bench every 1000 x 800
+const labC = (i, j) => [LAB_OX + i * LAB_GX, LAB_OY + j * LAB_GY];
+const labCells = () => { const ci = Math.round((P.x - LAB_OX) / LAB_GX), cj = Math.round((P.y - LAB_OY) / LAB_GY), a = []; for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) if (i >= 0 && i < LAB_W / LAB_GX && j >= 0 && j < LAB_H / LAB_GY) a.push(labC(i, j)); return a; };
+const labHash = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+SC.lab = {
+  ww: LAB_W, wh: LAB_H, arrows: [], edges: {}, portals: [],
+  get solids() { const a = []; for (const [cx, cy] of labCells()) { [[382, 300, 196, 60], [400, 268, 160, 124], [425, 248, 110, 164], [450, 234, 60, 192]].forEach(r => a.push([r[0] + cx - 480, r[1] + cy - 330, r[2], r[3]])); a.push([cx + 190, cy - 12, 78, 22]); } return a; },
+  get inter() { const a = []; for (const [cx, cy] of labCells()) { a.push({ x: cx, y: cy, r: 150, label: 'Use the fountain (dyes)', act() { openModal('dye', false); } }); a.push({ x: cx + 229, y: cy + 4, r: 44, label: 'Sit on the bench', sit: [cx + 229, cy + 8] }); } return a; },
+  draw() {
+    const c = ctx, x0 = camX, y0 = camY;
+    rect(x0, y0, W, H, '#5bb450');
+    // dirt roads join all the fountains
+    c.fillStyle = '#d8c08a';
+    for (let j = 0; j < LAB_H / LAB_GY; j++) { const y = labC(0, j)[1]; if (y > y0 - 40 && y < y0 + H + 40) c.fillRect(x0, y - 22, W, 44); }
+    for (let i = 0; i < LAB_W / LAB_GX; i++) { const x = labC(i, 0)[0]; if (x > x0 - 40 && x < x0 + W + 40) c.fillRect(x - 22, y0, 44, H); }
+    // scattered flowers
+    for (let gx = Math.floor(x0 / 90) * 90; gx < x0 + W + 90; gx += 90) for (let gy = Math.floor(y0 / 90) * 90; gy < y0 + H + 90; gy += 90) { const h = labHash(gx, gy); if (h < 0.22) flowers(gx + h * 400 % 70, gy + h * 900 % 70); }
+    for (let i = 0; i < LAB_W / LAB_GX; i++) for (let j = 0; j < LAB_H / LAB_GY; j++) {
+      const [cx, cy] = labC(i, j); if (cx < x0 - 320 || cx > x0 + W + 320 || cy < y0 - 320 || cy > y0 + H + 320) continue;
+      c.fillStyle = '#bfc3cc'; c.beginPath(); c.arc(cx, cy, 170, 0, 7); c.fill(); c.strokeStyle = '#9a9eaa'; c.lineWidth = 4; c.beginPath(); c.arc(cx, cy, 170, 0, 7); c.stroke(); c.beginPath(); c.arc(cx, cy, 100, 0, 7); c.stroke();
+      c.save(); c.translate(cx - 480, cy - 330); drawFountain(); c.restore();
+      bench(cx + 190, cy - 12, 78); lamp(cx - 215, cy - 120); lamp(cx + 215, cy + 130);
+      glow(cx, cy, 110, fountainColor(), 0.30 + 0.08 * Math.sin(tNow * 2));
+    }
+    shadowTxt('TESTING GROUNDS', labC(2, 2)[0], labC(2, 2)[1] - 215, 26, '#ffd23f');
+    shadowTxt('Press 4 to leave   \u00B7   /spawn for enemies', labC(2, 2)[0], labC(2, 2)[1] - 185, 15, '#fff');
+  }
+};
+function enterLab() {
+  if (labBackup) return; if (drive) exitDrive(true);
+  labBackup = JSON.parse(JSON.stringify(S));
+  ITEMS.forEach(i => { S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; }); MART_EXTRA.forEach(i => { S.owned[i.id] = true; });
+  EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
+  S.owned.axe = S.owned.cleaner = S.owned.phone = true; WEAPONS.forEach(w => { S.owned['w_' + w[0]] = true; }); if (!S.weapon) S.weapon = 'sword';
+  FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
+  DYES.forEach(d => { S.dyes[d[0]] = 999999; }); S.dyes.rainbow = 999999; S.special = true; S.god = true; S.landmines = 999999;
+  S.tmBackup = 0; S.points = 1e15; monsters.length = 0;
+  goto('lab', LAB_W / 2, LAB_H / 2 + 240); renderBoosts(); renderInv(); renderHud();
+  toast('Testing Grounds! Infinite points, every item, invincible. Press 4 to leave, /spawn for enemies');
+}
+function leaveLab() {
+  if (!labBackup) { goto('hub', 480, 500); return; }
+  const b = labBackup; labBackup = null; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, b); S.last = Date.now(); monsters.length = 0; booms.length = 0;
+  goto('hub', 480, 500); save(); renderBoosts(); renderInv(); renderHud(); toast('Back in the Plaza. Your real game is just as you left it');
+}
+
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
   BASE_SOLIDS[n] = SC[n].solids.slice(); const d0 = SC[n].draw;
@@ -1598,7 +1651,7 @@ function drawSleeper() {
   c.fillStyle = '#fff'; c.font = 'bold ' + (14 + Math.round(Math.sin(P.t * 2) * 2)) + 'px sans-serif'; c.textAlign = 'center'; c.fillText('Z', x + 6, y - 36 - (P.t * 14 % 14)); c.font = 'bold 11px sans-serif'; c.fillText('z', x + 22, y - 28 - (P.t * 10 % 10));
 }
 function drawWorld() {
-  const sc = SC[scene]; sc.draw();
+  const sc = SC[scene]; if (sc.ww) { camX = clamp(P.x - W / 2, 0, sc.ww - W); camY = clamp(P.y - H / 2, 0, sc.wh - H); ctx.save(); ctx.translate(-camX, -camY); } sc.draw();
   const ents = [{ y: P.y, f: () => { if (P.dead) { ctx.save(); ctx.translate(P.x, P.y + 14); ctx.rotate(Math.PI / 2); drawBlob(ctx, 0, 0, P.r, Object.assign(meLook(), { t: 0, moving: false, look: 0, closed: true })); ctx.restore(); } else if (P.sleep) drawSleeper(); else drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); if (S.name) shadowTxt(S.name, P.x, P.y - 42, 13, '#fff'); drawBubble(me.text, P.x, P.y - (S.name ? 66 : 48), me.t); } }];
   planted.forEach(pl => { if (pl.s === scene) ents.push({ y: pl.y - 30, f: () => { const c = ctx; c.save(); c.translate(pl.x, pl.y); c.fillStyle = '#3a4a3a'; c.strokeStyle = '#111'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 10, 6, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = Math.sin(pl.t * 3) > 0 ? '#30ff60' : '#146628'; c.beginPath(); c.arc(0, -2, 2.5, 0, 7); c.fill(); c.restore(); } }); });
   mines.forEach(mi => { if (mi.s === scene) ents.push({ y: mi.y - 30, f: () => drawMine(mi) }); });
@@ -1623,11 +1676,12 @@ function drawWorld() {
     drawBubble(r.text, r.x, r.y - (r.name ? 66 : 48), r.t2);
   } }));
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
+  if (sc.ww) ctx.restore();
   const o = nearest();
   if (!mapOpen && !modal) drawArrows(sc);
   if (mapOpen) drawMap();
   else if (o && !modal) { const s = 'Q  ' + o.label; ctx.font = 'bold 16px sans-serif'; const w = ctx.measureText(s).width + 28; rr(480 - w / 2, 540, w, 34, 17, '#000c', '#ffd23f'); txt(s, 480, 557, 16, '#fff'); }
-  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium', house: 'Your House', house2: 'Your House (upstairs)' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
+  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium', house: 'Your House', house2: 'Your House (upstairs)', lab: 'Testing Grounds  (4 = leave  /spawn)' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
 }
 
 /* ---------------- Multiplayer ---------------- */
@@ -1715,7 +1769,7 @@ document.addEventListener('click', e => {
 const myId = Math.random().toString(36).slice(2, 10);
 if (!/^[a-z0-9]{8}$/.test(S.pid || '')) { S.pid = (Math.random().toString(36) + '00000000').slice(2, 10); save(); } // permanent id of this save: it names your house
 // Each house is its own room: players only see each other inside the same house
-const netScene = () => game ? '_game' : (scene === 'house' || scene === 'house2') ? scene + ':' + (visiting ? visiting.pid : S.pid) : scene;
+const netScene = () => game || scene === 'lab' ? '_game' : (scene === 'house' || scene === 'house2') ? scene + ':' + (visiting ? visiting.pid : S.pid) : scene;
 let serverId = ''; // our id when playing through server.js (the relay uses myId)
 const peers = new Map(); // id -> last time we heard from them
 const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
@@ -1963,9 +2017,9 @@ function cmdQuickRender() {
     + '<div><small>Lobby (' + LOBBY.mode + ')</small><br>' + ['public', 'friends', 'private'].map(m => B('l:' + m, m[0].toUpperCase() + m.slice(1), LOBBY.mode === m)).join('') + '</div>';
 }
 function cmdRun(line) {
-  if (LOBBY.mode === 'public') return cmdClose();
+  if (LOBBY.mode === 'public' && scene !== 'lab') return cmdClose();
   const a = line.trim().replace(/^[\\/]+/, '').toLowerCase().split(/\s+/).filter(Boolean), c = a[0]; if (!c) return;
-  if (c === 'help' || c === '?') return cmdSay('Type a backslash then a command:\n\\day  \\night  \\boosts  \\boost <name|all> on/off\n\\music on/off/next  \\weapon <name>\n\\lobby public/friends/private  \\shop  \\help' + (S.special ? '\n\\chair  (special ability: spawn a rocking chair)' : ''));
+  if (c === 'help' || c === '?') return cmdSay('Type a backslash then a command:\n\\day  \\night  \\boosts  \\boost <name|all> on/off\n\\music on/off/next  \\weapon <name>\n\\lobby public/friends/private  \\shop  \\help' + (scene === 'lab' ? '\n/spawn [zombie|ghost|dog] [how many]   /clear' : '') + (S.special ? '\n\\chair  (special ability: spawn a rocking chair)' : ''));
   if (c === 'day' || c === 'night') { const wantNight = c === 'night'; if (wantNight === isNight) return cmdSay('It is already ' + c + 'time'); setClock(wantNight ? 180 : 0); isNight = wantNight; return cmdSay('Set to ' + c + ' for everyone in your lobby'); }
   if (c === 'keva') { if (S.special) return cmdSay('You already have the special ability. Type \\chair'); S.special = true; save(); return cmdSay('Gave special ability! Type \\chair to spawn a rocking chair anywhere. Sit in it to heal instantly.'); }
   if (c === 'chair') {
@@ -1992,12 +2046,21 @@ function cmdRun(line) {
     S.weapon = w[0]; save(); cmdQuickRender(); return cmdSay('Equipped the ' + w[1]);
   }
   if (c === 'lobby') { const m = a[1]; if (!['public', 'friends', 'private'].includes(m)) return cmdSay('Lobby is ' + LOBBY.mode + '. Try: lobby public / friends / private'); if (m === LOBBY.mode) return cmdSay('You are already in the ' + m + ' lobby'); return m === 'friends' ? setLobby('friends', LOBBY.code || newCode()) : setLobby(m); }
+  if (c === 'spawn' || c === 'clear') {
+    if (scene !== 'lab') return cmdSay('Enemies can only be spawned in the Testing Grounds (go straight down from the Plaza fountain)');
+    if (c === 'clear') { monsters.length = 0; return cmdSay('All enemies cleared'); }
+    const kinds = ['zombie', 'ghost', 'dog'], kind = kinds.find(k => (a[1] || '').startsWith(k.slice(0, 3))) || (a[1] && !/^\d+$/.test(a[1]) ? null : 'random');
+    if (!kind) return cmdSay('Try: /spawn   /spawn zombie 5   /spawn ghost   /spawn dog 3   /clear');
+    const n = Math.max(1, Math.min(20, parseInt(a.find(x => /^\d+$/.test(x)) || '1', 10)));
+    for (let i = 0; i < n && monsters.length < 40; i++) { const ang = Math.random() * 6.283, d = 220 + Math.random() * 120; monsters.push({ k: kind === 'random' ? pickRand(kinds) : kind, x: clamp(P.x + Math.cos(ang) * d, 20, SC.lab.ww - 20), y: clamp(P.y + Math.sin(ang) * d, 20, SC.lab.wh - 20), s: 'lab', t: Math.random() * 9 }); }
+    cmdClose(); return toast('Spawned ' + n + ' ' + (kind === 'random' ? (n > 1 ? 'enemies' : 'enemy') : kind + (n > 1 ? 's' : '')) + '!');
+  }
   if (c === 'shop') { cmdClose(); return openModal('buy', true); } // takes you to the shop
   cmdSay('Unknown command "' + c + '". Type help.');
 }
 function cmdToggle() { cmdOpen ? cmdClose() : cmdOpenNow(); }
 function cmdOpenNow() { if (game || paused || modal || placing || P.dead) return;
-  if (LOBBY.mode === 'public') { toast('The command menu only works in Private and Friends lobbies (pause menu > Lobby)'); return; } cmdOpen = true; cmdEl.style.display = 'block'; cmdQuickRender(); cmdSay(''); keys = {}; $('#cmdIn').value = ''; $('#cmdIn').focus(); }
+  if (LOBBY.mode === 'public' && scene !== 'lab') { toast('The command menu only works in Private and Friends lobbies (pause menu > Lobby)'); return; } cmdOpen = true; cmdEl.style.display = 'block'; cmdQuickRender(); cmdSay(''); keys = {}; $('#cmdIn').value = ''; $('#cmdIn').focus(); }
 function cmdClose() { cmdOpen = false; cmdEl.style.display = 'none'; const c = document.querySelector('canvas'); c && c.focus(); }
 $('#cmdIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { cmdRun($('#cmdIn').value); $('#cmdIn').value = ''; } else if (e.key === 'Escape' || e.key === '\\') { e.preventDefault(); cmdClose(); } });
 cmdEl.addEventListener('click', e => {
