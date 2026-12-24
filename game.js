@@ -1009,6 +1009,7 @@ function swing() {
 let lastNight = false;
 function newDay() {
   if (Date.now() - (newDay.t || 0) < 60000) return; newDay.t = Date.now(); // a clock jump is not a new day
+  if (fanOn) { fanOn = false; fanHits = 0; toast('Morning! Your fan switched itself off'); }
   martNewDay(); // worn clothes use up one clean day; at zero they get dirty (and turn brown)
   const worn = ['hat', 'glasses', 'shirt', 'skin'].filter(sl => S.eq[sl]); if (!worn.length) return; let dirtied = 0, left = 99;
   worn.forEach(sl => { const id = S.eq[sl]; if (S.dirty[id]) return; const days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
@@ -1745,14 +1746,23 @@ $('#moneyGo').addEventListener('click', () => { sendMoney($('#moneyTo').value, $
 const invEl = document.createElement('div');
 invEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(420px,94vw);background:#161129f5;border:3px solid #7a5cff;border-radius:16px;padding:14px;color:#fff;font:600 14px sans-serif;display:none;box-shadow:0 8px 30px #000a';
 document.body.appendChild(invEl);
+function gadgetActive(id) {
+  switch (id) {
+    case 'idad': return !!idad && !idad.ps && !idad.pong; case 'ps': return !!idad && !!idad.ps; case 'pong': return !!idad && !!idad.pong;
+    case 'fan': return fanOn; case 'flashlight': return flashOn; case 'bubbles': return bubOn; case 'hover': return hoverOn; case 'drone': return droneOn;
+    case 'massage': return Date.now() < gCd.massage; case 'speaker': return MUSIC.on; case 'solar': return !isNight; default: return false;
+  }
+}
 function invRender() {
-  const n = invSize(), cell = (e, i) => { const l = e && lootById(e.id); return `<button data-iv="${i}" title="${l ? l.name : 'Empty'}" style="width:62px;height:62px;border-radius:10px;border:2px solid ${l ? '#7a5cff' : '#3a3560'};background:#0e0c18;font-size:30px;cursor:pointer;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1">${l ? l.icon + '<span style="font-size:9px;margin-top:2px;opacity:.85">' + l.name.slice(0, 12) + '</span>' : ''}</button>`; };
+  const n = invSize(), cell = (e, i) => { const l = e && lootById(e.id), act = !!(l && l.gadget && gadgetActive(l.id)); return `<button data-iv="${i}" title="${l ? l.name + (l.gadget ? (act ? ' - currently using' : ' - not in use') : '') : 'Empty'}" style="width:62px;height:62px;border-radius:10px;border:2px solid ${act ? '#2ecc71' : l ? '#7a5cff' : '#3a3560'};box-shadow:${act ? '0 0 10px #2ecc71aa' : 'none'};background:#0e0c18;font-size:30px;cursor:pointer;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1">${l ? l.icon + '<span style="font-size:9px;margin-top:2px;' + (act ? 'color:#2ecc71;font-weight:800' : 'opacity:.85') + '">' + (act ? 'USING' : l.name.slice(0, 12)) + '</span>' : ''}</button>`; };
   invEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF92 ' + (S.owned.backpack ? 'Backpack' : 'Inventory') + ' (' + S.inv.slice(0, n).filter(Boolean).length + '/' + n + ')</b><button data-iclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div>'
     + '<small style="opacity:.8">Click an item, or point at it and press T, to use it (gadgets turn on and off, finds cash in).' + (S.owned.backpack ? ' Swing your weapon with C or a mouse click.' : ' Buy a Backpack in the shop (Items tab) for 10 slots!') + '</small>'
-    + '<div style="display:grid;grid-template-columns:repeat(5,62px);gap:8px;justify-content:center;margin-top:10px">' + S.inv.slice(0, n).map(cell).join('') + '</div>';
+    + '<div style="display:grid;grid-template-columns:repeat(5,62px);gap:8px;justify-content:center;margin-top:10px">' + S.inv.slice(0, n).map(cell).join('') + '</div><div id="invStat" style="text-align:center;margin-top:10px;min-height:20px;font-weight:700"></div>';
+  invStat();
 }
 let invHover = -1;
-invEl.addEventListener('mouseover', e => { const b = e.target.closest('[data-iv]'); invHover = b ? +b.dataset.iv : -1; });
+function invStat() { const el = invEl.querySelector('#invStat'); if (!el) return; const e = invHover >= 0 && S.inv[invHover], l = e && lootById(e.id); if (!l) { el.textContent = ''; return; } if (!l.gadget) { el.textContent = l.name + ' (click to cash in for ' + l.value * e.n + ' points)'; return; } const a = gadgetActive(l.id); el.innerHTML = l.name + ': <span style="color:' + (a ? '#2ecc71' : '#aaa') + '">' + (a ? 'currently using' : 'not in use') + '</span>'; }
+invEl.addEventListener('mouseover', e => { const b = e.target.closest('[data-iv]'); invHover = b ? +b.dataset.iv : -1; invStat(); });
 invEl.addEventListener('mouseleave', () => { invHover = -1; });
 function invOpen() { window.__invOpen = true; invRender(); invEl.style.display = 'block'; modal = 'invwin'; keys = {}; }
 invEl.addEventListener('click', e => {
