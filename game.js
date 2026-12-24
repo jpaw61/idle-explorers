@@ -689,7 +689,7 @@ const HOUSE_STAIRS = [790, 100, 140, 150];
 // each piece of furniture: size of its footprint and how to draw it (local coordinates, top-left of the footprint = 0,0)
 const FDEF = {
   couch: { w: 268, h: 92, draw(c) { rect(14, 0, 240, 34, '#5a3a8c'); rect(14, 30, 240, 62, '#6f4aa8'); rect(0, 16, 30, 76, '#5a3a8c'); rect(238, 16, 30, 76, '#5a3a8c'); c.strokeStyle = '#3d2763'; c.lineWidth = 2; c.strokeRect(14, 30, 240, 62); c.beginPath(); c.moveTo(94, 34); c.lineTo(94, 90); c.moveTo(174, 34); c.lineTo(174, 90); c.stroke(); } },
-  tv: { w: 160, h: 115, draw(c) { rect(0, 73, 160, 42, '#5b4030'); rect(20, 0, 120, 70, '#111'); c.fillStyle = tvOn ? (S.tvCh ? '#000' : 'hsl(' + (tNow * 60 % 360) + ',70%,55%)') : '#1b1f2a'; c.fillRect(25, 5, 110, 60); if (tvOn && S.tvCh) tvShow(c, S.tvCh); if (tvOn) { c.fillStyle = '#fff6'; c.fillRect(40 + Math.sin(tNow * 3) * 30 + 30, 20, 22, 30); } rect(70, 70, 20, 5, '#333'); } },
+  tv: { w: 160, h: 115, draw(c) { rect(0, 73, 160, 42, '#5b4030'); rect(20, 0, 120, 70, '#111'); c.fillStyle = tvOn ? (S.tvCh ? '#000' : 'hsl(' + (tNow * 60 % 360) + ',70%,55%)') : '#1b1f2a'; c.fillRect(25, 5, 110, 60); if (tvOn && S.tvCh) tvShow(c, S.tvCh); if (tvOn && S.tvCh) { c.fillStyle = '#ffd23f'; c.font = 'bold 8px sans-serif'; c.textAlign = 'center'; c.fillText('CH ' + (S.tvCh + 1) + '  ' + CHANNELS[S.tvCh][0], 80, 86); c.textAlign = 'start'; } if (tvOn) { c.fillStyle = '#fff6'; c.fillRect(40 + Math.sin(tNow * 3) * 30 + 30, 20, 22, 30); } rect(70, 70, 20, 5, '#333'); } },
   plant: { w: 44, h: 84, draw(c) { c.fillStyle = '#2e9e4f'; [[-14, -34], [0, -44], [14, -32], [-6, -24], [8, -22]].forEach(l => { c.beginPath(); c.ellipse(22 + l[0], 62 + l[1], 9, 18, l[0] * 0.04, 0, 7); c.fill(); }); rect(7, 56, 30, 26, '#b5651d'); rect(3, 52, 38, 7, '#8a4a12'); } },
   washer: { w: 90, h: 110, draw(c) { rect(3, 5, 84, 104, '#e8edf2'); c.strokeStyle = '#9aa4b0'; c.lineWidth = 3; c.strokeRect(3, 5, 84, 104); c.fillStyle = '#6fb3ff'; c.beginPath(); c.arc(45, 63, 28, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#ffffff88'; c.beginPath(); c.arc(35 + Math.sin(tNow * 5) * 4, 55, 8, 0, 7); c.fill(); rect(11, 13, 14, 8, '#e53935'); rect(31, 13, 14, 8, '#3b82f6'); } },
   headphones: { w: 76, h: 60, draw(c) { rect(3, 36, 70, 10, '#7a5a3a'); rect(8, 46, 6, 14, '#5a3f28'); rect(62, 46, 6, 14, '#5a3f28'); rect(36, 4, 4, 32, '#333'); rect(24, 0, 28, 5, '#333'); c.strokeStyle = '#222'; c.lineWidth = 5; c.beginPath(); c.arc(38, 19, 16, Math.PI * 0.05, Math.PI * 0.95, true); c.stroke(); c.fillStyle = '#e53935'; c.fillRect(19, 14, 8, 16); c.fillRect(49, 14, 8, 16); } },
@@ -736,7 +736,7 @@ function houseInter(up) {
   placedIn(up ? 'house2' : 'house').forEach(o => {
     const base = { x: o.cx, y: o.cy, r: Math.max(o.d.w, o.d.h) / 2 + 50 };
     if (o.id === 'couch') a.push(Object.assign(base, { label: 'Sit on the couch', sit: [o.cx, o.cy], couch: true }));
-    else if (o.id === 'tv') { a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } })); a.push(Object.assign({}, base, { label: 'Change the TV channel', act() { tvMenuOpen(); } })); }
+    else if (o.id === 'tv') { a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } })); if (tvOn) a.push(Object.assign({}, base, { label: 'Next channel', act() { let i = S.tvCh | 0; for (let n = 0; n < CHANNELS.length; n++) { i = (i + 1) % CHANNELS.length; if (tvOwnsCh(i)) break; } S.tvCh = i; save(); toast('Channel ' + (i + 1) + ': ' + CHANNELS[i][0]); } })); a.push(Object.assign({}, base, { label: 'Change the TV channel', act() { tvMenuOpen(); } })); }
     else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() {
         const cl = ITEMS.filter(x => x.kind === 'cos' && S.owned[x.id]); if (!cl.length && !S.brushDirty) { toast('Nothing to wash right now'); return; }
         let best = 0; cl.forEach(x => { if (S.dirty[x.id]) { delete S.dirty[x.id]; S.cleanDays[x.id] = 1; } else S.cleanDays[x.id] = Math.min(9, (S.cleanDays[x.id] == null ? 0 : S.cleanDays[x.id]) + 1); best = Math.max(best, S.cleanDays[x.id]); });
@@ -1436,7 +1436,7 @@ SC.parking = {
 };
 
 /* ---------------- TV channels, speakers, taxes and rent ---------------- */
-const CHANNELS = [['Rainbow Test', 0], ['Cartoon Channel', 100], ['Sports Channel', 150], ['Cooking Channel', 200], ['Space Channel', 250], ['Music TV', 300]];
+const CHANNELS = [['Rainbow Test', 0], ['Cartoon Channel', 100], ['Sports Channel', 150], ['Cooking Channel', 200], ['Space Channel', 250], ['Music TV', 300], ['Knife Shopping', 120], ['Buy It Now!', 180], ['Stunt Channel', 220]];
 function tvShow(c, ch) { // draws the picture of a channel inside the TV screen (110x60 at 25,5)
   c.save(); c.beginPath(); c.rect(25, 5, 110, 60); c.clip(); c.translate(25, 5); const t = tNow;
   if (ch === 1) { c.fillStyle = '#7fd0ff'; c.fillRect(0, 0, 110, 60); c.fillStyle = '#5bc15b'; c.fillRect(0, 46, 110, 14); const bx = 55 + Math.sin(t * 2) * 36, by = 40 - Math.abs(Math.sin(t * 3.4)) * 26; c.fillStyle = '#ff6b6b'; c.beginPath(); c.arc(bx, by, 9, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(bx - 4, by - 3, 3, 3); c.fillRect(bx + 2, by - 3, 3, 3); c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(95, 12, 7, 0, 7); c.fill(); }
@@ -1444,6 +1444,26 @@ function tvShow(c, ch) { // draws the picture of a channel inside the TV screen 
   else if (ch === 3) { c.fillStyle = '#ffe8c2'; c.fillRect(0, 0, 110, 60); c.fillStyle = '#444'; c.beginPath(); c.ellipse(55, 44, 30, 7, 0, 0, 7); c.fill(); c.fillRect(82, 42, 22, 4); const u = (t % 1.6) / 1.6, py = 40 - Math.sin(u * Math.PI) * 28; c.fillStyle = '#e9b44c'; c.beginPath(); c.ellipse(55, py, 15, 4, u * 6, 0, 7); c.fill(); c.fillStyle = '#e63946'; c.fillRect(8, 8, 26, 12); c.fillStyle = '#fff'; c.fillRect(10, 10, 22, 3); }
   else if (ch === 4) { c.fillStyle = '#0b0b2a'; c.fillRect(0, 0, 110, 60); c.fillStyle = '#fff'; for (let i = 0; i < 24; i++) c.fillRect((i * 47 + t * 8 * (1 + i % 3)) % 110, (i * 31) % 60, 2, 2); c.fillStyle = '#c56cf0'; c.beginPath(); c.arc(30, 40, 16, 0, 7); c.fill(); c.strokeStyle = '#ffd23f'; c.lineWidth = 2; c.beginPath(); c.ellipse(30, 40, 24, 5, -0.3, 0, 7); c.stroke(); const rx = (t * 30) % 140 - 15; c.fillStyle = '#eee'; c.fillRect(rx, 14, 14, 6); c.fillStyle = '#ff8a1f'; c.fillRect(rx - 6, 15, 6, 4); }
   else if (ch === 5) { c.fillStyle = '#1a1033'; c.fillRect(0, 0, 110, 60); for (let i = 0; i < 12; i++) { const h = 8 + (Math.sin(t * 6 + i * 1.3) * 0.5 + 0.5) * 38; c.fillStyle = 'hsl(' + (i * 30 + t * 40) % 360 + ',80%,60%)'; c.fillRect(6 + i * 8.5, 56 - h, 6, h); } }
+  else if (ch === 6) { // a guy selling knives
+    c.fillStyle = '#3b2a6b'; c.fillRect(0, 0, 110, 60); c.fillStyle = '#5a45a0'; c.fillRect(0, 0, 110, 8); c.fillStyle = '#6b4a2a'; c.fillRect(0, 44, 110, 16);
+    c.fillStyle = '#ffcf9e'; c.beginPath(); c.arc(30, 22, 9, 0, 7); c.fill(); c.fillStyle = '#2a8f5a'; c.fillRect(20, 31, 20, 14); c.fillStyle = '#222'; c.fillRect(24, 19, 3, 3); c.fillRect(32, 19, 3, 3); c.fillRect(26, 26, 7, Math.sin(t * 9) > 0 ? 2 : 1); c.fillStyle = '#e63946'; c.fillRect(21, 11, 18, 4);
+    const k = Math.sin(t * 4), kx = 72, ky = 30 + k * 6; c.save(); c.translate(kx, ky); c.rotate(-0.3 + k * 0.15); c.fillStyle = '#e8eef5'; c.beginPath(); c.moveTo(-22, -3); c.lineTo(14, -4); c.lineTo(14, 3); c.lineTo(-22, 2); c.closePath(); c.fill(); c.fillStyle = '#3a2210'; c.fillRect(14, -4, 16, 7); c.restore();
+    c.fillStyle = '#c28a4a'; c.fillRect(56, 42, 40, 4); if (Math.sin(t * 4) > 0.85) { c.fillStyle = '#fff'; c.fillRect(60 + (t * 30) % 30, 24, 3, 3); }
+    c.fillStyle = Math.sin(t * 6) > 0 ? '#ffd23f' : '#fff'; c.font = 'bold 9px sans-serif'; c.fillText('SO SHARP!', 58, 12); c.fillStyle = '#e63946'; c.fillRect(0, 50, 110, 10); c.fillStyle = '#fff'; c.fillText('KNIFE SET $9.99  CALL NOW', 4 - (t * 20) % 40, 58);
+  } else if (ch === 7) { // product promo
+    c.fillStyle = '#ff9f1c'; c.fillRect(0, 0, 110, 60); c.fillStyle = '#ffd23f'; for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(55, 28); c.arc(55, 28, 80, i * 0.52 + t * 0.6, i * 0.52 + t * 0.6 + 0.26); c.fill(); }
+    c.fillStyle = '#ffcf9e'; c.beginPath(); c.arc(22, 22, 9, 0, 7); c.fill(); c.fillStyle = '#1d3557'; c.fillRect(12, 31, 20, 29); c.fillStyle = '#222'; c.fillRect(16, 19, 3, 3); c.fillRect(25, 19, 3, 3); c.fillRect(18, 26, 8, 2 + Math.abs(Math.sin(t * 8)) * 2);
+    c.save(); c.translate(68, 28 + Math.sin(t * 2) * 3); c.rotate(Math.sin(t * 1.5) * 0.25); c.fillStyle = '#2ec4b6'; c.fillRect(-14, -16, 28, 32); c.fillStyle = '#fff'; c.font = 'bold 8px sans-serif'; c.fillText('MEGA', -11, -3); c.fillText('MOP!', -10, 8); c.restore();
+    c.fillStyle = '#e63946'; c.beginPath(); c.arc(95, 12, 12 + Math.sin(t * 6) * 1.5, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 7px sans-serif'; c.fillText('NEW!', 88, 15);
+    c.fillStyle = '#000b'; c.fillRect(0, 48, 110, 12); c.fillStyle = Math.sin(t * 7) > 0 ? '#ffd23f' : '#fff'; c.font = 'bold 9px sans-serif'; c.fillText('ONLY $' + (19.99 - (Math.floor(t / 2) % 3)).toFixed(2) + '! BUY NOW', 6, 57);
+  } else if (ch === 8) { // stunt channel: a bike jumps a row of cars
+    c.fillStyle = '#6fc3ff'; c.fillRect(0, 0, 110, 40); c.fillStyle = '#888'; c.fillRect(0, 40, 110, 20); c.fillStyle = '#fff'; for (let i = 0; i < 6; i++) c.fillRect(i * 20 + 4, 50, 10, 2);
+    ['#e63946', '#2a9d8f', '#ffd23f'].forEach((col, i) => { c.fillStyle = col; c.fillRect(42 + i * 17, 44, 14, 7); c.fillStyle = '#111'; c.fillRect(44 + i * 17, 50, 4, 3); c.fillRect(52 + i * 17, 50, 4, 3); });
+    c.fillStyle = '#b97a3e'; c.beginPath(); c.moveTo(8, 52); c.lineTo(36, 52); c.lineTo(36, 40); c.closePath(); c.fill(); c.beginPath(); c.moveTo(100, 52); c.lineTo(94, 52); c.lineTo(94, 44); c.closePath(); c.fill();
+    const u = (t % 3.2) / 3.2; let bx, by, rot = 0; if (u < 0.2) { bx = 6 + u / 0.2 * 30; by = 49 - (bx - 6) * 0.4; } else if (u < 0.8) { const v = (u - 0.2) / 0.6; bx = 36 + v * 58; by = 37 - Math.sin(v * Math.PI) * 24; rot = v * 6.28; } else { bx = 94 + (u - 0.8) / 0.2 * 14; by = 49; }
+    c.save(); c.translate(bx, by); c.rotate(rot); c.fillStyle = '#111'; c.fillRect(-7, 2, 14, 3); c.fillStyle = '#e63946'; c.beginPath(); c.arc(0, -5, 4, 0, 7); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(-7, 4, 3, 0, 7); c.arc(7, 4, 3, 0, 7); c.fill(); c.restore();
+    c.fillStyle = '#000a'; c.fillRect(0, 0, 110, 10); c.fillStyle = '#ffd23f'; c.font = 'bold 8px sans-serif'; c.fillText('EXTREME STUNTS  ·  DO NOT TRY!', 4, 8); if (u > 0.85) { c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.fillText('WOW!', 38, 22); }
+  }
   c.restore();
 }
 function tvOwnsCh(i) { return i === 0 || !!(S.tvOwn && S.tvOwn[i]); }
