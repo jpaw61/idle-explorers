@@ -61,10 +61,11 @@ function mixHex(a, b, wb) { // wb = how much of b goes in (0 to 1)
 const nearDyeName = hx => { const t = parseInt(hx.slice(1), 16); let best = null, bd = 1e12; for (const d of DYES) { const n = parseInt(d[2].slice(1), 16), dr = (t >> 16 & 255) - (n >> 16 & 255), dg = (t >> 8 & 255) - (n >> 8 & 255), db = (t & 255) - (n & 255), dist = dr * dr + dg * dg + db * db; if (dist < bd) { bd = dist; best = d[1]; } } return best || 'a new color'; };
 const fountainColor = () => S.fountain === 'rainbow' ? 'hsl(' + Math.floor(tNow * 70) % 360 + ',90%,58%)' : (S.fountain || '#4fc3ff');
 const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
-const EXCL = [['Neon Pink', '#ff2bd6', 800, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 800, 'This color gives you super vision: press H, G, R, T or Y to see what the Forest, Beach, Stadium, Shop and Arcade are up to. The game also looks extra smooth and sharp.'], ['Blaze Orange', '#ff6a00', 1200, 'This color makes you run 60% faster, and monsters that come close (about 120 steps) catch fire and burn up!'], ['Royal Purple', '#6a00ff', 2000, 'This color lets you fly anywhere with no cutscene: the airport flight is instant, and pressing V opens a list so you can fly to the Shop, Neighborhood, Forest or anywhere else.'], ['Gold', 'shimmer', 4000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 8000, 'This color has no power yet \u2014 it cycles through every color of the rainbow.']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
+const EXCL = [['Neon Pink', '#ff2bd6', 1000, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 600, 'This color gives you super vision: press H, G, R, T or Y to see what the Forest, Beach, Stadium, Shop and Arcade are up to. The game also looks extra smooth and sharp.'], ['Blaze Orange', '#ff6a00', 4000, 'This color makes you run 60% faster, and monsters that come close (about 120 steps) catch fire and burn up!'], ['Royal Purple', '#6a00ff', 1500, 'This color lets you fly anywhere with no cutscene: the airport flight is instant, and pressing V opens a list so you can fly to the Shop, Neighborhood, Forest or anywhere else.'], ['Gold', 'shimmer', 2000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 10000, 'The ultimate color! It cycles through every color of the rainbow AND gives you every color power at once: teleport (K), super vision, Gold luck, Blaze Orange speed and fire, and Royal Purple flying (V).']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
 const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
-const purpleOn = () => S.color === '#6a00ff' && !!S.owned['col_#6a00ff'];
-const blazeOn = () => S.color === '#ff6a00' && !!S.owned['col_#ff6a00'];
+const rainbowOn = () => S.color === 'rainbow' && !!S.owned.col_rainbow; // the Rainbow color has every color's power
+const purpleOn = () => rainbowOn() || (S.color === '#6a00ff' && !!S.owned['col_#6a00ff']);
+const blazeOn = () => rainbowOn() || (S.color === '#ff6a00' && !!S.owned['col_#ff6a00']);
 const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
@@ -116,7 +117,7 @@ function economyTick() {
 })();
 setInterval(() => { economyTick(); }, 1000);
 // Gold Upgrade perk: while worn, every 30 seconds there is a 10% chance of +500 points
-setInterval(() => { if (S.color === 'shimmer' && S.owned.col_shimmer && Math.random() < 0.1) { S.points += 500; save(); toast('Gold luck! +500 points'); } }, 30000);
+setInterval(() => { if ((rainbowOn() || (S.color === 'shimmer' && S.owned.col_shimmer)) && Math.random() < 0.1) { S.points += 500; save(); toast('Gold luck! +500 points'); } }, 30000);
 setInterval(save, 3000);
 addEventListener('beforeunload', () => { economyTick(); save(); });
 
@@ -2261,7 +2262,7 @@ function drawBotScreen(dt) {
 const TP_POS = { stadium: [0, 0], hub: [1, 0], arcade: [2, 0], forest: [0, 1], beach: [2, 1] }, TP_GAP = 30, TP_S = 0.6;
 const TP_WW = 3 * W + 2 * TP_GAP, TP_WH = 2 * H + TP_GAP, TP_VW = W / TP_S, TP_VH = H / TP_S;
 const tpc = $('#tpc'), tpx = tpc.getContext('2d'); let tpOpen = false, tpImgs = null, tpCam = { x: 0, y: 0 }, tpMouse = null, tpDrag = null;
-const tpAllowed = () => S.color === '#ff2bd6' && !!S.owned['col_#ff2bd6'];
+const tpAllowed = () => rainbowOn() || (S.color === '#ff2bd6' && !!S.owned['col_#ff2bd6']);
 const tpTile = n => [TP_POS[n][0] * (W + TP_GAP), TP_POS[n][1] * (H + TP_GAP)];
 function openTeleport() {
   tpImgs = {};
@@ -2381,7 +2382,7 @@ MUSIC.onchange = musicNote;
 setInterval(() => { if (!musicAllowed() && MUSIC.on) MUSIC.stop(); musicNote(); }, 500);
 /* ---- Electric Blue power: "super vision" = smoother, richer graphics ---- */
 const bloomC = document.createElement('canvas'); bloomC.width = 240; bloomC.height = 150; const bloomX = bloomC.getContext('2d');
-const superVision = () => S.color === '#00b3ff' && !!S.owned['col_#00b3ff'];
+const superVision = () => rainbowOn() || (S.color === '#00b3ff' && !!S.owned['col_#00b3ff']);
 function gfxPost() {
   if (!superVision()) return;
   const c = mainCtx; c.save();
