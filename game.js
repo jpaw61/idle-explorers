@@ -2519,7 +2519,7 @@ function Baseball() {
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(450, PY + 18); ctx.lineTo(510, PY + 18); ctx.lineTo(510, PY + 32); ctx.lineTo(480, PY + 46); ctx.lineTo(450, PY + 32); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#fff9'; ctx.lineWidth = 2; ctx.strokeRect(440, PY - 40, 80, 60);
       const bx = 410, by = PY + 4; drawBlob(ctx, bx, by, 24, Object.assign(meLook(), { t: tNow, look: 1 }));
-      const a = anim > 0 ? Math.min(1, anim / 0.18) : 0, ang = -2.1 + a * 3.0;
+      const a = anim > 0 ? Math.min(1, anim / 0.18) : 0, ang = 2.1 - a * 3.0;
       ctx.save(); ctx.translate(bx + 18, by - 4); ctx.rotate(ang); rect(0, -3, 62, 6, '#c98b4b'); rect(40, -5, 28, 10, '#a9742f'); ctx.restore();
       if (ph === 'pitch' || (ph === 'result' && swingAt < 0 && res === 'Strike!')) {
         const p = pos(); ctx.fillStyle = '#0005'; ctx.beginPath(); ctx.ellipse(p.x, p.y + p.r + 2, p.r, p.r * 0.35, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.strokeStyle = '#d33'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.7, 0.5, 2.6); ctx.stroke();
