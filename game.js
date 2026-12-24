@@ -163,7 +163,7 @@ function renderInv() {
 }
 function useSlot(i) {
   const e = S.inv[i], l = e && lootById(e.id); if (!l) return;
-  if (l.gadget) { const k = GADGET[l.id][1]; if (!k) toast(l.name + ' works by itself while you carry it'); else if (k === 'Music') { if (musicAllowed()) MUSIC.toggle(); } else window.dispatchEvent(new KeyboardEvent('keydown', { code: k })); return; }
+  if (l.gadget) { const k = GADGET[l.id][1]; if (!k) toast(l.name + ' works by itself while you carry it'); else if (k === 'Music') { if (musicAllowed()) MUSIC.toggle(); } else { const mm = modal; modal = null; try { window.dispatchEvent(new KeyboardEvent('keydown', { code: k })); } finally { modal = mm; } } return; }
   const total = l.value * e.n; S.inv[i] = null; S.points += total; save(); renderInv(); toast('Cashed in ' + (e.n > 1 ? e.n + ' x ' : '') + l.name + ': +' + total + ' points');
 }
 function addItem(id) { // false if the inventory has no room for it
@@ -292,6 +292,7 @@ let paused = false;
 const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); renderLobby(); renderShare(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
+  if (e.code === 'KeyT' && modal === 'invwin' && !e.repeat) { e.preventDefault(); if (invHover >= 0 && S.inv[invHover]) { useSlot(invHover); invRender(); } else toast('Point at a backpack item and press T'); return; }
   if (drive && e.code === 'Escape') { exitDrive(); return; }
   const gOk = !e.repeat && !typing(e) && !game && !modal && !paused && !flight && !P.dead;
   if (e.code === 'KeyL' && gOk) { idadToggle('ps'); return; }
@@ -1747,9 +1748,12 @@ document.body.appendChild(invEl);
 function invRender() {
   const n = invSize(), cell = (e, i) => { const l = e && lootById(e.id); return `<button data-iv="${i}" title="${l ? l.name : 'Empty'}" style="width:62px;height:62px;border-radius:10px;border:2px solid ${l ? '#7a5cff' : '#3a3560'};background:#0e0c18;font-size:30px;cursor:pointer;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1">${l ? l.icon + '<span style="font-size:9px;margin-top:2px;opacity:.85">' + l.name.slice(0, 12) + '</span>' : ''}</button>`; };
   invEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF92 ' + (S.owned.backpack ? 'Backpack' : 'Inventory') + ' (' + S.inv.slice(0, n).filter(Boolean).length + '/' + n + ')</b><button data-iclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div>'
-    + '<small style="opacity:.8">Click an item to use it (gadgets turn on and off, finds cash in).' + (S.owned.backpack ? ' Swing your weapon with C or a mouse click.' : ' Buy a Backpack in the shop (Items tab) for 10 slots!') + '</small>'
+    + '<small style="opacity:.8">Click an item, or point at it and press T, to use it (gadgets turn on and off, finds cash in).' + (S.owned.backpack ? ' Swing your weapon with C or a mouse click.' : ' Buy a Backpack in the shop (Items tab) for 10 slots!') + '</small>'
     + '<div style="display:grid;grid-template-columns:repeat(5,62px);gap:8px;justify-content:center;margin-top:10px">' + S.inv.slice(0, n).map(cell).join('') + '</div>';
 }
+let invHover = -1;
+invEl.addEventListener('mouseover', e => { const b = e.target.closest('[data-iv]'); invHover = b ? +b.dataset.iv : -1; });
+invEl.addEventListener('mouseleave', () => { invHover = -1; });
 function invOpen() { window.__invOpen = true; invRender(); invEl.style.display = 'block'; modal = 'invwin'; keys = {}; }
 invEl.addEventListener('click', e => {
   if (e.target.closest('[data-iclose]')) { closeModal(); return; }
