@@ -2483,6 +2483,17 @@ $('#secHouse').addEventListener('click', () => {
   if (T) T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(scene)[i] = true; });
   const n = autoFurnish(); save(); setPause(false); toast((had ? 'Your house moved here' : 'A house appeared') + ' with ' + n + ' furniture inside! Walk to the door and press Q');
 });
+$('#secSell').addEventListener('click', () => {
+  if (!confirm('Sell EVERYTHING you own (items, colors, weapons, furniture, house) for half the points back?')) return;
+  let back = 0; const sell = (key, cost) => { if (S.owned[key]) { back += Math.floor(cost / 2); S.owned[key] = false; S.on[key] = false; } };
+  ITEMS.forEach(i => sell(i.id, i.cost)); sell('idad', IDAD.cost); EXCL.forEach(e => sell('col_' + e[1], e[2])); SLEEP.forEach(x => sell(x[0], x[3])); WEAPONS.forEach(w => sell('w_' + w[0], w[3]));
+  sell('axe', AXE_COST); sell('cleaner', CLEAN_COST); sell('phone', PHONE_COST);
+  S.fl.forEach(o => { const f = FURN.find(x => x[0] === o.id); if (f) back += Math.floor(f[3] / 2); }); S.fl = [];
+  if (S.house) { back += Math.floor(HOUSE_COST / 2); S.house = null; }
+  S.eq = { hat: null, glasses: null, shirt: null, skin: null }; if (S.color && EXCL.some(e => e[1] === S.color)) S.color = null; S.weapon = null; S.plush = null; idad = null; visiting = null;
+  if (scene === 'house' || scene === 'house2') goto('hub', 480, 520);
+  S.points += back; save(); renderBoosts(); renderInv(); toast('Sold everything! You got ' + back.toLocaleString() + ' points back (half price)');
+});
 $('#secBuy').addEventListener('click', () => {
   ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
   S.owned.axe = S.owned.cleaner = S.owned.phone = true; WEAPONS.forEach(w => { S.owned['w_' + w[0]] = true; }); if (!S.weapon) S.weapon = 'sword'; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
