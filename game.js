@@ -678,7 +678,7 @@ const HOUSE_STAIRS = [790, 100, 140, 150];
 // each piece of furniture: size of its footprint and how to draw it (local coordinates, top-left of the footprint = 0,0)
 const FDEF = {
   couch: { w: 268, h: 92, draw(c) { rect(14, 0, 240, 34, '#5a3a8c'); rect(14, 30, 240, 62, '#6f4aa8'); rect(0, 16, 30, 76, '#5a3a8c'); rect(238, 16, 30, 76, '#5a3a8c'); c.strokeStyle = '#3d2763'; c.lineWidth = 2; c.strokeRect(14, 30, 240, 62); c.beginPath(); c.moveTo(94, 34); c.lineTo(94, 90); c.moveTo(174, 34); c.lineTo(174, 90); c.stroke(); } },
-  tv: { w: 160, h: 115, draw(c) { rect(0, 73, 160, 42, '#5b4030'); rect(20, 0, 120, 70, '#111'); c.fillStyle = tvOn ? 'hsl(' + (tNow * 60 % 360) + ',70%,55%)' : '#1b1f2a'; c.fillRect(25, 5, 110, 60); if (tvOn) { c.fillStyle = '#fff6'; c.fillRect(40 + Math.sin(tNow * 3) * 30 + 30, 20, 22, 30); } rect(70, 70, 20, 5, '#333'); } },
+  tv: { w: 160, h: 115, draw(c) { rect(0, 73, 160, 42, '#5b4030'); rect(20, 0, 120, 70, '#111'); c.fillStyle = tvOn ? (S.tvCh ? '#000' : 'hsl(' + (tNow * 60 % 360) + ',70%,55%)') : '#1b1f2a'; c.fillRect(25, 5, 110, 60); if (tvOn && S.tvCh) tvShow(c, S.tvCh); if (tvOn) { c.fillStyle = '#fff6'; c.fillRect(40 + Math.sin(tNow * 3) * 30 + 30, 20, 22, 30); } rect(70, 70, 20, 5, '#333'); } },
   plant: { w: 44, h: 84, draw(c) { c.fillStyle = '#2e9e4f'; [[-14, -34], [0, -44], [14, -32], [-6, -24], [8, -22]].forEach(l => { c.beginPath(); c.ellipse(22 + l[0], 62 + l[1], 9, 18, l[0] * 0.04, 0, 7); c.fill(); }); rect(7, 56, 30, 26, '#b5651d'); rect(3, 52, 38, 7, '#8a4a12'); } },
   washer: { w: 90, h: 110, draw(c) { rect(3, 5, 84, 104, '#e8edf2'); c.strokeStyle = '#9aa4b0'; c.lineWidth = 3; c.strokeRect(3, 5, 84, 104); c.fillStyle = '#6fb3ff'; c.beginPath(); c.arc(45, 63, 28, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#ffffff88'; c.beginPath(); c.arc(35 + Math.sin(tNow * 5) * 4, 55, 8, 0, 7); c.fill(); rect(11, 13, 14, 8, '#e53935'); rect(31, 13, 14, 8, '#3b82f6'); } },
   headphones: { w: 76, h: 60, draw(c) { rect(3, 36, 70, 10, '#7a5a3a'); rect(8, 46, 6, 14, '#5a3f28'); rect(62, 46, 6, 14, '#5a3f28'); rect(36, 4, 4, 32, '#333'); rect(24, 0, 28, 5, '#333'); c.strokeStyle = '#222'; c.lineWidth = 5; c.beginPath(); c.arc(38, 19, 16, Math.PI * 0.05, Math.PI * 0.95, true); c.stroke(); c.fillStyle = '#e53935'; c.fillRect(19, 14, 8, 16); c.fillRect(49, 14, 8, 16); } },
@@ -725,7 +725,7 @@ function houseInter(up) {
   placedIn(up ? 'house2' : 'house').forEach(o => {
     const base = { x: o.cx, y: o.cy, r: Math.max(o.d.w, o.d.h) / 2 + 50 };
     if (o.id === 'couch') a.push(Object.assign(base, { label: 'Sit on the couch', sit: [o.cx, o.cy], couch: true }));
-    else if (o.id === 'tv') a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } }));
+    else if (o.id === 'tv') { a.push(Object.assign(base, { label: tvOn ? 'Turn the TV off' : 'Turn the TV on', act() { tvOn = !tvOn; } })); a.push(Object.assign({}, base, { label: 'Change the TV channel', act() { tvMenuOpen(); } })); }
     else if (o.id === 'washer') a.push(Object.assign(base, { label: 'Do the laundry', act() {
         const cl = ITEMS.filter(x => x.kind === 'cos' && S.owned[x.id]); if (!cl.length && !S.brushDirty) { toast('Nothing to wash right now'); return; }
         let best = 0; cl.forEach(x => { if (S.dirty[x.id]) { delete S.dirty[x.id]; S.cleanDays[x.id] = 1; } else S.cleanDays[x.id] = Math.min(9, (S.cleanDays[x.id] == null ? 0 : S.cleanDays[x.id]) + 1); best = Math.max(best, S.cleanDays[x.id]); });
@@ -1218,6 +1218,7 @@ const MART_EXTRA = [IDAD,
   { id: 'ps', name: 'PlayStation Controller', kind: 'gadget', cost: 500, desc: 'Mexicamart exclusive. Press L to play games: +4 points every second. Move to stop.', martOnly: true },
   { id: 'pong', name: 'Mini Cup Pong', kind: 'gadget', cost: 200, desc: 'Mexicamart exclusive. Press U to play: a ball is tossed every 4 seconds, and half the time it lands for +30 points. Play over 1.5 minutes and you get dizzy (reversed controls)!', martOnly: true },
   { id: 'massage', name: 'Massage Gun', kind: 'gadget', cost: 350, desc: 'Mexicamart exclusive. Press J to relax your muscles. It cures sickness!', martOnly: true },
+  { id: 'speaker', name: 'Smart Speaker', kind: 'gadget', cost: 300, desc: 'Mexicamart exclusive. Plays tunes just like the Music Box Hat (press 9 to play or pause, 0 to change the tune), no hat needed!', martOnly: true },
   { id: 'fan', name: 'Fan', kind: 'gadget', cost: 150, desc: 'Mexicamart exclusive. Press 7 to turn it on. You sleep better (+5 points every second asleep) and it takes 5 hits to knock you down instead of 1!', martOnly: true }];
 const MART_ITEMS = () => MART_EXTRA.concat(ITEMS.filter(i => i.martOnly), ITEMS.filter(i => !i.limited && !i.martOnly));
 const MART = {}; // id -> { out, rot, sale }
@@ -1230,7 +1231,7 @@ function martRoll() { // a new rotation: sold-out items come back (or stay out a
     else if (Math.random() < 0.25) { m.out = true; m.rot = 1; } });
   martInit = true;
 }
-function martNewDay() { fanHits = 0; if (S.nameLock) { S.name = S.nameBack || ''; S.nameLock = false; const ni = $('#nameIn'); if (ni) ni.value = S.name; save(); toast('The iDad Kid curse is over. You can pick your name again'); } Object.values(MART).forEach(m => { m.sale = false; }); }
+function martNewDay() { fanHits = 0; econNewDay(); if (S.nameLock) { S.name = S.nameBack || ''; S.nameLock = false; const ni = $('#nameIn'); if (ni) ni.value = S.name; save(); toast('The iDad Kid curse is over. You can pick your name again'); } Object.values(MART).forEach(m => { m.sale = false; }); }
 setInterval(() => { martT++; if (martT >= 60) { martT = 0; martRoll(); if (martEl.style.display === 'block') martRender(); } }, 1000);
 const martEl = document.createElement('div');
 martEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(520px,94vw);max-height:86vh;overflow:auto;background:#2a1209f5;border:3px solid #ff9f1c;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
@@ -1244,7 +1245,7 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { martEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+function martHide() { martEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out || S.owned[i.id]) return; if (S.points < p) { toast('Not enough points'); return; } S.points -= p; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
@@ -1385,6 +1386,33 @@ SC.parking = {
   inter: [{ x: 480, y: 214, r: 62, label: 'Eat at Fiexa', act() { fiexaOpen(); } }],
   draw() { drawParking(); }
 };
+
+/* ---------------- TV channels, speakers, taxes and rent ---------------- */
+const CHANNELS = [['Rainbow Test', 0], ['Cartoon Channel', 100], ['Sports Channel', 150], ['Cooking Channel', 200], ['Space Channel', 250], ['Music TV', 300]];
+function tvShow(c, ch) { // draws the picture of a channel inside the TV screen (110x60 at 25,5)
+  c.save(); c.beginPath(); c.rect(25, 5, 110, 60); c.clip(); c.translate(25, 5); const t = tNow;
+  if (ch === 1) { c.fillStyle = '#7fd0ff'; c.fillRect(0, 0, 110, 60); c.fillStyle = '#5bc15b'; c.fillRect(0, 46, 110, 14); const bx = 55 + Math.sin(t * 2) * 36, by = 40 - Math.abs(Math.sin(t * 3.4)) * 26; c.fillStyle = '#ff6b6b'; c.beginPath(); c.arc(bx, by, 9, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(bx - 4, by - 3, 3, 3); c.fillRect(bx + 2, by - 3, 3, 3); c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(95, 12, 7, 0, 7); c.fill(); }
+  else if (ch === 2) { c.fillStyle = '#2f9e44'; c.fillRect(0, 0, 110, 60); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(6, 6, 98, 48); c.beginPath(); c.moveTo(55, 6); c.lineTo(55, 54); c.stroke(); c.beginPath(); c.arc(55, 30, 9, 0, 7); c.stroke(); const bx = 55 + Math.sin(t * 1.7) * 40, by = 30 + Math.sin(t * 2.9) * 18; c.fillStyle = '#fff'; c.beginPath(); c.arc(bx, by, 4, 0, 7); c.fill(); }
+  else if (ch === 3) { c.fillStyle = '#ffe8c2'; c.fillRect(0, 0, 110, 60); c.fillStyle = '#444'; c.beginPath(); c.ellipse(55, 44, 30, 7, 0, 0, 7); c.fill(); c.fillRect(82, 42, 22, 4); const u = (t % 1.6) / 1.6, py = 40 - Math.sin(u * Math.PI) * 28; c.fillStyle = '#e9b44c'; c.beginPath(); c.ellipse(55, py, 15, 4, u * 6, 0, 7); c.fill(); c.fillStyle = '#e63946'; c.fillRect(8, 8, 26, 12); c.fillStyle = '#fff'; c.fillRect(10, 10, 22, 3); }
+  else if (ch === 4) { c.fillStyle = '#0b0b2a'; c.fillRect(0, 0, 110, 60); c.fillStyle = '#fff'; for (let i = 0; i < 24; i++) c.fillRect((i * 47 + t * 8 * (1 + i % 3)) % 110, (i * 31) % 60, 2, 2); c.fillStyle = '#c56cf0'; c.beginPath(); c.arc(30, 40, 16, 0, 7); c.fill(); c.strokeStyle = '#ffd23f'; c.lineWidth = 2; c.beginPath(); c.ellipse(30, 40, 24, 5, -0.3, 0, 7); c.stroke(); const rx = (t * 30) % 140 - 15; c.fillStyle = '#eee'; c.fillRect(rx, 14, 14, 6); c.fillStyle = '#ff8a1f'; c.fillRect(rx - 6, 15, 6, 4); }
+  else if (ch === 5) { c.fillStyle = '#1a1033'; c.fillRect(0, 0, 110, 60); for (let i = 0; i < 12; i++) { const h = 8 + (Math.sin(t * 6 + i * 1.3) * 0.5 + 0.5) * 38; c.fillStyle = 'hsl(' + (i * 30 + t * 40) % 360 + ',80%,60%)'; c.fillRect(6 + i * 8.5, 56 - h, 6, h); } }
+  c.restore();
+}
+function tvOwnsCh(i) { return i === 0 || !!(S.tvOwn && S.tvOwn[i]); }
+const tvEl = document.createElement('div');
+tvEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(460px,94vw);background:#10182ef5;border:3px solid #4dabf7;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(tvEl);
+function tvMenuRender() {
+  tvEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83D\uDCFA TV channels</b><button data-tclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div>' + CHANNELS.map((ch, i) => { const own = tvOwnsCh(i), cur = (S.tvCh | 0) === i; return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #4dabf744"><div style="flex:1"><b>${i + 1}. ${ch[0]}</b></div><button data-tch="${i}" ${cur || (!own && S.points < ch[1]) ? 'disabled' : ''} style="padding:8px 12px;border-radius:10px;border:0;background:#4dabf7;color:#102;font:800 14px sans-serif;cursor:pointer">${cur ? 'Watching' : own ? 'Watch' : 'Buy ' + ch[1] + ' pts'}</button></div>`; }).join('');
+}
+function tvMenuOpen() { tvMenuRender(); tvEl.style.display = 'block'; modal = 'tv'; }
+tvEl.addEventListener('click', e => { if (e.target.closest('[data-tclose]')) { closeModal(); return; } const b = e.target.closest('[data-tch]'); if (!b) return; const i = +b.dataset.tch; S.tvOwn = S.tvOwn || {}; if (!tvOwnsCh(i)) { if (S.points < CHANNELS[i][1]) { toast('Not enough points'); return; } S.points -= CHANNELS[i][1]; S.tvOwn[i] = true; toast('You bought ' + CHANNELS[i][0] + '!'); } S.tvCh = i; tvOn = true; save(); tvMenuRender(); });
+function econNewDay() { // every 5 days you pay tax, every 25 days rent for a Neighborhood house
+  S.dayN = (+S.dayN || 0) + 1;
+  if (S.dayN % 5 === 0) { const tax = Math.floor(S.points * 0.05); S.points -= tax; toast('Tax day! You paid ' + tax.toLocaleString() + ' points (5%)'); }
+  if (S.dayN % 25 === 0 && S.house && isNH(S.house.s)) { const rent = Math.min(200, Math.floor(S.points)); S.points -= rent; setTimeout(() => toast('Rent day! You paid ' + rent + ' points for your Neighborhood house'), 2500); }
+  save();
+}
 
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
@@ -2068,7 +2096,7 @@ const MUSIC = (() => {
   };
   return api;
 })();
-const musicAllowed = () => S.eq.hat === 'musicbox' && !!S.owned.musicbox;
+const musicAllowed = () => (S.eq.hat === 'musicbox' && !!S.owned.musicbox) || !!S.owned.speaker;
 function musicNote() { const el = $('#nowplay'); if (!el) return; if (!musicAllowed()) { el.style.display = 'none'; return; } const t = MUSIC.tune; el.style.display = 'block'; el.textContent = (MUSIC.on ? '♪ ' : '⏸ ') + t.title + ' — ' + t.artist + '  [9 play/pause · 0 next]'; }
 MUSIC.onchange = musicNote;
 setInterval(() => { if (!musicAllowed() && MUSIC.on) MUSIC.stop(); musicNote(); }, 500);

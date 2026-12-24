@@ -14,8 +14,8 @@ Things asked for but not built yet (so nothing gets lost). Newest ideas at the b
 ## Next
 - ~~Cars~~ (built)
 - ~~Mexicamart~~ (built)
-- **TV channels** (instead of one boring clip): paid channels, so a TV can show different shows.
-- **Speakers** you can buy that work like the Music Box Hat.
+- ~~TV channels~~ (built)
+- ~~Speakers~~ (built)
 - ~~iDad~~ (built)
 - **Restaurants**: eating gives +50 AFK points, buying costs a 10 point fee.
-- **Taxes** every 5 in-game days. **Rent** every 25 in-game days.
+- ~~Taxes and rent~~ (built)
