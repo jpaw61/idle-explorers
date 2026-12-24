@@ -62,7 +62,7 @@ const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 const fmtPts = n => S.tmBackup != null ? '\u221E' : Math.floor(n).toLocaleString(); // test mode shows an infinity sign
-const HOUSE_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium']; // where a house can stand
+const HOUSE_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood']; // where a house can stand
 const TREES_OK = h => HOUSE_SCENES.includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
@@ -269,6 +269,8 @@ let paused = false;
 const setPause = on => { paused = !!on; $('#pause').classList.toggle('open', paused); if (paused) { refreshBotList(); renderSaves(); renderLobby(); renderShare(); } if (paused) { keys = {}; joy.on = false; joy.x = joy.y = 0; } else cv.focus(); };
 const typing = e => e.target && e.target.tagName === 'INPUT';
 addEventListener('keydown', e => {
+  if (flight) { if (e.code === 'Escape') finishFlight(); return; }
+  if (talkNpc && e.code === 'Escape') { closeTalk(); return; }
   if (P.dead && downT <= 0 && !deathFx && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; deadT = 0; invuln = 5; toast('You get back up'); return; }
   if (e.code === 'KeyK' && !e.repeat && matchMedia('(pointer:coarse)').matches) secretTapK();
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
@@ -288,6 +290,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && placing) { if (!e.repeat) { placing.rot = (placing.rot + 1) & 3; } return; }
   if (PEEK[e.code] && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) openPeek(e.code); else if (S.owned['col_#00b3ff']) toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
   if (e.code === 'Space' && !game && !modal && !mapOpen && !P.dead && !placing) { swing(); return; }
+  if (e.code === 'KeyM' && !e.repeat && !game && !modal && !mapOpen && !P.dead && knockNear()) return;
   if (e.code === 'KeyM' && !e.repeat && !game && !modal && !mapOpen && !P.dead) { if (!MON_SCENES.includes(scene)) toast('Landmines can only be buried outside'); else if (S.landmines > 0) { S.landmines--; planted.push({ x: P.x, y: P.y + 10, s: scene, t: 0 }); save(); toast('Landmine buried! (' + S.landmines + ' left)'); } else toast('You have no landmines. Buy some in the shop (Items)'); return; }
   if (e.code === 'KeyO' && !e.repeat && !game && !modal && !mapOpen) { if (S.owned.phone) openModal('buy', true); else toast('Buy the Phone in the shop (Items) to shop online'); return; }
   if (e.code === 'KeyB' && !e.repeat && !game && !modal && !mapOpen) { toggleSleep(); return; }
@@ -615,7 +618,7 @@ const allHouses = sc => { const a = []; if (S.house && S.house.s === sc) a.push(
 const curFl = () => visiting ? visiting.fl : S.fl; // the furniture of the house you are standing in
 const compactFl = () => S.fl.filter(o => o.pos && (o.pos[2] === 'house' || o.pos[2] === 'house2')).slice(0, 40).map(o => [FURN.findIndex(f => f[0] === o.id), Math.round(o.pos[0]), Math.round(o.pos[1]), o.pos[2] === 'house2' ? 1 : 0, (o.pos[3] | 0) & 3]).filter(a => a[0] >= 0);
 const decodeFl = arr => (Array.isArray(arr) ? arr : []).slice(0, 40).map(a => Array.isArray(a) && FURN[a[0] | 0] ? { id: FURN[a[0] | 0][0], pos: [clamp(+a[1] || 0, 0, W), clamp(+a[2] || 0, 0, H), a[3] ? 'house2' : 'house', (a[4] | 0) & 3] } : null).filter(Boolean);
-const underHouse = (sc, i) => allHouses(sc).some(x => hit2(houseRect(x.h), TREES[sc].trunk(TREES[sc].list[i])));
+const underHouse = (sc, i) => (sc === 'hub' && (i === 2 || i === 8)) || allHouses(sc).some(x => hit2(houseRect(x.h), TREES[sc].trunk(TREES[sc].list[i])));
 const BASE0 = {};
 function drawTrees(sc) {
   const T = TREES[sc], cut = cutOf(sc);
@@ -743,8 +746,8 @@ const SC = {
       { x: 185, y: 556, label: () => S.seen.forest ? '↓ Forest' : '↓ ???', act: () => goto('forest', 480, 70) },
       { x: 775, y: 556, label: () => S.seen.beach ? '↓ Beach' : '↓ ???', act: () => goto('beach', 480, 70) },
     ],
-    solids: [[382, 300, 196, 60], [400, 268, 160, 124], [425, 248, 110, 164], [450, 234, 60, 192], [265, 435, 40, 40], [655, 435, 40, 40], [365, 195, 40, 40], [555, 195, 40, 40], [40, 70, 36, 40], [900, 70, 36, 40], [40, 470, 36, 40], [900, 470, 36, 40]].slice(0, 5).concat(HUB_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]), HUB_LAMPS.map(l => [l[0] - 6, l[1] - 5, 12, 8])),
-    portals: [{ x: 130, y: 575, w: 110, h: 25, to: 'forest', sx: 480, sy: 70 }, { x: 720, y: 575, w: 110, h: 25, to: 'beach', sx: 480, sy: 70 }],
+    solids: [[382, 300, 196, 60], [400, 268, 160, 124], [425, 248, 110, 164], [450, 234, 60, 192], [265, 435, 40, 40], [655, 435, 40, 40], [365, 195, 40, 40], [555, 195, 40, 40], [40, 70, 36, 40], [900, 70, 36, 40], [40, 470, 36, 40], [900, 470, 36, 40]].slice(0, 5).concat([[8, 388, 120, 84]], HUB_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]), HUB_LAMPS.map(l => [l[0] - 6, l[1] - 5, 12, 8])),
+    portals: [{ x: 36, y: 500, w: 64, h: 50, fly: 'neighborhood' }, { x: 130, y: 575, w: 110, h: 25, to: 'forest', sx: 480, sy: 70 }, { x: 720, y: 575, w: 110, h: 25, to: 'beach', sx: 480, sy: 70 }],
     inter: [
       { x: 480, y: 50, r: 64, label: 'Go to the Shop', act() { openModal('buy', true); } },
       { x: 480, y: 330, r: 150, label: 'Use the fountain (dyes)', act() { openModal('dye', false); } },
@@ -768,6 +771,7 @@ const SC = {
       drawFountain();
       cafeTable(285, 455); cafeTable(675, 455); cafeTable(385, 215); cafeTable(575, 215);
       HUB_LAMPS.forEach(l => lamp(l[0], l[1]));
+      drawAirport();
       drawTrees('hub');
       glow(480, 330, 110, fountainColor(), 0.30 + 0.08 * Math.sin(tNow * 2));
     },
@@ -949,6 +953,7 @@ const restWasher = () => { S.washerUsed = false; };
 function updateWorld(dt) {
   if (lastNight && !isNight) newDay(); lastNight = isNight;
   if (!game && !paused) updateMonsters(dt);
+  npcTick(dt);
   tNow += dt; P.t += dt; portalCd -= dt; if (mapOpen) return;
   // sickness: after 10 game days (1 hour of play) you get sick and throw up once a game day (6 min) until you sleep in your bed
   S.sickClock = (+S.sickClock || 0) + dt;
@@ -984,7 +989,7 @@ function updateWorld(dt) {
       else if (vx < 0 && P.x <= P.r + 1 && ed.left && inY(ed.left)) goto(ed.left[0], ed.left[1], ed.left[2]);
       else if (vy < 0 && P.y <= P.r + 1 && ed.up && P.x >= ed.up.x0 && P.x <= ed.up.x1) { P.y += 40; portalCd = 0.5; ed.up.act(); }
     }
-    if (portalCd <= 0) for (const p of sc.portals) if (P.x > p.x && P.x < p.x + p.w && P.y > p.y - 4 && P.y < p.y + p.h + 4) { goto(p.to, p.sx, p.sy); break; }
+    if (portalCd <= 0) for (const p of sc.portals) if (P.x > p.x && P.x < p.x + p.w && P.y > p.y - 4 && P.y < p.y + p.h + 4) { if (p.fly) startFlight(p.fly); else goto(p.to, p.sx, p.sy); break; }
   }
 }
 function nearest() {
@@ -992,6 +997,10 @@ function nearest() {
   const list = sc.inter.slice();
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
   allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
+  if (scene === 'neighborhood') {
+    NPCS.forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
+    NH_LOTS.forEach(l => { if (l.npc != null || allHouses('neighborhood').some(x => x.h.x === l.x && x.h.y === l.y)) return; list.push({ x: l.x, y: l.y + 81, r: 70, label: S.house ? 'Move my house onto this lot (free)' : 'Buy this lot and build a house (' + HOUSE_COST.toLocaleString() + ' pts)', act() { if (S.house) { S.house = { s: 'neighborhood', x: l.x, y: l.y }; save(); toast('Your house moved onto the lot!'); } else if (S.points >= HOUSE_COST) { S.points -= HOUSE_COST; S.house = { s: 'neighborhood', x: l.x, y: l.y }; save(); toast('You bought the lot and built a house!'); } else toast('You need ' + HOUSE_COST.toLocaleString() + ' points'); } }); });
+  }
   const TT = TREES[scene];
   if (TT) {
     const cut = cutOf(scene);
@@ -1021,6 +1030,157 @@ for (const n in TREES) { // trees you chopped stop blocking the way, and a house
   BASE0[n] = SC[n].solids.slice();
   Object.defineProperty(SC[n], 'solids', { get() { const T = TREES[n], cut = cutOf(n), gone = T.list.filter((t, i) => cut[i] || underHouse(n, i)).map(t => T.trunk(t).join()); const a = BASE0[n].filter(q => !gone.includes(q.join())); allHouses(n).forEach(x => a.push(houseRect(x.h))); return a; } });
 }
+/* ---------------- The Airport (in the Plaza) and the Neighborhood ---------------- */
+function drawAirport() {
+  const c = ctx;
+  rect(6, 392, 126, 84, '#0003');
+  rect(92, 346, 26, 44, '#e8ecf4'); rect(86, 332, 38, 16, '#5aa0d8'); c.strokeStyle = '#2d5a8a'; c.lineWidth = 2; c.strokeRect(86, 332, 38, 16); rect(104, 318, 3, 16, '#888');
+  rect(8, 388, 120, 84, '#cfd6e4'); rect(8, 388, 120, 14, '#8a93a8'); c.strokeStyle = '#6b7488'; c.lineWidth = 3; c.strokeRect(8, 388, 120, 84);
+  c.fillStyle = isNight ? '#ffd27a' : '#8fd3ff'; for (let i = 0; i < 5; i++) c.fillRect(16 + i * 22, 438, 16, 22);
+  rr(14, 408, 108, 22, 6, '#1b2a4a', '#fff'); txt('AIRPORT', 68, 424, 14, '#fff');
+  rect(34, 472, 68, 80, '#8a93a8'); rect(40, 472, 56, 80, '#dfe4ee'); rect(34, 472, 6, 80, '#6b7488'); rect(96, 472, 6, 80, '#6b7488'); rect(34, 466, 68, 8, '#e63946');
+  c.fillStyle = '#e6394655'; for (let i = 0; i < 4; i++) { const y = 540 - ((tNow * 30 + i * 20) % 80); c.beginPath(); c.moveTo(56, y); c.lineTo(68, y - 10); c.lineTo(80, y); c.lineTo(80, y + 5); c.lineTo(68, y - 5); c.lineTo(56, y + 5); c.closePath(); c.fill(); }
+  txt('GATE', 68, 500, 12, '#44506a');
+  if (nightLevel > 0.05) glow(68, 440, 90, '#ffcf70', 0.25 * nightLevel);
+}
+let flight = null, flightBypass = false;
+function startFlight(to) { flight = { t: 0, dur: 6.5, to }; keys = {}; P.sit = false; P.moving = false; portalCd = 2; }
+function finishFlight() {
+  const f = flight; flight = null; flightBypass = true;
+  if (f.to === 'neighborhood') goto('neighborhood', 480, 490); else goto('hub', 68, 470 + 90);
+  flightBypass = false; portalCd = 1; toast(f.to === 'neighborhood' ? 'Welcome to the Neighborhood!' : 'Welcome back to the Plaza!');
+}
+function drawFlight() {
+  if (!flight) return; const c = ctx, t = flight.t, p = Math.min(1, t / flight.dur), dir = flight.to === 'neighborhood' ? 1 : -1, nt = nightLevel > 0.5;
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, nt ? '#0a1040' : '#4aa3ff'); g.addColorStop(1, nt ? '#3a3f7a' : '#d6efff'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = nt ? '#f4f1d0' : '#ffe066'; c.beginPath(); c.arc(dir > 0 ? 780 : 180, 110, 38, 0, 7); c.fill();
+  for (let i = 0; i < 9; i++) { const sp = 120 + (i % 3) * 90, x = (((i * 233 - dir * t * sp) % (W + 300)) + W + 300) % (W + 300) - 150, y = 70 + (i * 61) % 380; c.fillStyle = nt ? '#ffffff33' : '#ffffffcc'; [[0, 0, 60, 22], [-40, 8, 40, 16], [42, 10, 44, 16]].forEach(q => { c.beginPath(); c.ellipse(x + q[0], y + q[1], q[2], q[3], 0, 0, 7); c.fill(); }); }
+  const gh = Math.max(Math.max(0, (p - 0.74) / 0.26), Math.max(0, (0.16 - p) / 0.16)) * 170;
+  if (gh > 0) { c.fillStyle = '#5bb450'; c.fillRect(0, H - gh, W, gh); c.fillStyle = '#444'; c.fillRect(0, H - gh + 18, W, Math.min(40, gh)); c.fillStyle = '#fff'; for (let x = ((((t * 300 * dir) % 80) + 80) % 80) - 80; x < W; x += 80) c.fillRect(x, H - gh + 36, 40, 4); }
+  const px = dir > 0 ? W * (0.12 + 0.76 * p) : W * (0.88 - 0.76 * p), bob = Math.sin(t * 2.2) * 7;
+  const py = 200 + bob + (p < 0.16 ? (0.16 - p) / 0.16 * 170 : 0) + (p > 0.74 ? (p - 0.74) / 0.26 * 190 : 0), ang = (p < 0.16 ? -0.14 : p > 0.74 ? 0.1 : 0) * dir;
+  c.save(); c.translate(px, py); c.scale(dir, 1); c.rotate(ang);
+  c.fillStyle = '#0003'; c.beginPath(); c.ellipse(0, 36, 90, 8, 0, 0, 7); c.fill();
+  c.fillStyle = '#d9dee9'; c.beginPath(); c.moveTo(-20, 0); c.lineTo(-70, -48); c.lineTo(-48, -48); c.lineTo(10, 0); c.closePath(); c.fill();
+  c.fillStyle = '#fff'; c.strokeStyle = '#8a93a8'; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 100, 24, 0, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#e63946'; c.fillRect(-80, 4, 160, 6);
+  c.fillStyle = '#7fc8ff'; for (let i = -3; i < 4; i++) { c.beginPath(); c.arc(i * 20 + 6, -6, 6, 0, 7); c.fill(); } c.beginPath(); c.ellipse(78, -6, 14, 9, 0, 0, 7); c.fill();
+  c.fillStyle = '#c4cbd9'; c.beginPath(); c.moveTo(-14, 10); c.lineTo(-62, 52); c.lineTo(-30, 52); c.lineTo(22, 10); c.closePath(); c.fill(); c.strokeStyle = '#8a93a8'; c.stroke();
+  c.fillStyle = '#9aa4b8'; c.beginPath(); c.ellipse(-10, 36, 18, 9, 0, 0, 7); c.fill();
+  c.restore();
+  shadowTxt(flight.to === 'neighborhood' ? '\u2708 Flying to the Neighborhood...' : '\u2708 Flying home to the Plaza...', 480, 56, 26, '#fff', 'center'); txt('Esc to skip', 480, 84, 14, '#ffffffcc', 'center');
+  const fa = p < 0.08 ? 1 - p / 0.08 : p > 0.93 ? (p - 0.93) / 0.07 : 0; if (fa > 0) { c.globalAlpha = fa; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+}
+
+const NH_LOTS = [{ x: 130, y: 140, npc: 0 }, { x: 330, y: 140 }, { x: 630, y: 140, npc: 1 }, { x: 830, y: 140 }, { x: 130, y: 390 }, { x: 330, y: 390, npc: 2 }, { x: 630, y: 390 }, { x: 830, y: 390, npc: 3 }];
+const NPCS = [
+  { id: 'npc00001', name: 'Mia', age: 34, lot: 0, color: '#ff9f43', eq: { hat: 'pawn' }, hue: 0, furn: ['couch', 'tv', 'bed', 'plant', 'washer', 'decor'],
+    chatter: ['Lovely day!', 'Hi neighbor!', 'Mind the flowers!'], greet: 'Hi there! Welcome to the Neighborhood!',
+    opts: [{ q: 'Who lives here?', a: ['Me, Grandpa Bo, Pip and Dot! The empty lots are free for new neighbors.', 'Four of us so far. Want to move in?'] }, { q: 'What do you do for fun?', a: ['I bake cookies. Do not tell Pip!', 'Long walks, and rock paper scissors!'] }, { q: 'Any tips?', a: ['Knock first (press M at a door) or you get fined 500 points!', 'Be polite. Knock, then wait for the door.'] }] },
+  { id: 'npc00002', name: 'Grandpa Bo', age: 76, lot: 2, color: '#9aa4b8', eq: { glasses: 'glasses' }, hue: 200, furn: ['bed', 'tv', 'plant'],
+    chatter: ['Back in my day...', 'Hmph. Kids.', 'Nice weather for a nap.'], greet: 'Well hello, youngster. Back in my day we only had one TV channel.',
+    opts: [{ q: 'Why is your house so tiny?', a: ['Tiny home, tiny worries!', 'Fewer rooms to clean, my friend.'] }, { q: 'Tell me a story', a: ['Once I flew through a storm. The airplane snacks were terrible.', 'I once met a zombie. We shared a sandwich.'] }, { q: 'Can I come in?', a: ['Knock first, youngster. And do NOT knock five times!', 'Only if you knock politely. Press M.'] }] },
+  { id: 'npc00003', name: 'Pip', age: 9, lot: 5, color: '#4dd8ff', eq: {}, hue: 100, furn: ['bed', 'piggy', 'plant', 'decor'],
+    chatter: ['Wanna play?', 'Tag! You are it!', 'I found a cool rock!'], greet: 'Hi! Are you new? I am nine!',
+    opts: [{ q: 'What is your favorite game?', a: ['Baseball! I hit the ball over the fence once.', 'Hide and seek. Nobody ever finds me.'] }, { q: 'Do you like it here?', a: ['Yes! So many places to play.', 'It is the best neighborhood ever!'] }, { q: 'Where are your parents?', a: ['At work. I am in charge! Just kidding.', 'Making dinner. Shhh, it smells like burnt toast.'] }] },
+  { id: 'npc00004', name: 'Dot', age: 41, lot: 7, color: '#c56cf0', eq: { shirt: 'energy' }, hue: 290, furn: ['couch', 'tv', 'bed', 'washer', 'headphones', 'plant', 'decor'],
+    chatter: ['Mind the lawn!', 'Oh! A visitor!', 'Is that cookies I smell?'], greet: 'Oh! A visitor! Please mind the lawn.',
+    opts: [{ q: 'Nice house!', a: ['Thank you! I picked the paint myself.', 'It took me ages to decorate!'] }, { q: 'What is that smell?', a: ['Burnt cookies. Again.', 'Fresh paint. Maybe cookies. Hard to say.'] }, { q: 'Do you like visitors?', a: ['Only the ones who knock!', 'Love them, as long as they wipe their feet.'] }] },
+];
+NPCS.forEach((n, i) => { n.seed = i * 3.7; n.text = ''; n.t2 = 0; n.chat = 2; n.open = 0; n.knockedUntil = 0; n.knocks = 0; n.knockCd = 0; });
+function npcGeo(n) { // where this resident's house is: seniors live in an old tiny home, everybody else in a normal home
+  const lot = NH_LOTS[n.lot], s = n.age >= 65 ? 0.62 : 1, cy = lot.y + 68 * (1 - s), doorY = cy + 81 * s;
+  return { s, cx: lot.x, cy, doorY, rect: [lot.x - 96 * s, cy - 68 * s, 192 * s, 136 * s] };
+}
+NPCS.forEach(n => { const g = npcGeo(n); n.x = g.cx + (NH_LOTS[n.lot].x > 700 ? -100 : 100) * g.s; n.y = g.doorY + 16; });
+const NH_TREES = [[40, 560], [920, 560], [250, 535], [710, 535]];
+const NH_SOLIDS = NPCS.map(n => npcGeo(n).rect).concat(NH_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]));
+function drawNeighborhood() {
+  const c = ctx;
+  rect(0, 0, W, H, '#6cc063');
+  rect(0, 224, W, 72, '#c9c9c9'); rect(0, 238, W, 44, '#4d4d55'); c.fillStyle = '#ffd23f'; for (let x = 10; x < W; x += 60) c.fillRect(x, 259, 34, 4);
+  rect(436, 296, 88, 290, '#c9c9c9'); rect(444, 296, 72, 290, '#4d4d55'); c.fillStyle = '#fff'; for (let y = 304; y < 540; y += 40) c.fillRect(478, y, 4, 22);
+  NH_LOTS.forEach((lot, i) => {
+    if (lot.npc == null) { // an empty lot, ready for a player's house
+      c.strokeStyle = '#ffffffaa'; c.lineWidth = 3; c.setLineDash([10, 8]); c.strokeRect(lot.x - 96, lot.y - 68, 192, 136); c.setLineDash([]);
+      rect(lot.x + 62, lot.y + 20, 5, 48, '#8b5a2b'); rr(lot.x + 30, lot.y + 8, 76, 24, 6, '#fff', '#c0392b'); txt('FOR SALE', lot.x + 68, lot.y + 24, 12, '#c0392b');
+      return;
+    }
+    const n = NPCS[lot.npc], g = npcGeo(n);
+    c.save(); c.translate(g.cx, g.cy); c.scale(g.s, g.s); c.translate(-200, -264); if (n.hue) c.filter = 'hue-rotate(' + n.hue + 'deg)'; drawHouseExt({ x: 200, y: 264 }); c.restore();
+    if (g.s < 1) shadowTxt('tiny home', g.cx, g.cy - 68 * g.s - 10, 12, '#fff');
+    rect(g.cx + 58 * g.s, g.doorY - 8, 5, 18, '#8b5a2b'); rect(g.cx + 52 * g.s, g.doorY - 18, 18, 12, '#3a78c2');
+  });
+  lamp(250, 266); lamp(710, 266);
+  NH_TREES.forEach(t => tree(t[0], t[1], 1.2, true));
+  rect(430, 540, 100, 60, '#9aa4b8'); rect(436, 546, 88, 54, '#dfe4ee'); rect(430, 534, 100, 10, '#e63946'); rr(436, 506, 88, 22, 6, '#1b2a4a', '#fff'); txt('AIRPORT', 480, 521, 13, '#fff'); txt('GATE', 480, 575, 12, '#44506a');
+  shadowTxt('The Neighborhood', 480, 44, 26, '#fff');
+}
+function drawNpc(n) {
+  const near = Math.hypot(P.x - n.x, P.y - n.y) < 600;
+  drawBlob(ctx, n.x, n.y, P.r, { hat: n.eq.hat, glasses: n.eq.glasses, shirt: n.eq.shirt, col: n.color, t: tNow + n.seed, moving: false, look: P.x < n.x ? -1 : 1 });
+  shadowTxt(n.name + ' (' + n.age + ')', n.x, n.y - 42, 13, '#fff'); if (near) drawBubble(n.text, n.x, n.y - 66, n.t2);
+}
+function npcTick(dt) {
+  if (scene !== 'neighborhood') { if (talkNpc) closeTalk(); return; }
+  for (const n of NPCS) {
+    if (n.t2 > 0) n.t2 -= dt;
+    if (Math.hypot(P.x - n.x, P.y - n.y) < 170 && (n.chat -= dt) <= 0) { n.chat = 7 + Math.random() * 5; if (n.t2 <= 0) { n.text = pickRand(n.chatter); n.t2 = 3.5; } }
+  }
+  if (talkNpc && Math.hypot(P.x - talkNpc.x, P.y - talkNpc.y) > 230) closeTalk();
+}
+const npcFlCache = {};
+function npcFl(n) { // furniture inside a resident's house (made once)
+  if (npcFlCache[n.id]) return npcFlCache[n.id];
+  const placed = [], out = [];
+  n.furn.forEach(id => { if (!FDEF[id]) return; const d = fdim(id, 0);
+    search: for (let y = 210 + d[1] / 2; y < 540; y += 16) for (let x = 40 + d[0] / 2; x < W - 40; x += 16) {
+      const r = furnRect(id, x, y, 0); if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > W || r[1] + r[3] > H || r[1] + r[3] < 204) continue;
+      if (hit2(r, [786, 86, 148, 168]) || hit2(r, [800, 254, 120, 50]) || hit2(r, [420, 540, 120, 60])) continue; if (placed.some(p => hit2(r, p))) continue;
+      placed.push(r); out.push({ id, pos: [Math.round(x), Math.round(y), 'house', 0] }); break search;
+    } });
+  return (npcFlCache[n.id] = out);
+}
+function enterNpcHouse(n) {
+  const now = Date.now(), g = npcGeo(n);
+  if (n.open > now) toast('Come in!');
+  else if (n.knockedUntil > now) { toast('Nobody answered the door. Knock again with M'); return; }
+  else if (S.tmBackup != null) toast('Trespassing! (no fine in test mode)');
+  else { const lost = Math.min(500, Math.floor(S.points)); S.points -= lost; save(); n.text = 'Hey! Get out of my house!'; n.t2 = 4; toast('Trespassing! ' + n.name + ' fined you ' + lost + ' points. Knock first next time (press M)'); }
+  visiting = { pid: n.id, name: n.name, h: { s: 'neighborhood', x: g.cx, y: g.doorY - 81 }, fl: npcFl(n) }; goto('house', 480, 510);
+}
+function knockNear() { // press M at a resident's door to knock (otherwise M buries a landmine)
+  if (scene !== 'neighborhood' || game || modal || P.dead) return false;
+  const n = NPCS.find(q => Math.hypot(P.x - npcGeo(q).cx, P.y - npcGeo(q).doorY) < 80); if (!n) return false;
+  const now = Date.now(); if (now < n.knockCd) return true; n.knockCd = now + 1200;
+  if (Math.random() < 0.5) { n.open = now + 30000; n.knocks = 0; n.knockedUntil = 0; n.text = 'Come in!'; n.t2 = 4; toast('Knock knock! ' + n.name + ' opened the door: "Come in!" (walk in with Q, no fine)'); return true; }
+  n.knockedUntil = now + 60000; n.knocks++;
+  if (n.knocks >= 5) { n.knocks = 0; n.knockedUntil = 0; n.text = 'STOP KNOCKING!!'; n.t2 = 4; toast(n.name + ' flung the door open and yelled: "STOP KNOCKING!!"'); }
+  else { n.text = '...'; n.t2 = 2; toast('Knock knock... nobody answered (' + n.knocks + ' of 5 knocks)'); }
+  return true;
+}
+let talkNpc = null;
+const talkEl = document.createElement('div');
+talkEl.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;width:min(520px,94vw);background:#1b1730f2;border:3px solid #7a5cff;border-radius:16px;padding:12px 14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(talkEl);
+function talkRender(msg) {
+  const n = talkNpc, B = (a, t) => `<button data-talk="${a}" style="display:block;width:100%;text-align:left;margin:5px 0 0;padding:8px 12px;border-radius:10px;border:2px solid #7a5cff;background:#3a2f78;color:#fff;font:700 14px sans-serif;cursor:pointer">${t}</button>`;
+  talkEl.innerHTML = `<div style="font-size:17px"><b>${n.name}</b> <small style="opacity:.7">age ${n.age}</small></div><div style="margin:8px 0;padding:10px 12px;border-radius:14px;background:#fff;color:#222;font-weight:700">${msg}</div>` + n.opts.map((o, i) => B(i, o.q)).join('') + B('x', 'Bye!');
+}
+function openTalk(n) { talkNpc = n; talkEl.style.display = 'block'; talkRender(n.greet); }
+function closeTalk() { talkNpc = null; talkEl.style.display = 'none'; }
+talkEl.addEventListener('click', e => { const b = e.target.closest('[data-talk]'); if (!b || !talkNpc) return; if (b.dataset.talk === 'x') return closeTalk(); talkRender(pickRand(talkNpc.opts[+b.dataset.talk].a)); });
+function lotHouse() { // the empty lot closest to you (for placing your own house in the Neighborhood)
+  let best = null, bd = 300;
+  NH_LOTS.forEach(l => { if (l.npc != null) return; const h = { s: 'neighborhood', x: l.x, y: l.y }, d = Math.hypot(P.x - l.x, P.y - (l.y + 81)); if (d < bd && !nearOtherHouse('neighborhood', h)) { bd = d; best = h; } });
+  return best;
+}
+
+SC.neighborhood = {
+  arrows: [], inter: [], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
+  get solids() { return NH_SOLIDS.concat(allHouses('neighborhood').map(x => houseRect(x.h))); },
+  draw() { drawNeighborhood(); allHouses('neighborhood').forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); }
+};
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
   BASE_SOLIDS[n] = SC[n].solids.slice(); const d0 = SC[n].draw;
@@ -1028,7 +1188,9 @@ const BASE_SOLIDS = {};
   SC[n].draw = function () { d0.call(this); allHouses(n).forEach(x => { drawHouseExt(x.h); if (!x.own) shadowTxt(x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); };
 });
 const STADIUM_BASES = [[480, 150], [720, 340], [240, 340], [480, 340]]; // the white bases and home plate
-function houseBlocked(sc, h) { // the Arcade and the Stadium have things in the way: machines, exits, the bases
+function snapLot(sc, h) { if (sc !== 'neighborhood') return; let b = null, bd = 1e9; NH_LOTS.forEach(l => { if (l.npc != null) return; const d = Math.hypot(P.x - l.x, P.y - (l.y + 81)); if (d < bd) { bd = d; b = l; } }); if (b && bd < 300) { h.x = b.x; h.y = b.y; } }
+function houseBlocked(sc, h) {
+  if (sc === 'neighborhood') return NH_LOTS.some(l => l.npc == null && l.x === h.x && l.y === h.y) ? null : 'Houses can only go on the empty lots with a FOR SALE sign'; // the Arcade and the Stadium have things in the way: machines, exits, the bases
   if (sc !== 'arcade' && sc !== 'stadium') return null;
   const r = houseRect(h);
   if (sc === 'stadium' && STADIUM_BASES.some(b => hit2(r, [b[0] - 34, b[1] - 34, 68, 68]))) return 'You cannot put a house on a base';
@@ -1092,6 +1254,7 @@ function drawWorld() {
   planted.forEach(pl => { if (pl.s === scene) ents.push({ y: pl.y - 30, f: () => { const c = ctx; c.save(); c.translate(pl.x, pl.y); c.fillStyle = '#3a4a3a'; c.strokeStyle = '#111'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 10, 6, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = Math.sin(pl.t * 3) > 0 ? '#30ff60' : '#146628'; c.beginPath(); c.arc(0, -2, 2.5, 0, 7); c.fill(); c.restore(); } }); });
   mines.forEach(mi => { if (mi.s === scene) ents.push({ y: mi.y - 30, f: () => drawMine(mi) }); });
   booms.forEach(b => { if (b.s === scene) ents.push({ y: b.y + 40, f: () => drawBoom(b) }); });
+  if (scene === 'neighborhood') NPCS.forEach(n => ents.push({ y: n.y, f: () => drawNpc(n) }));
   monsters.forEach(mo => { if (mo.s === scene) ents.push({ y: mo.y, f: () => { drawMonster(mo); if (mo.hp != null && mo.hp < 1) { const c = ctx; c.fillStyle = '#000a'; c.fillRect(mo.x - 14, mo.y - 36, 28, 5); c.fillStyle = '#ff4040'; c.fillRect(mo.x - 13, mo.y - 35, 26 * Math.max(0, mo.hp), 3); } if (mo.hurt > 0) { const c = ctx; c.save(); c.globalAlpha = 0.45; c.fillStyle = '#ff2020'; c.beginPath(); c.arc(mo.x, mo.y, 18, 0, 7); c.fill(); c.restore(); } } }); });
   { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); if (w && !P.dead && !P.sleep && MON_SCENES.includes(scene)) ents.push({ y: P.y + 1, f: () => { const c = ctx, l = P.look || 1, a = swingFx ? (swingFx.t / 0.25) : 0; c.save(); c.translate(P.x + l * 22, P.y - 2); c.rotate(l * (-0.5 + a * 1.6)); c.font = '22px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[2], 0, 0); c.restore(); if (swingFx) { c.save(); c.globalAlpha = 0.7 * (1 - a); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(P.x, P.y, 44, l > 0 ? -1.0 : Math.PI - 0.6, l > 0 ? 0.6 : Math.PI + 1.0); c.stroke(); c.restore(); } } }); } 
   if (rchair && rchair.s === scene) ents.push({ y: rchair.y + 20, f: () => { const a = Math.sin(performance.now() / 380) * 0.16; ctx.save(); ctx.translate(rchair.x, rchair.y + 22); ctx.rotate(a); ctx.font = '44px serif'; ctx.textAlign = 'center'; ctx.fillText('\uD83E\uDE91', 0, 0); ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -22, 26, 0.35, Math.PI - 0.35); ctx.stroke(); ctx.restore(); } });
@@ -1503,7 +1666,7 @@ function spawnBot() {
   for (const k in EQV) if (k !== 'color' && Math.random() < 0.5) eq[k] = pickRand(EQV[k]);
   bots.push({ good: Math.random() < 0.5, name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
 }
-const SCENE_NAMES = { hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
+const SCENE_NAMES = { neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
 const BOT_EXITS = { // where a bot walks to leave an area, and where it shows up on the other side
   hub: [{ to: 'forest', x: 185, y: 566, sx: 480, sy: 70 }, { to: 'beach', x: 775, y: 566, sx: 480, sy: 70 }, { to: 'arcade', x: 950, y: 286, sx: 45, sy: 286 }, { to: 'stadium', x: 10, y: 286, sx: 915, sy: 286 }],
   forest: [{ to: 'hub', x: 480, y: 12, sx: 185, sy: 525 }], beach: [{ to: 'hub', x: 480, y: 12, sx: 775, sy: 525 }],
@@ -2095,7 +2258,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   netUpdate(dt); botUpdate(dt); drawBotScreen(dt); tpUpdate(dt); peekUpdate(); if (me.t > 0) me.t -= dt;
-  if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
+  if (flight) { flight.t += dt; drawFlight(); if (flight && flight.t >= flight.dur) finishFlight(); } else if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
   gfxPost();
   tap = {};
   requestAnimationFrame(frame);
@@ -2141,6 +2304,7 @@ $('#moveHouse').addEventListener('click', () => { // move your house (the furnit
   const T = TREES[scene]; if (!S.house) { toast('You do not have a house yet. Chop some trees and build one first'); return; }
   if (!HOUSE_SCENES.includes(scene) || game) { toast('Go outside first (the Plaza, Forest, Beach, Arcade or Stadium), then move your house'); return; }
   const h = { s: scene, x: Math.round(clamp(P.x, 130, W - 130)), y: Math.round(clamp(P.y - 88, 80, H - 90)) };
+  snapLot(scene, h);
   if (nearOtherHouse(scene, h)) { toast('That spot is too close to another house. Walk a bit further away and try again'); return; }
   const bl = houseBlocked(scene, h); if (bl) { toast(bl + '. Stand somewhere else and try again'); return; }
   S.house = h; if (T) T.list.forEach((t, i) => { if (hit2(houseRect(h), T.trunk(t))) cutOf(scene)[i] = true; });
@@ -2149,6 +2313,7 @@ $('#moveHouse').addEventListener('click', () => { // move your house (the furnit
 $('#secHouse').addEventListener('click', () => {
   const T = TREES[scene]; if (!HOUSE_SCENES.includes(scene) || game) { toast('Go outside first (the Plaza, Forest, Beach, Arcade or Stadium), then spawn your house'); return; }
   const had = !!S.house, nh = { s: scene, x: Math.round(clamp(P.x, 130, W - 130)), y: Math.round(clamp(P.y - 88, 80, H - 90)) };
+  snapLot(scene, nh);
   if (nearOtherHouse(scene, nh)) { toast('That spot is too close to another house. Walk a bit further away'); return; }
   const bl = houseBlocked(scene, nh); if (bl) { toast(bl + '. Stand somewhere else and try again'); return; }
   S.house = nh;
