@@ -622,7 +622,7 @@ function houseSite(sc) {
     if (mem.length < 2) continue;
     const cx = mem.reduce((q, i) => q + T.list[i][0], 0) / mem.length, cy = mem.reduce((q, i) => q + T.list[i][1], 0) / mem.length;
     const h = { x: Math.round(clamp(cx, 110, W - 110)), y: Math.round(clamp(cy + 30, 150, sc === 'beach' ? 290 : 440)) }, r = houseRect(h);
-    if (!BASE0[sc].some(q => !trunks.includes(q.join()) && hit2(r, q))) return h;
+    if (!BASE0[sc].some(q => !trunks.includes(q.join()) && hit2(r, q)) && !allHouses(sc).some(x => hit2(r, houseRect(x.h)))) return h;
   }
   return null;
 }
@@ -2106,10 +2106,20 @@ function autoFurnish() { // the spawned house comes with every kind of furniture
   }
   return placed;
 }
+const nearOtherHouse = (sc, h) => allHouses(sc).some(x => !x.own && hit2(houseRect(h), houseRect(x.h)));
+$('#moveHouse').addEventListener('click', () => { // move your house (the furniture inside stays exactly as it is)
+  const T = TREES[scene]; if (!S.house) { toast('You do not have a house yet. Chop some trees and build one first'); return; }
+  if (!T || game) { toast('Go outside first (the Plaza, Forest or Beach), then move your house'); return; }
+  const h = { s: scene, x: Math.round(clamp(P.x, 110, W - 110)), y: Math.round(clamp(P.y - 88, 80, H - 80)) };
+  if (nearOtherHouse(scene, h)) { toast('That spot is too close to another house. Walk a bit further away and try again'); return; }
+  S.house = h; T.list.forEach((t, i) => { if (hit2(houseRect(h), T.trunk(t))) cutOf(scene)[i] = true; });
+  save(); setPause(false); toast('Your house moved here with everything inside it! Walk to the door and press Q');
+});
 $('#secHouse').addEventListener('click', () => {
   const T = TREES[scene]; if (!T || game) { toast('Go outside first (the Plaza, Forest or Beach), then spawn your house'); return; }
-  const had = !!S.house;
-  S.house = { s: scene, x: Math.round(clamp(P.x, 110, W - 110)), y: Math.round(clamp(P.y - 88, 80, H - 80)) };
+  const had = !!S.house, nh = { s: scene, x: Math.round(clamp(P.x, 110, W - 110)), y: Math.round(clamp(P.y - 88, 80, H - 80)) };
+  if (nearOtherHouse(scene, nh)) { toast('That spot is too close to another house. Walk a bit further away'); return; }
+  S.house = nh;
   T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(scene)[i] = true; });
   const n = autoFurnish(); save(); setPause(false); toast((had ? 'Your house moved here' : 'A house appeared') + ' with ' + n + ' furniture inside! Walk to the door and press Q');
 });
