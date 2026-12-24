@@ -40,7 +40,7 @@ const BEACH_TREES = [[110, 205], [190, 170], [275, 210], [140, 285], [250, 290]]
 const FURN = [['couch', 'Couch', '\uD83D\uDECB\uFE0F', 120, 'A soft purple couch for the living room. Press Q to sit.'], ['washer', 'Washing Machine', '\uD83E\uDDFA', 150, 'Keeps your clothes fresh. Press Q to do the laundry.'],
   ['bed', 'Bed', '\uD83D\uDECF\uFE0F', 150, 'Press Q to sleep in it (at night, the night is skipped once enough players are asleep).'], ['tv', 'TV', '\uD83D\uDCFA', 200, 'A big TV in the living room. Press Q to turn it on and off.'],
   ['plant', 'Plant', '\uD83E\uDEB4', 40, 'A leafy plant to brighten up the house.'], ['headphones', 'Headphone Stand', '\uD83C\uDFA7', 60, 'Headphones on a little table.'],
-  ['piggy', 'Piggy Bank', '\uD83D\uDC37', 50, 'A pink piggy bank on a shelf. Press Q to shake it.'], ['decor', 'Decoration', '\uD83D\uDDBC\uFE0F', 30, 'Pictures and string lights for the upstairs room.']];
+  ['piggy', 'Piggy Bank', '\uD83D\uDC37', 50, 'A pink piggy bank on a shelf. Press Q to shake it.'], ['decor', 'Decoration', '\uD83D\uDDBC\uFE0F', 30, 'Pictures and string lights for the upstairs room.'], ['chest', 'Storage Chest', '\uD83E\uDDF0', 150, 'Press Q to open it. It holds 30 items, like your iDad or speaker.']];
 // weapons: id, name, icon, price, hits a monster takes before it dies (bare hands: 15 hits, a landmine: 1 hit)
 const WEAPONS = [['knife', 'Knife', '\uD83D\uDD2A', 150, 2], ['ninja', 'Ninja Sword', '\uD83E\uDD77', 400, 3], ['scythe', 'Scythe', '\u26CF\uFE0F', 250, 4], ['sword', 'Sword', '\uD83D\uDDE1\uFE0F', 80, 10], ['bat', 'Baseball Bat', '\uD83C\uDFCF', 120, 8], ['hammer', 'Hammer', '\uD83D\uDD28', 220, 5], ['trident', 'Trident', '\uD83D\uDD31', 350, 3], ['wand', 'Magic Wand', '\uD83E\uDE84', 600, 2]];
 const weaponHits = () => { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); return w ? w[4] : 15; };
@@ -73,7 +73,7 @@ let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
 S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; S.landmines = Math.max(0, Math.floor(+S.landmines || 0)); if (!WEAPONS.some(w => w[0] === S.weapon && S.owned['w_' + w[0]])) S.weapon = null; S.cleanDays = S.cleanDays && typeof S.cleanDays === 'object' ? S.cleanDays : {}; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
 S.fl = S.fl.filter(f => f && typeof f.id === 'string' && (f.pos == null || Array.isArray(f.pos))).slice(0, 200); const furnCount = id => S.fl.filter(f => f.id === id).length; S.fountain = (typeof S.fountain === 'string' && /^#[0-9a-f]{6}$/i.test(S.fountain)) || S.fountain === 'rainbow' ? S.fountain : null; S.fountainN = Math.max(0, Math.min(50, Math.floor(+S.fountainN) || 0));
-S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length === 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
+S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length >= 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; while (S.inv.length < 8) S.inv.push(null); S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 let labBackup = null; // while you are in the Testing Grounds, nothing is saved (your real game comes back when you leave)
 const save = () => { if (labBackup) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
@@ -144,13 +144,20 @@ const LOOT = [
   { id: 'rareshell', name: 'Rainbow Pearl Shell', icon: '\ud83e\udeaa', value: 500 },
 ];
 const MAX_STACK = 1; // one item per slot (older saved stacks still cash in fine)
-const lootById = id => LOOT.find(l => l.id === id);
+// gadgets (iDad, speaker...) live in your backpack: carry them to use them, or keep them in a chest
+const GADGET = { idad: ['\uD83D\uDCF1', 'KeyI', 'iDad'], ps: ['\uD83C\uDFAE', 'KeyL', 'PlayStation Controller'], pong: ['\uD83E\uDD64', 'KeyU', 'Mini Cup Pong'], massage: ['\uD83D\uDC86', 'KeyJ', 'Massage Gun'], speaker: ['\uD83D\uDD0A', 'Music', 'Smart Speaker'], fan: ['\uD83C\uDF00', 'Digit7', 'Fan'], flashlight: ['\uD83D\uDD26', 'Digit5', 'Flashlight'], bubbles: ['\uD83E\uDEE7', 'Digit6', 'Bubble Wand'], hover: ['\uD83D\uDEF9', 'KeyN', 'Hoverboard'], drone: ['\uD83D\uDE81', 'KeyE', 'Drone'], solar: ['\u2600\uFE0F', null, 'Solar Panel'] };
+const gadgetName = id => GADGET[id][2];
+const lootById = id => LOOT.find(l => l.id === id) || (GADGET[id] ? { id, name: gadgetName(id), icon: GADGET[id][0], value: 0, gadget: true } : null);
+function syncGadgets() { if (labBackup) return; for (const id in GADGET) S.owned[id] = S.inv.some(e => e && e.id === id); } // you can only use the gadgets you are carrying
+const gadgetHeld = id => S.inv.some(e => e && e.id === id) || S.fl.some(f => f.st && f.st.some(e => e && e.id === id));
 const canAdd = id => S.inv.some(e => e && e.id === id && e.n < MAX_STACK) || S.inv.includes(null);
 function renderInv() {
-  $('#inv').innerHTML = S.inv.map((e, i) => { const l = e && lootById(e.id); return `<button class="slot" data-slot="${i}" title="${l ? l.name + ' x' + e.n + ' - click to cash in for ' + l.value * e.n + ' pts' : 'Empty slot'}">${l ? l.icon + (e.n > 1 ? '<span class="cnt">' + e.n + '</span>' : '') : '<span class="n">' + (i + 1) + '</span>'}</button>`; }).join('') + (S.owned.phone ? '<button class="slot" data-phone="1" title="Phone: shop online (or press O)">\uD83D\uDCF1</button>' : '');
+  syncGadgets();
+  $('#inv').innerHTML = S.inv.map((e, i) => { const l = e && lootById(e.id); return `<button class="slot" data-slot="${i}" title="${l ? (l.gadget ? l.name + (GADGET[l.id][1] ? ' - click to use' : ' (always on)') : l.name + ' x' + e.n + ' - click to cash in for ' + l.value * e.n + ' pts') : 'Empty slot'}">${l ? l.icon + (e.n > 1 ? '<span class="cnt">' + e.n + '</span>' : '') : '<span class="n">' + (i + 1) + '</span>'}</button>`; }).join('') + (S.owned.phone ? '<button class="slot" data-phone="1" title="Phone: shop online (or press O)">\uD83D\uDCF1</button>' : '');
 }
 function useSlot(i) {
   const e = S.inv[i], l = e && lootById(e.id); if (!l) return;
+  if (l.gadget) { const k = GADGET[l.id][1]; if (!k) toast(l.name + ' works by itself while you carry it'); else if (k === 'Music') { if (musicAllowed()) MUSIC.toggle(); } else window.dispatchEvent(new KeyboardEvent('keydown', { code: k })); return; }
   const total = l.value * e.n; S.inv[i] = null; S.points += total; save(); renderInv(); toast('Cashed in ' + (e.n > 1 ? e.n + ' x ' : '') + l.name + ': +' + total + ' points');
 }
 function addItem(id) { // false if the inventory has no room for it
@@ -164,6 +171,7 @@ function addLoot() { // random chest loot; returns the item added, or null if th
   addItem(pick.id); return pick;
 }
 $('#inv').addEventListener('click', e => { if (e.target.closest('[data-phone]')) { if (!game && !modal && !mapOpen) openModal('buy', true); return; } const b = e.target.closest('[data-slot]'); if (b) useSlot(+b.dataset.slot); });
+Object.keys(GADGET).forEach(id => { if (S.owned[id] && !S.inv.some(e => e && e.id === id)) { let i = S.inv.indexOf(null); if (i < 0) { S.inv.push(null); i = S.inv.length - 1; } S.inv[i] = { id, n: 1 }; } }); // gadgets from older saves move into the backpack
 renderInv();
 
 /* ---------------- Shop / wardrobe modal ---------------- */
@@ -695,6 +703,7 @@ const FDEF = {
   headphones: { w: 76, h: 60, draw(c) { rect(3, 36, 70, 10, '#7a5a3a'); rect(8, 46, 6, 14, '#5a3f28'); rect(62, 46, 6, 14, '#5a3f28'); rect(36, 4, 4, 32, '#333'); rect(24, 0, 28, 5, '#333'); c.strokeStyle = '#222'; c.lineWidth = 5; c.beginPath(); c.arc(38, 19, 16, Math.PI * 0.05, Math.PI * 0.95, true); c.stroke(); c.fillStyle = '#e53935'; c.fillRect(19, 14, 8, 16); c.fillRect(49, 14, 8, 16); } },
   piggy: { w: 130, h: 38, draw(c) { rect(0, 30, 130, 8, '#7a5a3a'); c.fillStyle = '#ff9db8'; c.beginPath(); c.ellipse(65, 14, 22, 16, 0, 0, 7); c.fill(); c.beginPath(); c.arc(86, 10, 8, 0, 7); c.fill(); c.fillStyle = '#e06f93'; c.beginPath(); c.arc(94, 10, 3, 0, 7); c.fill(); c.fillRect(53, 26, 6, 6); c.fillRect(70, 26, 6, 6); c.fillStyle = '#000'; c.fillRect(60, 0, 10, 2); } },
   bed: { w: 205, h: 118, draw(c) { rect(0, 0, 205, 118, '#8b5a2b'); rect(8, 8, 189, 102, '#fff'); rect(8, 50, 189, 60, '#e06b8b'); rect(16, 16, 50, 28, '#dfe9ff'); c.strokeStyle = '#5a3a1a'; c.lineWidth = 3; c.strokeRect(0, 0, 205, 118); } },
+  chest: { w: 90, h: 64, draw(c) { rect(2, 60, 86, 4, '#0003'); rect(4, 22, 82, 38, '#8b5a2b'); rect(4, 8, 82, 18, '#a46a33'); c.fillStyle = '#6b4220'; c.fillRect(4, 24, 82, 4); c.fillStyle = '#3a3a44'; c.fillRect(14, 8, 7, 52); c.fillRect(69, 8, 7, 52); c.fillStyle = '#ffd23f'; c.fillRect(39, 24, 12, 14); c.fillStyle = '#7a5a10'; c.fillRect(43, 28, 4, 6); } },
   decor: { w: 70, h: 112, draw(c) { c.strokeStyle = '#7a5a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(12, 70); c.lineTo(4, 110); c.moveTo(58, 70); c.lineTo(66, 110); c.moveTo(35, 70); c.lineTo(35, 100); c.stroke(); rect(5, 0, 60, 72, '#7a5a3a'); const g = c.createLinearGradient(10, 5, 60, 65); g.addColorStop(0, '#ff8fb1'); g.addColorStop(0.5, '#ffd86b'); g.addColorStop(1, '#6bc4ff'); c.fillStyle = g; c.fillRect(10, 5, 50, 62); c.fillStyle = '#fff8'; c.beginPath(); c.arc(35, 36, 12 + Math.sin(tNow * 2) * 2, 0, 7); c.fill(); for (let i = 0; i < 5; i++) { c.fillStyle = 'hsl(' + ((i * 70 + tNow * 80) % 360) + ',90%,65%)'; c.beginPath(); c.arc(12 + i * 12.5, 76, 4, 0, 7); c.fill(); } } },
 };
 const fdim = (id, rot) => rot & 1 ? [FDEF[id].h, FDEF[id].w] : [FDEF[id].w, FDEF[id].h];
@@ -744,6 +753,7 @@ function houseInter(up) {
         if (cl.length) msg.push('Clothes washed! Wash more to stay clean longer (now up to ' + best + ' day' + (best === 1 ? '' : 's') + ')');
         save(); toast(msg.join(' '));
       } }));
+    else if (o.id === 'chest') a.push(Object.assign(base, { label: visiting ? 'This chest is locked' : 'Open the chest', act() { if (visiting) toast('It is locked!'); else chestOpen(o.k); } }));
     else if (o.id === 'piggy') a.push(Object.assign(base, { label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } }));
     else if (o.id === 'bed') a.push(Object.assign(base, { label: P.sleep ? 'Get out of bed' : 'Sleep in the bed', act() { bedSleep(o.cx, o.cy); } }));
   });
@@ -1292,8 +1302,8 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { martEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
-martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out || S.owned[i.id]) return; if (S.points < p) { toast('Not enough points'); return; } S.points -= p; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
+function martHide() { martEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out) return; if (S.owned[i.id] || gadgetHeld(i.id)) { toast('You already have the ' + i.name + (S.owned[i.id] ? '' : ' (it is in a chest)')); return; } if (S.points < p) { toast('Not enough points'); return; } if (i.kind === 'gadget') { if (!addItem(i.id)) { toast('Your backpack is full! Put something in a chest first'); return; } } else S.owned[i.id] = true; S.points -= p; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
   const prev = k === 0 ? 'parking' : NH_AREAS[k], next = NH_AREAS[k + 2];
@@ -1462,7 +1472,7 @@ function tvShow(c, ch) { // draws the picture of a channel inside the TV screen 
     c.fillStyle = '#b97a3e'; c.beginPath(); c.moveTo(8, 52); c.lineTo(36, 52); c.lineTo(36, 40); c.closePath(); c.fill(); c.beginPath(); c.moveTo(100, 52); c.lineTo(94, 52); c.lineTo(94, 44); c.closePath(); c.fill();
     const u = (t % 3.2) / 3.2; let bx, by, rot = 0; if (u < 0.2) { bx = 6 + u / 0.2 * 30; by = 49 - (bx - 6) * 0.4; } else if (u < 0.8) { const v = (u - 0.2) / 0.6; bx = 36 + v * 58; by = 37 - Math.sin(v * Math.PI) * 24; rot = v * 6.28; } else { bx = 94 + (u - 0.8) / 0.2 * 14; by = 49; }
     c.save(); c.translate(bx, by); c.rotate(rot); c.fillStyle = '#111'; c.fillRect(-7, 2, 14, 3); c.fillStyle = '#e63946'; c.beginPath(); c.arc(0, -5, 4, 0, 7); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(-7, 4, 3, 0, 7); c.arc(7, 4, 3, 0, 7); c.fill(); c.restore();
-    c.fillStyle = '#000a'; c.fillRect(0, 0, 110, 10); c.fillStyle = '#ffd23f'; c.font = 'bold 8px sans-serif'; c.fillText('EXTREME STUNTS  ·  DO NOT TRY!', 4, 8); if (u > 0.85) { c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.fillText('WOW!', 38, 22); }
+    c.fillStyle = '#000a'; c.fillRect(0, 0, 110, 10); c.fillStyle = '#ffd23f'; c.font = 'bold 8px sans-serif'; c.fillText('STUNTS! DON\'T TRY IT', 4, 8); if (u > 0.85) { c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.fillText('WOW!', 38, 22); }
   }
   c.restore();
 }
@@ -1618,6 +1628,30 @@ function leaveLab() {
   const b = labBackup; labBackup = null; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, b); S.last = Date.now(); monsters.length = 0; booms.length = 0;
   goto('hub', 480, 500); save(); renderBoosts(); renderInv(); renderHud(); toast('Back in the Plaza. Your real game is just as you left it');
 }
+
+/* ---------------- Storage chests: 30 slots each ---------------- */
+const chestEl = document.createElement('div');
+chestEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(520px,95vw);max-height:92vh;overflow:auto;background:#1d1608f5;border:3px solid #e9b44c;border-radius:16px;padding:14px;color:#fff;font:600 14px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(chestEl);
+let chestK = -1;
+const chestOf = () => { const f = S.fl[chestK]; if (!f || f.id !== 'chest') return null; if (!Array.isArray(f.st)) f.st = []; while (f.st.length < 30) f.st.push(null); return f.st; };
+function chestRender() {
+  const st = chestOf(); if (!st) { closeModal(); return; }
+  const cell = (e, attr) => { const l = e && lootById(e.id); return `<button ${attr} title="${l ? l.name : 'Empty'}" style="width:48px;height:48px;border-radius:9px;border:2px solid ${l ? '#e9b44c' : '#5a4a2a'};background:#0e0c18;font-size:26px;cursor:pointer;color:#fff">${l ? l.icon : ''}</button>`; };
+  chestEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83E\uDDF0 Chest (' + st.filter(Boolean).length + '/30)</b><button data-cclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div>'
+    + '<small style="opacity:.8">Click an item in the chest to take it. Click one in your backpack to store it.</small>'
+    + '<div style="display:grid;grid-template-columns:repeat(6,48px);gap:6px;justify-content:center;margin:10px 0">' + st.map((e, i) => cell(e, 'data-cs="' + i + '"')).join('') + '</div>'
+    + '<b>Your backpack</b><div style="display:grid;grid-template-columns:repeat(6,48px);gap:6px;justify-content:center;margin-top:6px">' + S.inv.map((e, i) => cell(e, 'data-ci="' + i + '"')).join('') + '</div>';
+}
+function chestOpen(k) { chestK = k; if (!chestOf()) return; chestRender(); chestEl.style.display = 'block'; modal = 'chest'; keys = {}; }
+chestEl.addEventListener('click', e => {
+  if (e.target.closest('[data-cclose]')) { closeModal(); return; }
+  const st = chestOf(); if (!st) return; const a = e.target.closest('[data-ci]'), b = e.target.closest('[data-cs]');
+  if (a) { const i = +a.dataset.ci, it = S.inv[i]; if (!it) return; const j = st.indexOf(null); if (j < 0) { toast('The chest is full'); return; } st[j] = it; S.inv[i] = null; }
+  else if (b) { const j = +b.dataset.cs, it = st[j]; if (!it) return; const i = S.inv.indexOf(null); if (i < 0) { toast('Your backpack is full'); return; } S.inv[i] = it; st[j] = null; }
+  else return;
+  save(); renderInv(); chestRender();
+});
 
 let flashOn = false, bubOn = false, hoverOn = false, droneOn = false;
 const BASE_SOLIDS = {};
@@ -2787,7 +2821,7 @@ $('#secSell').addEventListener('click', () => {
   sell('axe', AXE_COST); sell('cleaner', CLEAN_COST); sell('phone', PHONE_COST);
   S.fl.forEach(o => { const f = FURN.find(x => x[0] === o.id); if (f) back += Math.floor(f[3] / 2); }); S.fl = [];
   if (S.house) { back += Math.floor(HOUSE_COST / 2); S.house = null; }
-  S.eq = { hat: null, glasses: null, shirt: null, skin: null }; if (S.color && EXCL.some(e => e[1] === S.color)) S.color = null; S.weapon = null; S.plush = null; idad = null; visiting = null;
+  S.inv = S.inv.map(e => e && GADGET[e.id] ? null : e); S.eq = { hat: null, glasses: null, shirt: null, skin: null }; if (S.color && EXCL.some(e => e[1] === S.color)) S.color = null; S.weapon = null; S.plush = null; idad = null; visiting = null;
   if (scene === 'house' || scene === 'house2') goto('hub', 480, 520);
   S.points += back; save(); renderBoosts(); renderInv(); toast('Sold everything! You got ' + back.toLocaleString() + ' points back (half price)');
 });

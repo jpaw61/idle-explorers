@@ -35,7 +35,7 @@
   .sw { width:50px; padding:4px 0; text-align:center; background:#3a3360; border-color:#5a5090; }
   .sw.on { background:#2e8f57; border-color:#55d68a; }
   .ptsrow { display:flex; gap:12px; align-items:center; }
-  .slots { display:flex; flex-direction:column; gap:6px; }
+  .slots { display:grid; grid-template-columns:repeat(2,42px); gap:6px; align-content:start; }
   .slot { width:42px; height:42px; padding:0; border-radius:8px; background:#0e0c18; border:2px solid var(--edge); font-size:22px; line-height:1; display:flex; align-items:center; justify-content:center; }
   .slot:hover { background:#2b2550; border-color:var(--acc); }
   .slot { position:relative; }
@@ -214,6 +214,6 @@
   </aside>
 </div>
 
-<script src="game.js?v=100"></script>
+<script src="game.js?v=101"></script>
 </body>
 </html>
