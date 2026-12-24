@@ -2183,8 +2183,10 @@ let isNight = false, nightLevel = 0;
 /* ---- Shared day/night clock: everyone in a lobby sees the same time of day.
    Sleeping works like Minecraft: the night is skipped once enough players are asleep (1 player: just you, 2 players: both, 3 or more: any 3). ---- */
 let clkOff = 0, clkTs = 0, clkInit = false; // clkOff: seconds added to the wall clock; clkTs: when it was last changed (the newest change wins)
-const dayPhase = () => (Date.now() / 1000 + clkOff) % 360; // 0-180 day, 180-360 night
-const setClock = phase => { clkOff = (((phase - (Date.now() / 1000) % 360) % 360) + 360) % 360; clkTs = Date.now(); };
+let firstDay = null; // when you spawn alone the clock starts at sunrise and the first day lasts 5 minutes (the clock waits 2 minutes)
+const fdExtra = () => firstDay ? Math.min(120, (Date.now() - firstDay) / 1000) : 0;
+const dayPhase = () => (Date.now() / 1000 + clkOff - fdExtra() + 360) % 360; // 0-180 day, 180-360 night
+const setClock = phase => { firstDay = null; clkOff = (((phase - (Date.now() / 1000) % 360) % 360) + 360) % 360; clkTs = Date.now(); };
 let srvW = [], srvWt = 0; // other players in the lobby as the Node server reports them: [asleep, clock offset in ms, clock stamp]
 const relayInfo = new Map(); // same thing through the public relay: id -> { zz, off, ts, t }
 const cleanSh = v => Array.isArray(v) && typeof v[0] === 'string' && /^[A-Z]{3}$/.test(v[0]) && Number.isInteger(v[1]) ? [v[0], v[1]] : null;
@@ -2194,7 +2196,9 @@ const iSleep = () => !!(P.sleep && P.zz && !P.dead && !deathFx);
 const sleepCount = () => { const o = lobbyOthers(), total = o.length + 1; return { total, need: Math.min(total, 3), asleep: (iSleep() ? 1 : 0) + o.filter(x => x[0]).length }; };
 function worldTick() {
   const others = lobbyOthers(), now = Date.now();
-  for (const [, off, ts] of others) if (ts > clkTs && ts <= now + 60000) { clkOff = off / 1000; clkTs = ts; }
+  if (!clkInit && !others.length && !firstDay) { clkOff = (360 - (now / 1000) % 360) % 360; firstDay = now; }
+  for (const [, off, ts] of others) if (ts > clkTs && ts <= now + 60000) { clkOff = off / 1000; clkTs = ts; firstDay = null; }
+  if (firstDay && others.length) setClock(dayPhase());
   let night = dayPhase() >= 180, skipped = false;
   if (clkInit && night) { const c = sleepCount(); if (c.asleep >= c.need) { setClock(0); night = false; skipped = true; } }
   if (!clkInit) { clkInit = true; isNight = night; nightLevel = night ? 1 : 0; lastNight = night; return; }
