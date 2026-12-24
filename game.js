@@ -359,6 +359,7 @@ function setMouse(e) { const r = cv.getBoundingClientRect(); m.x = (e.clientX - 
 cv.tabIndex = 0; cv.style.outline = 'none'; cv.focus();
 cv.addEventListener('mousemove', setMouse);
 function mapClick() {
+  if (!(purpleOn() || tpAllowed())) return; // only the travel colors (Royal Purple, Neon Pink, Rainbow, Triceps) can jump from the map
   for (const key in MAP) { const n = MAP[key]; if (S.seen[key] && Math.hypot(m.x - n.x, m.y - n.y) < 46) { mapOpen = false; if (key === 'lab') { if (scene !== 'lab') enterLab(); return; } if (scene === 'lab') leaveLab(); if (key === 'neighborhood') { if (!isNH(scene) && scene !== 'park' && scene !== 'parking' && scene !== 'casino') startFlight('neighborhood'); return; } if (key !== scene) goto(key, n.sx, n.sy); return; } }
 }
 cv.addEventListener('mousedown', e => { cv.focus(); setMouse(e); if (placing) return tryPlace(); if (mapOpen) return mapClick();
@@ -1816,7 +1817,7 @@ function drawMap() {
   const c = MAP[mapKey(scene)]; const bob = Math.sin(tNow * 4) * 4;
   drawBlob(ctx, c.x, c.y - 4 + bob, 20, Object.assign(meLook(), { t: tNow, look: 1 }));
   txt('You are here', c.x, c.y - 52, 13, '#a02020');
-  txt('AFK points: ' + fmtPts(S.points) + '  (+' + rate().toFixed(0) + '/sec)', 480, 520, 18, '#3a2408'); txt('Click an explored area to travel there', 480, 497, 13, '#7a5a2a'); txt('Z, F, Q or Esc to close', 480, 550, 13, '#7a5a2a');
+  txt('AFK points: ' + fmtPts(S.points) + '  (+' + rate().toFixed(0) + '/sec)', 480, 520, 18, '#3a2408'); txt((purpleOn() || tpAllowed()) ? 'Click an explored area to travel there' : 'Wear Royal Purple or Neon Pink to travel from the map', 480, 497, 13, '#7a5a2a'); txt('Z, F, Q or Esc to close', 480, 550, 13, '#7a5a2a');
 }
 function drawArrows(sc) {
   for (const a of sc.arrows || []) {
