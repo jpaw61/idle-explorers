@@ -86,7 +86,7 @@ S.shareCodes = S.shareCodes && typeof S.shareCodes === 'object' && !Array.isArra
 S.custom = Array.isArray(S.custom) ? S.custom.filter(c => c && typeof c.id === 'string' && /^cb\d+$/.test(c.id) && typeof c.amt === 'number' && isFinite(c.amt) && c.amt > 0).slice(0, 30) : [];
 const customRate = () => S.custom.reduce((a, c) => a + (isOn(c.id) ? c.amt : 0), 0);
 const fmtAmt = n => (+n).toLocaleString(undefined, { maximumFractionDigits: 1 });
-var tikUntil = 0; // Fake-Tok: scrolling stimulates you (+30/sec on top of your other buffs, lasting 30s after you stop)
+var tikUntil = 0; // FickFok: scrolling stimulates you (+30/sec on top of your other buffs, lasting 30s after you stop)
 const tikRate = () => Date.now() < tikUntil ? 30 : 0;
 const rate = () => (isOn('afk10') ? 10 : isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate() + tikRate();
 // Limited Time Shirt: starts unavailable for 30s after you join, then for sale for 10s, then off again, and repeats (40s cycle)
@@ -1745,7 +1745,7 @@ function sendMoney(code, amt) {
 $('#reqGo').addEventListener('click', () => { requestMoney($('#reqTo').value, $('#reqAmt').value); });
 $('#moneyGo').addEventListener('click', () => { sendMoney($('#moneyTo').value, $('#moneyAmt').value); });
 
-/* ---------------- Phone: shop online, or scroll Fake-Tok (a made-up video app) ---------------- */
+/* ---------------- Phone: shop online, or scroll FickFok (a made-up video app) ---------------- */
 const phoneEl = document.createElement('div');
 phoneEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:47;width:min(300px,92vw);background:#0b0b12;border:4px solid #444;border-radius:28px;padding:14px;color:#fff;font:600 14px sans-serif;display:none;box-shadow:0 8px 30px #000b;text-align:center';
 document.body.appendChild(phoneEl);
@@ -1757,12 +1757,12 @@ function phoneHome() {
   clearInterval(tikTimer); phoneEl.dataset.v = 'home';
   phoneEl.innerHTML = '<div style="font-size:22px;margin-bottom:10px">\uD83D\uDCF1 Phone</div>'
     + '<button data-ph="shop" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:#ffd24a">\uD83D\uDECD\uFE0F Shop online</button>'
-    + '<button data-ph="tok" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:linear-gradient(90deg,#25f4ee,#fe2c55)">\uD83C\uDFB5 Fake-Tok</button>'
+    + '<button data-ph="tok" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:linear-gradient(90deg,#25f4ee,#fe2c55)">\uD83C\uDFB5 FickFok</button>'
     + '<button data-ph="close" style="padding:8px 16px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer;margin-top:6px">Close</button>';
 }
 function tikCard() {
   const v = TIK_VIDS[tikN % TIK_VIDS.length], who = TIK_NAMES[(tikN * 7 + 3) % TIK_NAMES.length], likes = 100 + ((tikN * 977) % 9000);
-  phoneEl.innerHTML = '<div style="display:flex;align-items:center"><b style="flex:1;text-align:left;font-size:17px">\uD83C\uDFB5 Fake-Tok</b><button data-ph="back" style="padding:5px 10px;border-radius:9px;border:0;font:700 13px sans-serif;cursor:pointer">Back</button></div>'
+  phoneEl.innerHTML = '<div style="display:flex;align-items:center"><b style="flex:1;text-align:left;font-size:17px">\uD83C\uDFB5 FickFok</b><button data-ph="back" style="padding:5px 10px;border-radius:9px;border:0;font:700 13px sans-serif;cursor:pointer">Back</button></div>'
     + '<div data-ph="next" style="margin:10px 0;height:230px;border-radius:18px;background:' + v[2] + ';display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:ns-resize;user-select:none"><div style="font-size:90px;animation:none">' + v[0] + '</div><div style="margin-top:8px;color:#111;font-weight:800">' + v[1] + '</div><div style="color:#222;font-size:12px;margin-top:4px">' + who + ' \u00B7 \u2764\uFE0F ' + likes + '</div></div>'
     + '<button data-ph="next" style="width:100%;padding:10px;border-radius:12px;border:0;font:700 15px sans-serif;cursor:pointer;background:#fe2c55;color:#fff">\u2B06 Scroll to the next video</button>'
     + '<div id="tikStat" style="margin-top:8px;font-size:13px"></div><small style="opacity:.6">All videos are made up. Scroll with the mouse wheel or the button.</small>';
