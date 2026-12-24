@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, maxPayload: 1024 });
 const SCENES = new Set(['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'park', 'parking', 'casino', 'neighborhood2', 'neighborhood3', 'house', 'house2', '_game']); // _game = inside a minigame (hidden from the world)
-const EQ = { color: ["#55d68a", "#8d949e", "#c8cdd6", "#e6b422", "#e53935", "#3b82f6", "#ffd23f", "#ff9f43", "#8e5cf0", "#8b5a2b", "#ff6b9d", "#7b1e2e", "#14b8a6", "#4dd8ff", "#a3e635", "#f1f5f9", "#2b2f3a", "#ff0000", "#00c853", "#0000ff", "#00ffff", "#ff00ff", "#ffff00", "#000000", "#ffffff", "#ff2bd6", "#00b3ff", "#ff6a00", "#6a00ff", "shimmer", "rainbow"], hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
+const EQ = { color: ["#55d68a", "#8d949e", "#c8cdd6", "#e6b422", "#e53935", "#3b82f6", "#ffd23f", "#ff9f43", "#8e5cf0", "#8b5a2b", "#ff6b9d", "#7b1e2e", "#14b8a6", "#4dd8ff", "#a3e635", "#f1f5f9", "#2b2f3a", "#ff0000", "#00c853", "#0000ff", "#00ffff", "#ff00ff", "#ffff00", "#000000", "#ffffff", "#ff2bd6", "#00b3ff", "#ff6a00", "#6a00ff", "shimmer", "rainbow", "#c8794a"], hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
 const players = new Map();
 let nextId = 1;
 
@@ -62,7 +62,7 @@ wss.on('connection', ws => {
     p.gv = Array.isArray(m.gv) && typeof m.gv[0] === 'string' && /^[a-z0-9]{1,12}$/.test(m.gv[0]) && typeof m.gv[1] === 'string' && /^[a-z0-9_]{1,24}$/.test(m.gv[1]) ? [m.gv[0], m.gv[1], Math.floor(num(m.gv[2], 0, 999999, 0))] : null; // share-an-item grant
     p.zz = m.zz ? 1 : 0; p.clk = Array.isArray(m.clk) ? [num(m.clk[0], 0, 360000, 0), num(m.clk[1], 0, 4e12, 0)] : [0, 0]; // asleep flag and day/night clock
     p.rps = m.rps && typeof m.rps === 'object' && typeof m.rps.to === 'string' && /^[a-z0-9]{1,12}$/.test(m.rps.to) ? { to: m.rps.to, n: Math.floor(num(m.rps.n, 0, 999999, 0)), st: Math.floor(num(m.rps.st, 1, 3, 1)), pk: Math.floor(num(m.rps.pk, -1, 2, -1)) } : null; // rock paper scissors state
-    p.kn = Array.isArray(m.kn) ? m.kn.slice(0, 3).filter(k => Array.isArray(k) && typeof k[0] === 'string' && /^[a-z0-9]{1,12}$/.test(k[0])).map(k => [k[0], Math.floor(num(k[1], 0, 999999, 0)), Math.floor(num(k[2], 1, 4, 1)), Math.floor(num(k[3], 0, 1000, 0)), String(k[4] || '').replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16)]) : []; // knock on a house door: [to, nonce, 1 knock/2 yes/3 no/4 fine paid, amount, name]
+    p.kn = Array.isArray(m.kn) ? m.kn.slice(0, 3).filter(k => Array.isArray(k) && typeof k[0] === 'string' && /^[a-z0-9]{1,12}$/.test(k[0])).map(k => [k[0], Math.floor(num(k[1], 0, 999999, 0)), Math.floor(num(k[2], 1, 8, 1)), Math.floor(num(k[3], 0, 1000000, 0)), String(k[4] || '').replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16)]) : []; // knock on a house door: [to, nonce, 1 knock/2 yes/3 no/4 fine paid, amount, name]
     p.rv = typeof m.rv === 'string' && /^[a-z0-9]{1,12}$/.test(m.rv) ? m.rv : ''; // id of a downed player this one is reviving right now
     p.eq = eq; p.last = now;
   });

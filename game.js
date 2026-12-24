@@ -61,10 +61,11 @@ function mixHex(a, b, wb) { // wb = how much of b goes in (0 to 1)
 const nearDyeName = hx => { const t = parseInt(hx.slice(1), 16); let best = null, bd = 1e12; for (const d of DYES) { const n = parseInt(d[2].slice(1), 16), dr = (t >> 16 & 255) - (n >> 16 & 255), dg = (t >> 8 & 255) - (n >> 8 & 255), db = (t & 255) - (n & 255), dist = dr * dr + dg * dg + db * db; if (dist < bd) { bd = dist; best = d[1]; } } return best || 'a new color'; };
 const fountainColor = () => S.fountain === 'rainbow' ? 'hsl(' + Math.floor(tNow * 70) % 360 + ',90%,58%)' : (S.fountain || '#4fc3ff');
 const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
-const EXCL = [['Neon Pink', '#ff2bd6', 1000, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 600, 'This color gives you super vision: press H, G, R, T or Y to see what the Forest, Beach, Stadium, Shop and Arcade are up to. The game also looks extra smooth and sharp.'], ['Blaze Orange', '#ff6a00', 4000, 'This color makes you run 60% faster, and monsters that come close (about 120 steps) catch fire and burn up!'], ['Royal Purple', '#6a00ff', 1500, 'This color lets you fly anywhere with no cutscene: the airport flight is instant, and pressing V opens a list so you can fly to the Shop, Neighborhood, Forest or anywhere else.'], ['Gold', 'shimmer', 2000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 10000, 'The ultimate color! It cycles through every color of the rainbow AND gives you every color power at once: teleport (K), super vision, Gold luck, Blaze Orange speed and fire, and Royal Purple flying (V).']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
+const EXCL = [['Neon Pink', '#ff2bd6', 1000, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 600, 'This color gives you super vision: press H, G, R, T or Y to see what the Forest, Beach, Stadium, Shop and Arcade are up to. The game also looks extra smooth and sharp.'], ['Blaze Orange', '#ff6a00', 4000, 'This color makes you run 60% faster, and monsters that come close (about 120 steps) catch fire and burn up!'], ['Royal Purple', '#6a00ff', 1500, 'This color lets you fly anywhere with no cutscene: the airport flight is instant, and pressing V opens a list so you can fly to the Shop, Neighborhood, Forest or anywhere else.'], ['Gold', 'shimmer', 2000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 10000, 'The ultimate color! It cycles through every color of the rainbow AND gives you every color power at once: teleport (K), super vision, Gold luck, Blaze Orange speed and fire, and Royal Purple flying (V).'], ['Triceps', '#c8794a', 0, 'A secret color from the secret menu. Teleport anywhere (K for the map, V to fly to the Neighborhood and everywhere else) and click things with your mouse to interact from far away!', true]]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
 const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
-const rainbowOn = () => S.color === 'rainbow' && !!S.owned.col_rainbow; // the Rainbow color has every color's power
-const purpleOn = () => rainbowOn() || (S.color === '#6a00ff' && !!S.owned['col_#6a00ff']);
+const rainbowOn = () => (S.color === 'rainbow' && !!S.owned.col_rainbow) || (S.color === '#c8794a' && !!S.owned['col_#c8794a']); // the Rainbow color has every color's power
+const triOn = () => S.color === '#c8794a' && !!S.owned['col_#c8794a']; // the secret Triceps color: teleport anywhere and click to interact from afar
+const purpleOn = () => rainbowOn() || triOn() || (S.color === '#6a00ff' && !!S.owned['col_#6a00ff']);
 const blazeOn = () => rainbowOn() || (S.color === '#ff6a00' && !!S.owned['col_#ff6a00']);
 const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
@@ -76,7 +77,7 @@ let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
 S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; S.landmines = Math.max(0, Math.floor(+S.landmines || 0)); if (!WEAPONS.some(w => w[0] === S.weapon && S.owned['w_' + w[0]])) S.weapon = null; S.cleanDays = S.cleanDays && typeof S.cleanDays === 'object' ? S.cleanDays : {}; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
 S.fl = S.fl.filter(f => f && typeof f.id === 'string' && (f.pos == null || Array.isArray(f.pos))).slice(0, 200); const furnCount = id => S.fl.filter(f => f.id === id).length; S.fountain = (typeof S.fountain === 'string' && /^#[0-9a-f]{6}$/i.test(S.fountain)) || S.fountain === 'rainbow' ? S.fountain : null; S.fountainN = Math.max(0, Math.min(50, Math.floor(+S.fountainN) || 0));
-S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length >= 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; while (S.inv.length < 8) S.inv.push(null); S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
+S.color = COLOR_HEX.includes(S.color) && S.color !== COLORS[0][1] && (!EXCL.some(e => e[1] === S.color) || exOwned(S.color)) ? S.color : null; S.seen = Object.assign({ hub: true }, S.seen || {}); S.inv = Array.isArray(S.inv) && S.inv.length >= 3 ? S.inv.map(e => typeof e === 'string' ? { id: e, n: 1 } : e) : [null, null, null]; while (S.inv.length < 10) S.inv.push(null); S.beachVisits = S.beachVisits | 0; S.owned = S.owned || {}; S.on = S.on || {}; S.eq = Object.assign({}, DEF.eq, S.eq || {});
 let labBackup = null; // while you are in the Testing Grounds, nothing is saved (your real game comes back when you leave)
 const save = () => { if (labBackup) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isOn = id => !!(S.owned[id] && S.on[id]);
@@ -153,10 +154,12 @@ const gadgetName = id => GADGET[id][2];
 const lootById = id => LOOT.find(l => l.id === id) || (GADGET[id] ? { id, name: gadgetName(id), icon: GADGET[id][0], value: 0, gadget: true } : null);
 function syncGadgets() { if (labBackup) return; for (const id in GADGET) S.owned[id] = S.inv.some(e => e && e.id === id); } // you can only use the gadgets you are carrying
 const gadgetHeld = id => S.inv.some(e => e && e.id === id) || S.fl.some(f => f.st && f.st.some(e => e && e.id === id));
-const canAdd = id => S.inv.some(e => e && e.id === id && e.n < MAX_STACK) || S.inv.includes(null);
+const BACKPACK_COST = 400, invSize = () => S.owned.backpack ? Math.max(10, S.inv.length) : 3; // you start with 3 slots; the Backpack (shop > Items) gives you 10
+const invFree = () => { for (let i = 0; i < invSize(); i++) if (!S.inv[i]) return i; return -1; };
+const canAdd = id => S.inv.some(e => e && e.id === id && e.n < MAX_STACK) || invFree() >= 0;
 function renderInv() {
-  syncGadgets();
-  $('#inv').innerHTML = S.inv.map((e, i) => { const l = e && lootById(e.id); return `<button class="slot" data-slot="${i}" title="${l ? (l.gadget ? l.name + (GADGET[l.id][1] ? ' - click to use' : ' (always on)') : l.name + ' x' + e.n + ' - click to cash in for ' + l.value * e.n + ' pts') : 'Empty slot'}">${l ? l.icon + (e.n > 1 ? '<span class="cnt">' + e.n + '</span>' : '') : '<span class="n">' + (i + 1) + '</span>'}</button>`; }).join('') + (S.owned.phone ? '<button class="slot" data-phone="1" title="Phone: shop online (or press O)">\uD83D\uDCF1</button>' : '');
+  syncGadgets(); if (window.__invOpen) invRender();
+  $('#inv').innerHTML = (S.owned.backpack ? [] : S.inv.slice(0, invSize())).map((e, i) => { const l = e && lootById(e.id); return `<button class="slot" data-slot="${i}" title="${l ? (l.gadget ? l.name + (GADGET[l.id][1] ? ' - click to use' : ' (always on)') : l.name + ' x' + e.n + ' - click to cash in for ' + l.value * e.n + ' pts') : 'Empty slot'}">${l ? l.icon + (e.n > 1 ? '<span class="cnt">' + e.n + '</span>' : '') : '<span class="n">' + (i + 1) + '</span>'}</button>`; }).join('') + (S.owned.backpack ? '<button class="slot" data-bp="1" title="Open your backpack (Space)">\uD83C\uDF92</button>' : '') + (S.owned.phone ? '<button class="slot" data-phone="1" title="Phone: shop online (or press O)">\uD83D\uDCF1</button>' : '');
 }
 function useSlot(i) {
   const e = S.inv[i], l = e && lootById(e.id); if (!l) return;
@@ -165,7 +168,7 @@ function useSlot(i) {
 }
 function addItem(id) { // false if the inventory has no room for it
   const e = S.inv.find(x => x && x.id === id && x.n < MAX_STACK);
-  if (e) e.n++; else { const i = S.inv.indexOf(null); if (i < 0) return false; S.inv[i] = { id, n: 1 }; }
+  if (e) e.n++; else { const i = invFree(); if (i < 0) return false; S.inv[i] = { id, n: 1 }; }
   save(); renderInv(); return true;
 }
 function addLoot() { // random chest loot; returns the item added, or null if there is no room
@@ -173,7 +176,8 @@ function addLoot() { // random chest loot; returns the item added, or null if th
   let r = Math.random() * pool.reduce((t, l) => t + l.w, 0), pick = pool[0]; for (const l of pool) { if (r < l.w) { pick = l; break; } r -= l.w; }
   addItem(pick.id); return pick;
 }
-$('#inv').addEventListener('click', e => { if (e.target.closest('[data-phone]')) { if (!game && !modal && !mapOpen) openModal('buy', true); return; } const b = e.target.closest('[data-slot]'); if (b) useSlot(+b.dataset.slot); });
+$('#inv').addEventListener('click', e => { if (e.target.closest('[data-bp]')) { if (!game && !modal && !mapOpen) invOpen(); return; } if (e.target.closest('[data-phone]')) { if (!game && !modal && !mapOpen) openModal('buy', true); return; } const b = e.target.closest('[data-slot]'); if (b) useSlot(+b.dataset.slot); });
+Object.keys(GADGET).forEach(id => { if (S.owned[id]) S.owned.backpack = true; });
 Object.keys(GADGET).forEach(id => { if (S.owned[id] && !S.inv.some(e => e && e.id === id)) { let i = S.inv.indexOf(null); if (i < 0) { S.inv.push(null); i = S.inv.length - 1; } S.inv[i] = { id, n: 1 }; } }); // gadgets from older saves move into the backpack
 renderInv();
 
@@ -203,10 +207,10 @@ function renderModal() {
       return `<div class="row"><div class="nm">${i.name}${note}<small>${i.desc}</small></div><button data-buy="${i.id}" ${gone || S.points < i.cost ? 'disabled' : ''}>${i.cost} pts</button></div>`;
     });
     if (modal === 'upgrades') for (const c of S.custom) rows.push(`<div class="row"><div class="nm">Custom Buff<small>+${fmtAmt(c.amt)} points per second (secret buff)</small></div><button data-cbuy="${c.id}" ${S.owned[c.id] ? 'disabled' : ''}>${S.owned[c.id] ? 'Owned' : 'Get (free)'}</button><button data-cdel="${c.id}" title="Delete this custom buff" style="margin-left:6px">\u2212</button></div>`);
-    if (modal === 'upgrades') for (const c of EXCL) if (!S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
+    if (modal === 'upgrades') for (const c of EXCL) if (!c[4] && !S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'items') {
-    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + (S.owned.phone ? '' : `<div class="row"><div class="nm">\uD83D\uDCF1 Phone<small>Online shopping! Press O anywhere to open the shop.</small></div><button data-phonebuy="1" ${S.points < PHONE_COST ? 'disabled' : ''}>${PHONE_COST.toLocaleString()} pts</button></div>`) + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + WEAPONS.map(w => `<div class="row"><div class="nm">${w[2]} ${w[1]}${S.weapon === w[0] && S.owned['w_' + w[0]] ? ' <span class="tag">in hand</span>' : ''}<small>Press Space to swing. A monster dies after ${w[4]} hits.</small></div>${S.owned['w_' + w[0]] ? `<button data-weq="${w[0]}" ${S.weapon === w[0] ? 'disabled' : ''}>${S.weapon === w[0] ? 'Equipped' : 'Equip'}</button>` : `<button data-wbuy="${w[0]}" ${S.points < w[3] ? 'disabled' : ''}>${w[3]} pts</button>`}</div>`).join('') + `<div class="row"><div class="nm">\uD83D\uDCA3 Landmine${S.landmines ? ' <span class="tag">you have ' + S.landmines + '</span>' : ''}<small>Press M to bury one where you stand. Monsters that step on it blow up. Careful: if YOU step on it later, it blows you up too!</small></div><button data-minebuy="1" ${S.points < MINE_COST ? 'disabled' : ''}>${MINE_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.cleaner ? ' <span class="tag">' + (S.brushDirty ? 'dirty - wash it!' : 'owned') + '</span>' : ''}<small>Scrubs the dye out of the fountain, back to clear blue. It only works once, then it is dirty: wash it in the washing machine (house) to use it again.</small></div><button data-cleanbuy="1" ${S.owned.cleaner || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.cleaner ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
+    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + (S.owned.backpack ? '' : `<div class="row"><div class="nm">\uD83C\uDF92 Backpack<small>Carry 10 things instead of 3: gadgets like the iDad and speaker go in here.</small></div><button data-bpbuy="1" ${S.points < BACKPACK_COST ? 'disabled' : ''}>${BACKPACK_COST} pts</button></div>`) + (S.owned.phone ? '' : `<div class="row"><div class="nm">\uD83D\uDCF1 Phone<small>Online shopping! Press O anywhere to open the shop.</small></div><button data-phonebuy="1" ${S.points < PHONE_COST ? 'disabled' : ''}>${PHONE_COST.toLocaleString()} pts</button></div>`) + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + WEAPONS.map(w => `<div class="row"><div class="nm">${w[2]} ${w[1]}${S.weapon === w[0] && S.owned['w_' + w[0]] ? ' <span class="tag">in hand</span>' : ''}<small>Press Space to swing. A monster dies after ${w[4]} hits.</small></div>${S.owned['w_' + w[0]] ? `<button data-weq="${w[0]}" ${S.weapon === w[0] ? 'disabled' : ''}>${S.weapon === w[0] ? 'Equipped' : 'Equip'}</button>` : `<button data-wbuy="${w[0]}" ${S.points < w[3] ? 'disabled' : ''}>${w[3]} pts</button>`}</div>`).join('') + `<div class="row"><div class="nm">\uD83D\uDCA3 Landmine${S.landmines ? ' <span class="tag">you have ' + S.landmines + '</span>' : ''}<small>Press M to bury one where you stand. Monsters that step on it blow up. Careful: if YOU step on it later, it blows you up too!</small></div><button data-minebuy="1" ${S.points < MINE_COST ? 'disabled' : ''}>${MINE_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.cleaner ? ' <span class="tag">' + (S.brushDirty ? 'dirty - wash it!' : 'owned') + '</span>' : ''}<small>Scrubs the dye out of the fountain, back to clear blue. It only works once, then it is dirty: wash it in the washing machine (house) to use it again.</small></div><button data-cleanbuy="1" ${S.owned.cleaner || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.cleaner ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
     h += '<div class="empty" style="padding:12px 0 6px"><b style="color:var(--acc)">Sleeping</b> \u2014 press B anywhere to climb into your sleeping bag (needs a stuffed animal)</div>' + SLEEP.map(x => {
       const own = !!S.owned[x[0]], sel = S.plush === x[0];
       const btn = own ? (x[2] ? `<button data-plush="${x[0]}" ${sel ? 'disabled' : ''}>${sel ? 'Cuddling' : 'Cuddle this'}</button>` : '<button disabled>Owned</button>') : `<button data-sbuy="${x[0]}" ${S.points < x[3] ? 'disabled' : ''}>${x[3]} pts</button>`;
@@ -226,7 +230,7 @@ function renderModal() {
     const rows = ITEMS.filter(i => S.owned[i.id]).map(i => `<div class="row"><div class="nm">${i.name}<small>${i.desc}</small></div><button data-sell="${i.id}">Sell ${Math.floor(i.cost / 2)}</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">Nothing to sell yet.</div>';
   } else if (modal === 'colors') {
-    const xs = EXCL.map(c => { const own = !!S.owned['col_' + c[1]], cur = S.color === c[1], bg = c[1] === 'rainbow' ? 'linear-gradient(90deg,#f33,#fc3,#3d6,#3bf,#93f)' : c[1] === 'shimmer' ? 'linear-gradient(135deg,#a67c00,#ffe27a,#a67c00)' : c[1]; return `<button class="sw-x ${cur ? 'cur' : ''} ${own ? '' : 'lock'}" data-xcol="${c[1]}" title="${c[3]}" style="background:${bg}"><b>${c[0]}</b><small>${own ? (cur ? 'Equipped' : 'Owned') : '\uD83D\uDD12 In the Shop'}</small></button>`; }).join('');
+    const xs = EXCL.filter(c => !c[4] || S.owned['col_' + c[1]]).map(c => { const own = !!S.owned['col_' + c[1]], cur = S.color === c[1], bg = c[1] === 'rainbow' ? 'linear-gradient(90deg,#f33,#fc3,#3d6,#3bf,#93f)' : c[1] === 'shimmer' ? 'linear-gradient(135deg,#a67c00,#ffe27a,#a67c00)' : c[1]; return `<button class="sw-x ${cur ? 'cur' : ''} ${own ? '' : 'lock'}" data-xcol="${c[1]}" title="${c[3]}" style="background:${bg}"><b>${c[0]}</b><small>${own ? (cur ? 'Equipped' : 'Owned') : '\uD83D\uDD12 In the Shop'}</small></button>`; }).join('');
     h += '<div class="empty" style="padding-bottom:6px">Pick a color for your blob. The basic colors are free!</div><div class="swatches">' + COLORS.map(c => { const cur = (S.color || COLORS[0][1]) === c[1]; return `<button class="sw-c ${cur ? 'cur' : ''}" data-color="${c[1] === COLORS[0][1] ? '' : c[1]}" style="background:${c[1]}" title="${c[0]}"></button>`; }).join('') + '</div><div class="empty" style="padding:10px 0 6px"><b style="color:var(--acc)">Exclusive colors</b> \u2014 buy them as upgrades in the Shop, yours forever</div><div class="swatches">' + xs + '</div>';
   } else {
     const cos = ITEMS.filter(i => i.kind === 'cos' && S.owned[i.id]);
@@ -251,6 +255,7 @@ $('#modal').addEventListener('click', e => {
     if (dy[0] === 'rainbow') { S.fountain = 'rainbow'; S.fountainN = 1; toast('The fountain water turned rainbow!'); }
     else if (S.fountain && S.fountain !== 'rainbow') { const n = Math.max(1, S.fountainN || 1); S.fountain = mixHex(S.fountain, dy[2], 1 / (n + 1)); S.fountainN = Math.min(50, n + 1); toast('The colors mixed! The water looks like ' + nearDyeName(S.fountain).toLowerCase() + ' now'); }
     else { S.fountain = dy[2]; S.fountainN = 1; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } } }
+  if (d.bpbuy && !S.owned.backpack && S.points >= BACKPACK_COST) { S.points -= BACKPACK_COST; S.owned.backpack = true; renderInv(); toast('Bought the Backpack! You can carry 10 things now'); }
   if (d.phonebuy && !S.owned.phone && S.points >= PHONE_COST) { S.points -= PHONE_COST; S.owned.phone = true; renderInv(); toast('Bought the Phone! Tap it by your items (or press O) to shop online'); }
   if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop trees (press Q next to one)'); }
   if (d.wbuy) { const w = WEAPONS.find(x => x[0] === d.wbuy); if (w && !S.owned['w_' + w[0]] && S.points >= w[3]) { S.points -= w[3]; S.owned['w_' + w[0]] = true; S.weapon = w[0]; toast('Bought the ' + w[1] + '! Press Space to swing'); } }
@@ -321,7 +326,9 @@ addEventListener('keydown', e => {
   if (paused) return;
   if (e.code === 'KeyR' && placing) { if (!e.repeat) { placing.rot = (placing.rot + 1) & 3; } return; }
   if (PEEK[e.code] && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) openPeek(e.code); else if (S.owned['col_#00b3ff']) toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
-  if (e.code === 'Space' && !game && !modal && !mapOpen && !P.dead && !placing) { swing(); return; }
+  if (e.code === 'Tab' && !e.repeat && !typing(e) && !game && !modal && !mapOpen && !paused && !P.dead && !placing) { e.preventDefault(); invOpen(); return; }
+  if (e.code === 'Space' && !game && !modal && !mapOpen && !P.dead && !placing) { if (S.owned.backpack && !typing(e) && !paused) { e.preventDefault(); if (!e.repeat) invOpen(); return; } swing(); return; }
+  if (e.code === 'KeyC' && !e.repeat && !game && !modal && !mapOpen && !P.dead && !placing && !typing(e) && !paused) { swing(); return; }
   if (e.code === 'KeyM' && !e.repeat && !game && !modal && !mapOpen && !P.dead && knockNear()) return;
   if (e.code === 'KeyM' && !e.repeat && !game && !modal && !mapOpen && !P.dead) { if (!MON_SCENES.includes(scene)) toast('Landmines can only be buried outside'); else if (S.landmines > 0) { S.landmines--; planted.push({ x: P.x, y: P.y + 10, s: scene, t: 0 }); save(); toast('Landmine buried! (' + S.landmines + ' left)'); } else toast('You have no landmines. Buy some in the shop (Items)'); return; }
   if (e.code === 'KeyO' && !e.repeat && !game && !modal && !mapOpen) { if (S.owned.phone) openModal('buy', true); else toast('Buy the Phone in the shop (Items) to shop online'); return; }
@@ -354,7 +361,10 @@ function mapClick() {
   for (const key in MAP) { const n = MAP[key]; if (S.seen[key] && Math.hypot(m.x - n.x, m.y - n.y) < 46) { mapOpen = false; if (key !== scene) goto(key, n.sx, n.sy); return; } }
 }
 cv.addEventListener('mousedown', e => { cv.focus(); setMouse(e); if (placing) return tryPlace(); if (mapOpen) return mapClick();
-  if (!game && !modal) { const a = arrowAt(); if (a) return a.act(); } m.down = true; if (game && game.down) game.down(); });
+  if (!game && !modal) { const a = arrowAt(); if (a) return a.act(); }
+  if (!game && !modal && !paused && !P.dead && triOn()) { const w = SC[scene].ww; const o = nearest({ x: m.x + (w ? camX : 0), y: m.y + (w ? camY : 0) }); if (o) { interact(o); return; } }
+  if (!game && !modal && !paused && !P.dead && !placing && S.weapon && S.owned['w_' + S.weapon] && MON_SCENES.includes(scene)) swing();
+  m.down = true; if (game && game.down) game.down(); });
 addEventListener('mouseup', () => { m.down = false; });
 
 /* ---- Touch (phones/tablets): drag on the game to walk, tap arrows/buttons. Up/down is inverted by default:
@@ -1050,7 +1060,7 @@ function updateWorld(dt) {
     if (portalCd <= 0) for (const p of sc.portals) if (P.x > p.x && P.x < p.x + p.w && P.y > p.y - 4 && P.y < p.y + p.h + 4) { if (p.fly) startFlight(p.fly); else if (p.lab) enterLab(); else goto(p.to, p.sx, p.sy); break; }
   }
 }
-function nearest() {
+function nearest(ref) {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
@@ -1077,11 +1087,11 @@ function nearest() {
     shells.splice(shells.indexOf(c), 1); toast(c.rare ? 'WOW! Rainbow Pearl Shell - worth 500 points!' : 'Picked up a seashell ' + lootById('shell').icon);
   } }));
   if (scene === 'forest') chests.forEach(c => list.push({ x: c.x, y: c.y, r: 46, label: LOOT.some(l => l.w && canAdd(l.id)) ? 'Open the chest' : 'Inventory full!', act() { const l = addLoot(); if (!l) return toast('Your inventory is full! Click an item to cash it in.'); chests.splice(chests.indexOf(c), 1); toast('Found ' + l.name + ' ' + l.icon); } }));
-  for (const o of list) { const d = Math.hypot(P.x - o.x, P.y - o.y); if (d < o.r && d < bd) { bd = d; best = o; } }
+  for (const o of list) { const d = Math.hypot((ref || P).x - o.x, (ref || P).y - o.y); if (d < (ref ? 60 : o.r) && d < bd) { bd = d; best = o; } }
   return best;
 }
-function interact() {
-  const o = nearest(); if (!o) return;
+function interact(pick) {
+  const o = pick || nearest(); if (!o) return;
   if (o.sit) { P.x = o.sit[0]; P.y = o.sit[1]; P.sit = true; P.look = 1; P.couch = !!o.couch; couchT = 0; toast(o.couch ? 'Cozy couch nap... stay sitting to sleep. Move to get up' : 'Sitting. Move to stand up. Points keep ticking!'); }
   else o.act();
 }
@@ -1311,8 +1321,8 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { martEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
-martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out) return; if (S.owned[i.id] || gadgetHeld(i.id)) { toast('You already have the ' + i.name + (S.owned[i.id] ? '' : ' (it is in a chest)')); return; } if (S.points < p) { toast('Not enough points'); return; } if (i.kind === 'gadget') { if (!addItem(i.id)) { toast('Your backpack is full! Put something in a chest first'); return; } } else S.owned[i.id] = true; S.points -= p; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
+function martHide() { window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out) return; if (S.owned[i.id] || gadgetHeld(i.id)) { toast('You already have the ' + i.name + (S.owned[i.id] ? '' : ' (it is in a chest)')); return; } if (S.points < p) { toast('Not enough points'); return; } if (i.kind === 'gadget') { if (!addItem(i.id)) { toast(S.owned.backpack ? 'Your backpack is full! Put something in a chest first' : 'You need a Backpack to carry gadgets (shop > Items)'); return; } } else S.owned[i.id] = true; S.points -= p; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
   const prev = k === 0 ? 'parking' : NH_AREAS[k], next = NH_AREAS[k + 2];
@@ -1545,7 +1555,7 @@ SC.casino = {
 };
 
 /* ---------------- Knocking on another player's door ---------------- */
-const cleanKn = v => Array.isArray(v) ? v.slice(0, 3).filter(k => Array.isArray(k) && typeof k[0] === 'string' && /^[a-z0-9]{1,12}$/.test(k[0]) && Number.isInteger(k[1]) && k[1] >= 0 && k[1] < 1e6 && [1, 2, 3, 4].includes(k[2])).map(k => [k[0], k[1], k[2], Math.max(0, Math.min(1000, k[3] | 0)), String(k[4] || '').replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16)]) : null;
+const cleanKn = v => Array.isArray(v) ? v.slice(0, 3).filter(k => Array.isArray(k) && typeof k[0] === 'string' && /^[a-z0-9]{1,12}$/.test(k[0]) && Number.isInteger(k[1]) && k[1] >= 0 && k[1] < 1e6 && [1, 2, 3, 4, 5, 6, 7, 8].includes(k[2])).map(k => [k[0], k[1], k[2], Math.max(0, Math.min(1e6, k[3] | 0)), String(k[4] || '').replace(/[^\p{L}\p{N} _.\-!]/gu, '').slice(0, 16)]) : null;
 let knOut = [], knPend = [], knSeen = new Set(), knMine = null, knState = new Map(); // knState: house owner pid -> { ok, until }
 function knClean() { const now = Date.now(); knOut = knOut.filter(k => k.until > now); }
 function knSend(to, st, amt) { knOut.push({ to, n: Math.floor(Math.random() * 900000) + 1, st, amt: amt || 0, until: Date.now() + 6000 }); if (knOut.length > 3) knOut.shift(); sendNow(); }
@@ -1577,10 +1587,14 @@ function knShow() {
 }
 knEl.addEventListener('click', e => { const b = e.target.closest('[data-kn]'); if (!b || !knPend.length) return; const k = knPend.shift(); knOut.push({ to: k.from, n: k.n, st: +b.dataset.kn, until: Date.now() + 8000 }); sendNow(); toast(b.dataset.kn === '2' ? 'You let ' + (k.name || 'them') + ' in' : 'You declined'); knShow(); });
 function knTick() {
-  const now = Date.now(), others = lobbyOthers(), me = myRid(), live = new Set();
+  const now = Date.now(), others = lobbyOthers(), me = myRid(), live = new Set(); live7.clear();
   for (const o of others) { const kn = o[6]; if (!Array.isArray(kn) || !o[3]) continue;
-    for (const k of kn) { if (k[0] !== me) continue; const key = o[3] + ':' + k[1] + ':' + k[2];
+    for (const k of kn) { if (k[0] !== me && !((k[2] === 5 || k[2] === 7) && k[0] === myMoneyCode())) continue; const key = o[3] + ':' + k[1] + ':' + k[2];
       if (k[2] === 1) { live.add(o[3] + ':' + k[1]); if (!knSeen.has(key)) { knSeen.add(key); knPend.push({ from: String(o[3]), n: k[1], name: k[4] }); knShow(); } }
+      else if (k[2] === 5) { if (!knSeen.has(key)) { knSeen.add(key); S.points += k[3]; save(); knOut.push({ to: String(o[3]), n: k[1], st: 6, until: now + 8000 }); sendNow(); toast((k[4] || 'Someone') + ' sent you ' + k[3].toLocaleString() + ' points!'); } }
+      else if (k[2] === 7) { live7.add(o[3] + ':' + k[1]); if (!knSeen.has(key)) { knSeen.add(key); reqPend.push({ from: String(o[3]), n: k[1], amt: k[3], name: k[4] }); reqShow(); } }
+      else if (k[2] === 8) { if (reqMine && k[1] === reqMine.n && !knSeen.has(key)) { knSeen.add(key); toast((k[4] || 'Someone') + ' has declined the money share'); reqMine = null; } }
+      else if (k[2] === 6) { if (giveMine && k[1] === giveMine.n && !knSeen.has(key)) { knSeen.add(key); S.points = Math.max(0, S.points - giveMine.amt); save(); toast('Sent ' + giveMine.amt.toLocaleString() + ' points' + (/^\d+$/.test(giveMine.code) ? ' to code ' : ' to ') + giveMine.code + '!'); giveMine = null; } }
       else if (k[2] === 4) { if (!knSeen.has(key)) { knSeen.add(key); S.points += k[3]; save(); toast((k[4] || 'Someone') + ' walked into your house without knocking and paid you ' + k[3] + ' points'); } }
       else if (knMine && k[1] === knMine.n && !knSeen.has(key)) { knSeen.add(key);
         if (k[2] === 2) { knState.set(knMine.pid, { ok: true, until: now + 300000 }); toast(knMine.name + ' said "Come in!" You can walk in for free (press Q at the door)'); }
@@ -1588,6 +1602,9 @@ function knTick() {
         knMine = null; } } }
   const before = knPend.length; knPend = knPend.filter(k => live.has(k.from + ':' + k.n)); if (knPend.length !== before) knShow(); // they took the knock back / left
   if (knMine && now > knMine.until) { toast('Nobody answered your knock'); knMine = null; }
+  { const b7 = reqPend.length; reqPend = reqPend.filter(r => live7.has(r.from + ':' + r.n)); if (reqPend.length !== b7) reqShow(); }
+  if (reqMine && now > reqMine.until) { toast('Nobody answered your money request'); reqMine = null; }
+  if (giveMine && now > giveMine.until) { toast('Nobody in your lobby has the code ' + giveMine.code + '. No points were sent'); giveMine = null; }
 }
 
 /* ---------------- The Testing Grounds: a huge map, every item, infinite points ---------------- */
@@ -1628,7 +1645,7 @@ function enterLab() {
   S.owned.axe = S.owned.cleaner = S.owned.phone = true; WEAPONS.forEach(w => { S.owned['w_' + w[0]] = true; }); if (!S.weapon) S.weapon = 'sword';
   FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
   DYES.forEach(d => { S.dyes[d[0]] = 999999; }); S.dyes.rainbow = 999999; S.special = true; S.god = true; S.landmines = 999999;
-  S.tmBackup = 0; S.points = 1e15; monsters.length = 0;
+  S.owned.backpack = true; S.tmBackup = 0; S.points = 1e15; monsters.length = 0;
   goto('lab', LAB_W / 2, LAB_H / 2 + 240); renderBoosts(); renderInv(); renderHud();
   toast('Testing Grounds! Infinite points, every item, invincible. Press 4 to leave, /spawn for enemies');
 }
@@ -1650,14 +1667,14 @@ function chestRender() {
   chestEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83E\uDDF0 Chest (' + st.filter(Boolean).length + '/30)</b><button data-cclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div>'
     + '<small style="opacity:.8">Click an item in the chest to take it. Click one in your backpack to store it.</small>'
     + '<div style="display:grid;grid-template-columns:repeat(6,48px);gap:6px;justify-content:center;margin:10px 0">' + st.map((e, i) => cell(e, 'data-cs="' + i + '"')).join('') + '</div>'
-    + '<b>Your backpack</b><div style="display:grid;grid-template-columns:repeat(6,48px);gap:6px;justify-content:center;margin-top:6px">' + S.inv.map((e, i) => cell(e, 'data-ci="' + i + '"')).join('') + '</div>';
+    + '<b>Your backpack</b><div style="display:grid;grid-template-columns:repeat(6,48px);gap:6px;justify-content:center;margin-top:6px">' + S.inv.slice(0, invSize()).map((e, i) => cell(e, 'data-ci="' + i + '"')).join('') + '</div>';
 }
 function chestOpen(k) { chestK = k; if (!chestOf()) return; chestRender(); chestEl.style.display = 'block'; modal = 'chest'; keys = {}; }
 chestEl.addEventListener('click', e => {
   if (e.target.closest('[data-cclose]')) { closeModal(); return; }
   const st = chestOf(); if (!st) return; const a = e.target.closest('[data-ci]'), b = e.target.closest('[data-cs]');
   if (a) { const i = +a.dataset.ci, it = S.inv[i]; if (!it) return; const j = st.indexOf(null); if (j < 0) { toast('The chest is full'); return; } st[j] = it; S.inv[i] = null; }
-  else if (b) { const j = +b.dataset.cs, it = st[j]; if (!it) return; const i = S.inv.indexOf(null); if (i < 0) { toast('Your backpack is full'); return; } S.inv[i] = it; st[j] = null; }
+  else if (b) { const j = +b.dataset.cs, it = st[j]; if (!it) return; const i = invFree(); if (i < 0) { toast('Your backpack is full'); return; } S.inv[i] = it; st[j] = null; }
   else return;
   save(); renderInv(); chestRender();
 });
@@ -1677,6 +1694,66 @@ flyEl.addEventListener('click', e => {
   const b = e.target.closest('[data-fly]'); if (!b) return; const d = FLY_TO[+b.dataset.fly]; closeModal();
   if (d[1] === 'shop') { openModal('buy', true); return; }
   flightBypass = true; goto(d[1], d[2], d[3]); flightBypass = false; portalCd = 1; toast('Whoosh! You flew to ' + d[0]);
+});
+
+/* ---------------- Sharing money: a friend gives you their money code (up to 5 digits), you send points to it ---------------- */
+const myMoneyCode = () => { if (!/^\d{1,5}$/.test(S.moneyCode || '')) { S.moneyCode = String(1000 + Math.floor(Math.random() * 99000)); save(); } return S.moneyCode; };
+let giveMine = null, reqMine = null, reqPend = []; const live7 = new Set();
+function requestMoney(code, amt) {
+  code = String(code || '').trim(); amt = Math.floor(+amt);
+  if (!/^\d{1,5}$/.test(code)) { toast('A money code is 1 to 5 numbers'); return; }
+  if (!(amt >= 1)) { toast('Type how many points you want'); return; }
+  if (code === myMoneyCode()) { toast('That is your own code!'); return; }
+  const n = Math.floor(Math.random() * 900000) + 1; reqMine = { code, amt, n, until: Date.now() + 25000 };
+  knOut.push({ to: code, n, st: 7, amt, until: Date.now() + 25000 }); if (knOut.length > 3) knOut.shift(); sendNow();
+  toast('Asked code ' + code + ' for ' + amt.toLocaleString() + ' points. Waiting for an answer...');
+}
+const reqEl = document.createElement('div');
+reqEl.style.cssText = 'position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:47;width:min(420px,92vw);background:#0f2a1ef5;border:3px solid #2ecc71;border-radius:16px;padding:14px;color:#fff;font:700 16px sans-serif;text-align:center;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(reqEl);
+function reqShow() {
+  if (!reqPend.length) { reqEl.style.display = 'none'; return; }
+  const r = reqPend[0]; reqEl.style.display = 'block';
+  reqEl.innerHTML = '\uD83D\uDCB0 <b>' + (r.name || 'Someone') + '</b> wants <b>' + r.amt.toLocaleString() + '</b> points from you.<br><small style="font-weight:600;opacity:.85">You have ' + Math.floor(S.points).toLocaleString() + '. If you accept, the points come out of your account.</small><div style="margin-top:10px"><button data-rq="1" style="padding:9px 20px;margin:0 6px;border:0;border-radius:10px;background:#2ecc71;color:#022;font:800 15px sans-serif;cursor:pointer">Accept</button><button data-rq="0" style="padding:9px 20px;margin:0 6px;border:0;border-radius:10px;background:#e63946;color:#fff;font:800 15px sans-serif;cursor:pointer">Decline</button></div>';
+}
+reqEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-rq]'); if (!b || !reqPend.length) return; const r = reqPend.shift();
+  if (b.dataset.rq === '1') {
+    if (S.tmBackup != null) { toast('Turn off test mode first. Infinite points cannot be sent'); reqPend.unshift(r); return; }
+    if (r.amt > S.points) { toast('You do not have enough points'); knOut.push({ to: r.from, n: r.n, st: 8, until: Date.now() + 8000 }); }
+    else { const n = Math.floor(Math.random() * 900000) + 1; giveMine = { code: r.name || 'them', amt: r.amt, n, until: Date.now() + 8000 }; knOut.push({ to: r.from, n, st: 5, amt: r.amt, until: Date.now() + 8000 }); toast('Sending ' + r.amt.toLocaleString() + ' points to ' + (r.name || 'them') + '...'); }
+  } else knOut.push({ to: r.from, n: r.n, st: 8, until: Date.now() + 8000 });
+  if (knOut.length > 3) knOut.shift(); sendNow(); reqShow();
+});
+function moneyUi() { const e = $('#moneyCode'); if (e) e.textContent = myMoneyCode(); }
+function sendMoney(code, amt) {
+  code = String(code || '').trim(); amt = Math.floor(+amt);
+  if (!/^\d{1,5}$/.test(code)) { toast('A money code is 1 to 5 numbers'); return; }
+  if (S.tmBackup != null) { toast('Turn off test mode first. Infinite points cannot be sent'); return; }
+  if (!(amt >= 1)) { toast('Type how many points to send'); return; }
+  if (amt > S.points) { toast('You only have ' + Math.floor(S.points).toLocaleString() + ' points'); return; }
+  if (code === myMoneyCode()) { toast('That is your own code!'); return; }
+  const n = Math.floor(Math.random() * 900000) + 1; giveMine = { code, amt, n, until: Date.now() + 8000 };
+  knOut.push({ to: code, n, st: 5, amt, until: Date.now() + 8000 }); if (knOut.length > 3) knOut.shift(); sendNow();
+  toast('Sending ' + amt.toLocaleString() + ' points to code ' + code + '...');
+}
+$('#reqGo').addEventListener('click', () => { requestMoney($('#reqTo').value, $('#reqAmt').value); });
+$('#moneyGo').addEventListener('click', () => { sendMoney($('#moneyTo').value, $('#moneyAmt').value); });
+
+/* ---------------- Full inventory window (Space or Tab once you own the Backpack) ---------------- */
+const invEl = document.createElement('div');
+invEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(420px,94vw);background:#161129f5;border:3px solid #7a5cff;border-radius:16px;padding:14px;color:#fff;font:600 14px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(invEl);
+function invRender() {
+  const n = invSize(), cell = (e, i) => { const l = e && lootById(e.id); return `<button data-iv="${i}" title="${l ? l.name : 'Empty'}" style="width:62px;height:62px;border-radius:10px;border:2px solid ${l ? '#7a5cff' : '#3a3560'};background:#0e0c18;font-size:30px;cursor:pointer;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1">${l ? l.icon + '<span style="font-size:9px;margin-top:2px;opacity:.85">' + l.name.slice(0, 12) + '</span>' : ''}</button>`; };
+  invEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF92 ' + (S.owned.backpack ? 'Backpack' : 'Inventory') + ' (' + S.inv.slice(0, n).filter(Boolean).length + '/' + n + ')</b><button data-iclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div>'
+    + '<small style="opacity:.8">Click an item to use it (gadgets turn on and off, finds cash in).' + (S.owned.backpack ? ' Swing your weapon with C or a mouse click.' : ' Buy a Backpack in the shop (Items tab) for 10 slots!') + '</small>'
+    + '<div style="display:grid;grid-template-columns:repeat(5,62px);gap:8px;justify-content:center;margin-top:10px">' + S.inv.slice(0, n).map(cell).join('') + '</div>';
+}
+function invOpen() { window.__invOpen = true; invRender(); invEl.style.display = 'block'; modal = 'invwin'; keys = {}; }
+invEl.addEventListener('click', e => {
+  if (e.target.closest('[data-iclose]')) { closeModal(); return; }
+  const b = e.target.closest('[data-iv]'); if (!b) return; useSlot(+b.dataset.iv); invRender();
 });
 
 let flashOn = false, bubOn = false, hoverOn = false, droneOn = false;
@@ -2096,6 +2173,7 @@ function shareTick() {
     sendNow(); delete S.shareCodes[key]; ensureCodes(); renderShare(); toast('You shared the ' + shareName(key) + '! You both keep it, and its code changed'); break;
   }
 }
+moneyUi();
 $('#shareGo').addEventListener('click', () => { shareClaimCode($('#shareIn').value); $('#shareIn').value = ''; });
 $('#shareIn').addEventListener('keydown', e => { if (e.key === 'Enter') { shareClaimCode($('#shareIn').value); $('#shareIn').value = ''; } });
 
@@ -2262,7 +2340,7 @@ function drawBotScreen(dt) {
 const TP_POS = { stadium: [0, 0], hub: [1, 0], arcade: [2, 0], forest: [0, 1], beach: [2, 1] }, TP_GAP = 30, TP_S = 0.6;
 const TP_WW = 3 * W + 2 * TP_GAP, TP_WH = 2 * H + TP_GAP, TP_VW = W / TP_S, TP_VH = H / TP_S;
 const tpc = $('#tpc'), tpx = tpc.getContext('2d'); let tpOpen = false, tpImgs = null, tpCam = { x: 0, y: 0 }, tpMouse = null, tpDrag = null;
-const tpAllowed = () => rainbowOn() || (S.color === '#ff2bd6' && !!S.owned['col_#ff2bd6']);
+const tpAllowed = () => rainbowOn() || triOn() || (S.color === '#ff2bd6' && !!S.owned['col_#ff2bd6']);
 const tpTile = n => [TP_POS[n][0] * (W + TP_GAP), TP_POS[n][1] * (H + TP_GAP)];
 function openTeleport() {
   tpImgs = {};
@@ -2845,7 +2923,7 @@ $('#secSell').addEventListener('click', () => {
   if (!confirm('Sell EVERYTHING you own (items, colors, weapons, furniture, house) for half the points back?')) return;
   let back = 0; const sell = (key, cost) => { if (S.owned[key]) { back += Math.floor(cost / 2); S.owned[key] = false; S.on[key] = false; } };
   ITEMS.forEach(i => sell(i.id, i.cost)); MART_EXTRA.forEach(i => sell(i.id, i.cost)); fanOn = false; EXCL.forEach(e => sell('col_' + e[1], e[2])); SLEEP.forEach(x => sell(x[0], x[3])); WEAPONS.forEach(w => sell('w_' + w[0], w[3]));
-  sell('axe', AXE_COST); sell('cleaner', CLEAN_COST); sell('phone', PHONE_COST);
+  sell('backpack', BACKPACK_COST); sell('axe', AXE_COST); sell('cleaner', CLEAN_COST); sell('phone', PHONE_COST);
   S.fl.forEach(o => { const f = FURN.find(x => x[0] === o.id); if (f) back += Math.floor(f[3] / 2); }); S.fl = [];
   if (S.house) { back += Math.floor(HOUSE_COST / 2); S.house = null; }
   S.inv = S.inv.map(e => e && GADGET[e.id] ? null : e); S.eq = { hat: null, glasses: null, shirt: null, skin: null }; if (S.color && EXCL.some(e => e[1] === S.color)) S.color = null; S.weapon = null; S.plush = null; idad = null; visiting = null;
@@ -2853,7 +2931,7 @@ $('#secSell').addEventListener('click', () => {
   S.points += back; save(); renderBoosts(); renderInv(); toast('Sold everything! You got ' + back.toLocaleString() + ' points back (half price)');
 });
 $('#secBuy').addEventListener('click', () => {
-  ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
+  ITEMS.forEach(i => { S.owned[i.id] = true; }); EXCL.forEach(e => { if (!e[4]) S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
   S.owned.axe = S.owned.cleaner = S.owned.phone = true; WEAPONS.forEach(w => { S.owned['w_' + w[0]] = true; }); if (!S.weapon) S.weapon = 'sword'; FURN.forEach(f => { if (!furnCount(f[0])) S.fl.push({ id: f[0], pos: null }); }); if (!S.plush && plushes().length) S.plush = plushes()[0][0];
   save(); renderBoosts(); renderInv(); toast('Bought everything in the shop!');
 });
@@ -2865,4 +2943,5 @@ $('#secDie').addEventListener('click', () => { setPause(false); P.dead = true; P
 $('#secDirty').addEventListener('click', () => { ['hat', 'glasses', 'shirt', 'skin'].forEach(sl => { const id = S.eq[sl]; if (id) { S.dirty[id] = true; delete S.cleanDays[id]; } }); save(); toast('The clothes you are wearing are dirty!'); });
 $('#secSick').addEventListener('click', () => { S.sick = true; S.sickClock = 0; pukeT = 0; save(); toast('You feel sick... sleep in your bed to get better'); });
 document.querySelectorAll('[data-secpts]').forEach(el => el.addEventListener('click', () => { const n = +el.dataset.secpts; S.points = Math.max(0, S.points + n); save(); toast((n > 0 ? '+' : '-') + Math.abs(n).toLocaleString() + ' AFK points'); }));
+$('#secTri').addEventListener('click', () => { S.owned['col_#c8794a'] = true; save(); toast('Unlocked the secret Triceps color! Wear it in the Wardrobe > Colors'); });
 $('#secRainbow').addEventListener('click', () => { S.dyes.rainbow = (S.dyes.rainbow || 0) + 1; save(); toast('Got a Rainbow Dye! Pour it in the fountain'); });
