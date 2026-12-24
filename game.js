@@ -963,6 +963,7 @@ function swing() {
 }
 let lastNight = false;
 function newDay() {
+  if (Date.now() - (newDay.t || 0) < 60000) return; newDay.t = Date.now(); // a clock jump is not a new day
   martNewDay(); // worn clothes use up one clean day; at zero they get dirty (and turn brown)
   const worn = ['hat', 'glasses', 'shirt', 'skin'].filter(sl => S.eq[sl]); if (!worn.length) return; let dirtied = 0, left = 99;
   worn.forEach(sl => { const id = S.eq[sl]; if (S.dirty[id]) return; const days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
@@ -1410,7 +1411,8 @@ function tvMenuRender() {
 }
 function tvMenuOpen() { tvMenuRender(); tvEl.style.display = 'block'; modal = 'tv'; }
 tvEl.addEventListener('click', e => { if (e.target.closest('[data-tclose]')) { closeModal(); return; } const b = e.target.closest('[data-tch]'); if (!b) return; const i = +b.dataset.tch; S.tvOwn = S.tvOwn || {}; if (!tvOwnsCh(i)) { if (S.points < CHANNELS[i][1]) { toast('Not enough points'); return; } S.points -= CHANNELS[i][1]; S.tvOwn[i] = true; toast('You bought ' + CHANNELS[i][0] + '!'); } S.tvCh = i; tvOn = true; save(); tvMenuRender(); });
-function econNewDay() { // every 5 days you pay tax, every 25 days rent for a Neighborhood house
+function econNewDay() {
+  if (Date.now() - (+S.dayT || 0) < 60000) return; S.dayT = Date.now(); // a clock jump or a quick day/night flip is not a new day // every 5 days you pay tax, every 25 days rent for a Neighborhood house
   S.dayN = (+S.dayN || 0) + 1;
   if (S.dayN % 5 === 0) { const tax = Math.floor(S.points * 0.05); S.points -= tax; toast('Tax day! You paid ' + tax.toLocaleString() + ' points (5%)'); }
   if (S.dayN % 25 === 0 && S.house && isNH(S.house.s)) { const rent = Math.min(200, Math.floor(S.points)); S.points -= rent; setTimeout(() => toast('Rent day! You paid ' + rent + ' points for your Neighborhood house'), 2500); }
@@ -2198,7 +2200,7 @@ function worldTick() {
   const others = lobbyOthers(), now = Date.now();
   if (!clkInit && !others.length && !firstDay) { clkOff = (360 - (now / 1000) % 360) % 360; firstDay = now; }
   for (const [, off, ts] of others) if (ts > clkTs && ts <= now + 60000) { clkOff = off / 1000; clkTs = ts; firstDay = null; }
-  if (firstDay && others.length) setClock(dayPhase());
+  if (firstDay && others.length) { clkOff = others[0][1] / 1000; firstDay = null; } // someone else is here: just follow their clock (never reset everybody's day)
   let night = dayPhase() >= 180, skipped = false;
   if (clkInit && night) { const c = sleepCount(); if (c.asleep >= c.need) { setClock(0); night = false; skipped = true; } }
   if (!clkInit) { clkInit = true; isNight = night; nightLevel = night ? 1 : 0; lastNight = night; return; }
