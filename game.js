@@ -62,7 +62,8 @@ const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 const fmtPts = n => S.tmBackup != null ? '\u221E' : Math.floor(n).toLocaleString(); // test mode shows an infinity sign
-const TREES_OK = h => ['hub', 'forest', 'beach'].includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
+const HOUSE_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium']; // where a house can stand
+const TREES_OK = h => HOUSE_SCENES.includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
 S.dyes = S.dyes && typeof S.dyes === 'object' ? S.dyes : {}; if (+S.cleaners > 0) S.owned.cleaner = true; if (S.owned.brush && !S.owned.cleaner && S.owned.cleanerMig == null) S.owned.cleaner = true; S.owned.cleanerMig = false; S.brushDirty = !!S.brushDirty; S.dirty = S.dirty && typeof S.dirty === 'object' ? S.dirty : {}; S.washerUsed = !!S.washerUsed; S.landmines = Math.max(0, Math.floor(+S.landmines || 0)); if (!WEAPONS.some(w => w[0] === S.weapon && S.owned['w_' + w[0]])) S.weapon = null; S.cleanDays = S.cleanDays && typeof S.cleanDays === 'object' ? S.cleanDays : {}; delete S.cleaners; S.cut = S.cut && typeof S.cut === 'object' ? S.cut : {}; if (S.beachCut && Object.keys(S.beachCut).length) S.cut.beach = Object.assign({}, S.beachCut, S.cut.beach); delete S.beachCut; S.saplings = Math.max(0, Math.floor(+S.saplings || 0)); S.house = S.house === true ? { s: 'beach', x: 200, y: 264 } : (S.house && typeof S.house === 'object' && TREES_OK(S.house) ? S.house : null); if (!Array.isArray(S.fl)) { S.fl = []; const fo = S.furn && typeof S.furn === 'object' ? S.furn : {}, fp = S.furnPos && typeof S.furnPos === 'object' ? S.furnPos : {}; for (const k in fo) if (fo[k]) S.fl.push({ id: k, pos: Array.isArray(fp[k]) ? fp[k] : null }); } delete S.furn; delete S.furnPos; // old saves: one of each piece
@@ -990,6 +991,7 @@ function nearest() {
   const sc = SC[scene]; let best = null, bd = 1e9;
   const list = sc.inter.slice();
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
+  allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   const TT = TREES[scene];
   if (TT) {
     const cut = cutOf(scene);
@@ -1000,7 +1002,6 @@ function nearest() {
     });
     const st = houseSite(scene);
     if (st) list.push({ x: st.x, y: st.y, r: 120, label: 'Build a house (' + HOUSE_COST + ' pts)', act() { houseOffer = { s: scene, x: st.x, y: st.y }; openModal('house', false); } });
-    allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   }
   if (rchair && rchair.s === scene) list.push({ x: rchair.x, y: rchair.y, r: 60, label: 'Sit in the rocking chair (heals you)', act() { P.x = rchair.x; P.y = rchair.y + 6; P.sit = true; P.couch = false; healNow(); } });
   if (scene === 'beach') shells.forEach(c => list.push({ x: c.x, y: c.y, r: c.rare ? 50 : 40, label: canAdd(c.rare ? 'rareshell' : 'shell') ? (c.rare ? 'Pick up the RAINBOW PEARL SHELL' : 'Pick up the shell') : 'Inventory full!', act() {
@@ -1019,6 +1020,22 @@ function interact() {
 for (const n in TREES) { // trees you chopped stop blocking the way, and a house blocks its own spot
   BASE0[n] = SC[n].solids.slice();
   Object.defineProperty(SC[n], 'solids', { get() { const T = TREES[n], cut = cutOf(n), gone = T.list.filter((t, i) => cut[i] || underHouse(n, i)).map(t => T.trunk(t).join()); const a = BASE0[n].filter(q => !gone.includes(q.join())); allHouses(n).forEach(x => a.push(houseRect(x.h))); return a; } });
+}
+const BASE_SOLIDS = {};
+['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
+  BASE_SOLIDS[n] = SC[n].solids.slice(); const d0 = SC[n].draw;
+  Object.defineProperty(SC[n], 'solids', { get() { return BASE_SOLIDS[n].concat(allHouses(n).map(x => houseRect(x.h))); } });
+  SC[n].draw = function () { d0.call(this); allHouses(n).forEach(x => { drawHouseExt(x.h); if (!x.own) shadowTxt(x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); };
+});
+const STADIUM_BASES = [[480, 150], [720, 340], [240, 340], [480, 340]]; // the white bases and home plate
+function houseBlocked(sc, h) { // the Arcade and the Stadium have things in the way: machines, exits, the bases
+  if (sc !== 'arcade' && sc !== 'stadium') return null;
+  const r = houseRect(h);
+  if (sc === 'stadium' && STADIUM_BASES.some(b => hit2(r, [b[0] - 34, b[1] - 34, 68, 68]))) return 'You cannot put a house on a base';
+  if (BASE_SOLIDS[sc].some(q => hit2(r, q))) return 'Something is in the way here (a game machine)';
+  if ((SC[sc].portals || []).some(p => hit2(r, [p.x - 20, p.y - 40, p.w + 40, p.h + 40]))) return 'That would block the exit';
+  if ((SC[sc].inter || []).some(i => typeof i.x === 'number' && hit2(r, [i.x - 40, i.y - 40, 80, 80]))) return 'That would cover a place you press Q to play';
+  return null;
 }
 const MAP = {
   hub: { sx: 480, sy: 470, name: 'Central Plaza', x: 480, y: 290, col: '#bfc3cc', note: 'Shop to the north' },
@@ -1222,7 +1239,7 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
   peers.set(o.id, Date.now());
   relayInfo.set(o.id, { zz: o.zz ? 1 : 0, off: Array.isArray(o.clk) && isFinite(+o.clk[0]) ? clamp(+o.clk[0], 0, 360000) : 0, ts: Array.isArray(o.clk) && isFinite(+o.clk[1]) ? clamp(Math.floor(+o.clk[1]), 0, 4e12) : 0, sh: cleanSh(o.sh), gv: cleanGv(o.gv), t: Date.now() });
   if (typeof o.pid === 'string' && /^[a-z0-9]{8}$/.test(o.pid) && o.pid !== S.pid) { // remember this player's house (it may be in another room)
-    const hh = o.house && typeof o.house === 'object' && ['hub', 'forest', 'beach'].includes(o.house.s) ? { s: o.house.s, x: clamp(+o.house.x || 0, 0, W), y: clamp(+o.house.y || 0, 0, H) } : null;
+    const hh = o.house && typeof o.house === 'object' && HOUSE_SCENES.includes(o.house.s) ? { s: o.house.s, x: clamp(+o.house.x || 0, 0, W), y: clamp(+o.house.y || 0, 0, H) } : null;
     const nm = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
     let v = housesSeen.get(o.pid); if (!v) { v = { pid: o.pid, fl: [] }; housesSeen.set(o.pid, v); }
     v.name = nm; v.h = hh; v.t = Date.now(); if (Array.isArray(o.hf)) { v.fl = decodeFl(o.hf); if (visiting && visiting.pid === o.pid) visiting.fl = v.fl; }
@@ -2122,18 +2139,20 @@ function autoFurnish() { // the spawned house comes with every kind of furniture
 const nearOtherHouse = (sc, h) => allHouses(sc).some(x => !x.own && hit2(houseRect(h), houseRect(x.h)));
 $('#moveHouse').addEventListener('click', () => { // move your house (the furniture inside stays exactly as it is)
   const T = TREES[scene]; if (!S.house) { toast('You do not have a house yet. Chop some trees and build one first'); return; }
-  if (!T || game) { toast('Go outside first (the Plaza, Forest or Beach), then move your house'); return; }
-  const h = { s: scene, x: Math.round(clamp(P.x, 110, W - 110)), y: Math.round(clamp(P.y - 88, 80, H - 80)) };
+  if (!HOUSE_SCENES.includes(scene) || game) { toast('Go outside first (the Plaza, Forest, Beach, Arcade or Stadium), then move your house'); return; }
+  const h = { s: scene, x: Math.round(clamp(P.x, 130, W - 130)), y: Math.round(clamp(P.y - 88, 80, H - 90)) };
   if (nearOtherHouse(scene, h)) { toast('That spot is too close to another house. Walk a bit further away and try again'); return; }
-  S.house = h; T.list.forEach((t, i) => { if (hit2(houseRect(h), T.trunk(t))) cutOf(scene)[i] = true; });
+  const bl = houseBlocked(scene, h); if (bl) { toast(bl + '. Stand somewhere else and try again'); return; }
+  S.house = h; if (T) T.list.forEach((t, i) => { if (hit2(houseRect(h), T.trunk(t))) cutOf(scene)[i] = true; });
   save(); setPause(false); toast('Your house moved here with everything inside it! Walk to the door and press Q');
 });
 $('#secHouse').addEventListener('click', () => {
-  const T = TREES[scene]; if (!T || game) { toast('Go outside first (the Plaza, Forest or Beach), then spawn your house'); return; }
-  const had = !!S.house, nh = { s: scene, x: Math.round(clamp(P.x, 110, W - 110)), y: Math.round(clamp(P.y - 88, 80, H - 80)) };
+  const T = TREES[scene]; if (!HOUSE_SCENES.includes(scene) || game) { toast('Go outside first (the Plaza, Forest, Beach, Arcade or Stadium), then spawn your house'); return; }
+  const had = !!S.house, nh = { s: scene, x: Math.round(clamp(P.x, 130, W - 130)), y: Math.round(clamp(P.y - 88, 80, H - 90)) };
   if (nearOtherHouse(scene, nh)) { toast('That spot is too close to another house. Walk a bit further away'); return; }
+  const bl = houseBlocked(scene, nh); if (bl) { toast(bl + '. Stand somewhere else and try again'); return; }
   S.house = nh;
-  T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(scene)[i] = true; });
+  if (T) T.list.forEach((t, i) => { if (hit2(houseRect(S.house), T.trunk(t))) cutOf(scene)[i] = true; });
   const n = autoFurnish(); save(); setPause(false); toast((had ? 'Your house moved here' : 'A house appeared') + ' with ' + n + ' furniture inside! Walk to the door and press Q');
 });
 $('#secBuy').addEventListener('click', () => {

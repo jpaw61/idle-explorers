@@ -55,7 +55,7 @@ wss.on('connection', ws => {
     if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
     if (Number.isInteger(m.eq && m.eq.dirty)) eq.dirty = m.eq.dirty & 31; // bits: hat, glasses, shirt, skin look brown; 16 = knocked down
     if (typeof m.pid === 'string' && /^[a-z0-9]{8}$/.test(m.pid)) p.pid = m.pid;
-    if ('house' in m) p.house = m.house && typeof m.house === 'object' && ['hub', 'forest', 'beach'].includes(m.house.s) ? { s: m.house.s, x: num(m.house.x, 0, 960, 480), y: num(m.house.y, 0, 600, 300) } : null;
+    if ('house' in m) p.house = m.house && typeof m.house === 'object' && ['hub', 'forest', 'beach', 'arcade', 'stadium'].includes(m.house.s) ? { s: m.house.s, x: num(m.house.x, 0, 960, 480), y: num(m.house.y, 0, 600, 300) } : null;
     if (Array.isArray(m.hf)) p.hf = m.hf.slice(0, 40).filter(a => Array.isArray(a)).map(a => [Math.floor(num(a[0], 0, 15, 0)), Math.round(num(a[1], 0, 960, 0)), Math.round(num(a[2], 0, 600, 0)), a[3] ? 1 : 0, Math.floor(num(a[4], 0, 3, 0))]);
     p.room = typeof m.room === 'string' && /^[A-Z0-9]{4,10}$/.test(m.room) ? m.room : ''; // friends lobby code ('' = public)
     p.sh = Array.isArray(m.sh) && typeof m.sh[0] === 'string' && /^[A-Z]{3}$/.test(m.sh[0]) ? [m.sh[0], Math.floor(num(m.sh[1], 0, 999999, 0))] : null; // share-an-item claim
