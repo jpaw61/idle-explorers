@@ -358,7 +358,7 @@ function setMouse(e) { const r = cv.getBoundingClientRect(); m.x = (e.clientX - 
 cv.tabIndex = 0; cv.style.outline = 'none'; cv.focus();
 cv.addEventListener('mousemove', setMouse);
 function mapClick() {
-  for (const key in MAP) { const n = MAP[key]; if (S.seen[key] && Math.hypot(m.x - n.x, m.y - n.y) < 46) { mapOpen = false; if (key !== scene) goto(key, n.sx, n.sy); return; } }
+  for (const key in MAP) { const n = MAP[key]; if (S.seen[key] && Math.hypot(m.x - n.x, m.y - n.y) < 46) { mapOpen = false; if (key === 'lab') { if (scene !== 'lab') enterLab(); return; } if (scene === 'lab') leaveLab(); if (key === 'neighborhood') { if (!isNH(scene) && scene !== 'park' && scene !== 'parking' && scene !== 'casino') startFlight('neighborhood'); return; } if (key !== scene) goto(key, n.sx, n.sy); return; } }
 }
 cv.addEventListener('mousedown', e => { cv.focus(); setMouse(e); if (placing) return tryPlace(); if (mapOpen) return mapClick();
   if (!game && !modal) { const a = arrowAt(); if (a) return a.act(); }
@@ -1638,7 +1638,7 @@ SC.lab = {
   }
 };
 function enterLab() {
-  if (labBackup) return; if (drive) exitDrive(true);
+  if (labBackup) return; if (drive) exitDrive(true); discover('lab');
   labBackup = JSON.parse(JSON.stringify(S));
   ITEMS.forEach(i => { S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; }); MART_EXTRA.forEach(i => { S.owned[i.id] = true; });
   EXCL.forEach(e => { S.owned['col_' + e[1]] = true; }); SLEEP.forEach(x => { S.owned[x[0]] = true; });
@@ -1781,7 +1781,10 @@ const MAP = {
   stadium: { sx: 480, sy: 520, name: 'Sports Stadium', x: 170, y: 290, col: '#5fae5f', note: 'Baseball Challenge' },
   forest: { sx: 480, sy: 70, name: 'Whispering Forest', x: 300, y: 480, col: '#2f6b3a', note: 'Mushrooms to pick' },
   beach: { sx: 480, sy: 70, name: 'Sunny Shores', x: 660, y: 480, col: '#f3d9a0', note: 'Shells to collect' },
+  neighborhood: { sx: 480, sy: 490, name: 'The Neighborhood', x: 170, y: 130, col: '#8fd18a', note: 'Houses, neighbors, Mexicamart' },
+  lab: { sx: 2500, sy: 2240, name: 'Testing Grounds', x: 790, y: 130, col: '#7fb2ff', note: 'Everything unlocked, infinite points' },
 };
+const mapKey = sc => MAP[sc] ? sc : /^neighborhood|^park$|^parking$|^casino$/.test(sc) ? 'neighborhood' : 'hub';
 function drawMap() {
   rect(0, 0, W, H, '#000b'); rr(40, 30, 880, 540, 18, '#e9d9ae', '#6b4a22');
   txt('WORLD MAP', 480, 62, 28, '#5a3a14');
@@ -1796,7 +1799,7 @@ function drawMap() {
     ctx.fillStyle = on ? n.col : '#b9a77a'; ctx.strokeStyle = '#6b4a22'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(n.x, n.y, 46, 0, 7); ctx.fill(); ctx.stroke();
     if (on) { txt(n.name, n.x, n.y + 70, 15, '#3a2408'); txt(n.note, n.x, n.y + 88, 11, '#7a5a2a'); } else { txt('?', n.x, n.y, 40, '#7a5a2a'); txt('Unexplored', n.x, n.y + 70, 14, '#7a5a2a'); }
   }
-  const c = MAP[scene] || MAP.beach; const bob = Math.sin(tNow * 4) * 4;
+  const c = MAP[mapKey(scene)]; const bob = Math.sin(tNow * 4) * 4;
   drawBlob(ctx, c.x, c.y - 4 + bob, 20, Object.assign(meLook(), { t: tNow, look: 1 }));
   txt('You are here', c.x, c.y - 52, 13, '#a02020');
   txt('AFK points: ' + fmtPts(S.points) + '  (+' + rate().toFixed(0) + '/sec)', 480, 520, 18, '#3a2408'); txt('Click an explored area to travel there', 480, 497, 13, '#7a5a2a'); txt('Z, F, Q or Esc to close', 480, 550, 13, '#7a5a2a');
