@@ -61,8 +61,9 @@ function mixHex(a, b, wb) { // wb = how much of b goes in (0 to 1)
 const nearDyeName = hx => { const t = parseInt(hx.slice(1), 16); let best = null, bd = 1e12; for (const d of DYES) { const n = parseInt(d[2].slice(1), 16), dr = (t >> 16 & 255) - (n >> 16 & 255), dg = (t >> 8 & 255) - (n >> 8 & 255), db = (t & 255) - (n & 255), dist = dr * dr + dg * dg + db * db; if (dist < bd) { bd = dist; best = d[1]; } } return best || 'a new color'; };
 const fountainColor = () => S.fountain === 'rainbow' ? 'hsl(' + Math.floor(tNow * 70) % 360 + ',90%,58%)' : (S.fountain || '#4fc3ff');
 const COLORS = [['Green (default)', '#55d68a'], ['Gray', '#8d949e'], ['Silver', '#c8cdd6'], ['Red', '#e53935'], ['Blue', '#3b82f6'], ['Yellow', '#ffd23f'], ['Orange', '#ff9f43'], ['Violet', '#8e5cf0'], ['Brown', '#8b5a2b'], ['Pink', '#ff6b9d'], ['Maroon', '#7b1e2e'], ['Teal', '#14b8a6'], ['Sky blue', '#4dd8ff'], ['Lime', '#a3e635'], ['White', '#f1f5f9'], ['Black', '#2b2f3a'], ['Pure red', '#ff0000'], ['Pure green', '#00c853'], ['Pure blue', '#0000ff'], ['Cyan', '#00ffff'], ['Magenta', '#ff00ff'], ['Pure yellow', '#ffff00'], ['Pure black', '#000000'], ['Pure white', '#ffffff']]; // free body colors
-const EXCL = [['Neon Pink', '#ff2bd6', 800, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 800, 'This color gives you super vision: press H, G, R, T or Y to see what the Forest, Beach, Stadium, Shop and Arcade are up to. The game also looks extra smooth and sharp.'], ['Blaze Orange', '#ff6a00', 1200, 'This color makes you run 60% faster, and monsters that come close (about 120 steps) catch fire and burn up!'], ['Royal Purple', '#6a00ff', 2000, 'This color has no power yet \u2014 it just makes you look amazing in royal purple.'], ['Gold', 'shimmer', 4000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 8000, 'This color has no power yet \u2014 it cycles through every color of the rainbow.']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
+const EXCL = [['Neon Pink', '#ff2bd6', 800, 'This color can teleport you to different areas. Press K, scroll around the whole map, and click anywhere to jump there.'], ['Electric Blue', '#00b3ff', 800, 'This color gives you super vision: press H, G, R, T or Y to see what the Forest, Beach, Stadium, Shop and Arcade are up to. The game also looks extra smooth and sharp.'], ['Blaze Orange', '#ff6a00', 1200, 'This color makes you run 60% faster, and monsters that come close (about 120 steps) catch fire and burn up!'], ['Royal Purple', '#6a00ff', 2000, 'This color lets you fly anywhere with no cutscene: the airport flight is instant, and pressing V opens a list so you can fly to the Shop, Neighborhood, Forest or anywhere else.'], ['Gold', 'shimmer', 4000, 'This color gives you a 10% chance, every 30 seconds, to get +500 AFK points while you wear it. Animated gold.'], ['Rainbow', 'rainbow', 8000, 'This color has no power yet \u2014 it cycles through every color of the rainbow.']]; // exclusive colors: unlock once with points; shimmer and rainbow are animated
 const COLOR_HEX = COLORS.concat(EXCL).map(c => c[1]);
+const purpleOn = () => S.color === '#6a00ff' && !!S.owned['col_#6a00ff'];
 const blazeOn = () => S.color === '#ff6a00' && !!S.owned['col_#ff6a00'];
 const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
@@ -290,6 +291,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyL' && gOk) { idadToggle('ps'); return; }
   if (e.code === 'KeyU' && gOk) { idadToggle('pong'); return; }
   if (e.code === 'KeyJ' && gOk) { if (!S.owned.massage) toast('Buy the Massage Gun at Mexicamart'); else if (Date.now() < gCd.massage) toast('Give your muscles a minute...'); else { gCd.massage = Date.now() + 5000; if (S.sick) { S.sick = false; S.sickClock = 0; save(); toast('Bzzzz... ahh! The massage gun cured your sickness'); } else toast('Bzzzz... ahh, so relaxing'); } return; }
+  if (e.code === 'KeyV' && gOk) { if (purpleOn()) flyOpen(); return; }
   if (e.code === 'Digit5' && gOk) { if (!S.owned.flashlight) toast('Buy the Flashlight at Mexicamart'); else { flashOn = !flashOn; toast(flashOn ? 'Flashlight on: nights are much brighter' : 'Flashlight off'); } return; }
   if (e.code === 'Digit6' && gOk) { if (!S.owned.bubbles) toast('Buy the Bubble Wand at Mexicamart'); else { bubOn = !bubOn; toast(bubOn ? 'Bubbles! +1 point every second' : 'Bubble wand away'); } return; }
   if (e.code === 'KeyN' && gOk) { if (!S.owned.hover) toast('Buy the Hoverboard at Mexicamart'); else { hoverOn = !hoverOn; toast(hoverOn ? 'Hoverboard on: you glide 60% faster' : 'Hoverboard off'); } return; }
@@ -1100,7 +1102,7 @@ function drawAirport() {
   if (nightLevel > 0.05) glow(68, 440, 90, '#ffcf70', 0.25 * nightLevel);
 }
 let flight = null, flightBypass = false;
-function startFlight(to) { flight = { t: 0, dur: 6.5, to }; keys = {}; P.sit = false; P.moving = false; portalCd = 2; }
+function startFlight(to) { if (purpleOn()) { flight = { t: 0, dur: 1, to }; keys = {}; finishFlight(); return; } flight = { t: 0, dur: 6.5, to }; keys = {}; P.sit = false; P.moving = false; portalCd = 2; }
 function finishFlight() {
   const f = flight; flight = null; flightBypass = true;
   if (f.to === 'neighborhood') goto('neighborhood', 480, 490); else goto('hub', 68, 470 + 90);
@@ -1308,7 +1310,7 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { martEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+function martHide() { martEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out) return; if (S.owned[i.id] || gadgetHeld(i.id)) { toast('You already have the ' + i.name + (S.owned[i.id] ? '' : ' (it is in a chest)')); return; } if (S.points < p) { toast('Not enough points'); return; } if (i.kind === 'gadget') { if (!addItem(i.id)) { toast('Your backpack is full! Put something in a chest first'); return; } } else S.owned[i.id] = true; S.points -= p; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
@@ -1657,6 +1659,23 @@ chestEl.addEventListener('click', e => {
   else if (b) { const j = +b.dataset.cs, it = st[j]; if (!it) return; const i = S.inv.indexOf(null); if (i < 0) { toast('Your backpack is full'); return; } S.inv[i] = it; st[j] = null; }
   else return;
   save(); renderInv(); chestRender();
+});
+
+/* ---------------- Royal Purple: fly anywhere, no cutscene ---------------- */
+const FLY_TO = [['Plaza', 'hub', 480, 470], ['Shop', 'shop'], ['Forest', 'forest', 480, 70], ['Beach', 'beach', 480, 70], ['Arcade', 'arcade', 45, 286], ['Stadium', 'stadium', 915, 286], ['Neighborhood', 'neighborhood', 480, 490], ['Park', 'park', 915, 260], ['Fiexa & parking', 'parking', 45, 260], ['East houses', 'neighborhood2', 45, 260], ['Far East houses', 'neighborhood3', 45, 260], ['Casino', 'casino', 480, 520]];
+const flyEl = document.createElement('div');
+flyEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(420px,94vw);background:#190f33f5;border:3px solid #8a3dff;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(flyEl);
+function flyOpen() {
+  if (scene === 'house' || scene === 'house2' || scene === 'lab' || flight || P.dead) { toast('You cannot fly from here'); return; }
+  flyEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:19px;flex:1">\uD83D\uDC9C Royal Purple: fly to...</b><button data-fclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">' + FLY_TO.map((d, i) => '<button data-fly="' + i + '" style="padding:10px;border-radius:10px;border:2px solid #8a3dff;background:#2a1a55;color:#fff;font:700 14px sans-serif;cursor:pointer">' + d[0] + '</button>').join('') + '</div>';
+  flyEl.style.display = 'block'; modal = 'fly'; keys = {};
+}
+flyEl.addEventListener('click', e => {
+  if (e.target.closest('[data-fclose]')) { closeModal(); return; }
+  const b = e.target.closest('[data-fly]'); if (!b) return; const d = FLY_TO[+b.dataset.fly]; closeModal();
+  if (d[1] === 'shop') { openModal('buy', true); return; }
+  flightBypass = true; goto(d[1], d[2], d[3]); flightBypass = false; portalCd = 1; toast('Whoosh! You flew to ' + d[0]);
 });
 
 let flashOn = false, bubOn = false, hoverOn = false, droneOn = false;
