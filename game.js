@@ -168,7 +168,7 @@ setInterval(() => { // keeps the limited-time countdown live without redrawing t
   if (modal !== 'buy') return; const tag = $('#limTag'), b = document.querySelector('[data-buy="limited"]'); if (!tag || !b) return;
   const l = limitedPhase(); tag.textContent = limTagText(l); b.disabled = !l.on || S.points < item('limited').cost;
 }, 250);
-function closeModal() { modal = null; $('#modal').classList.remove('open'); }
+function closeModal() { modal = null; $('#modal').classList.remove('open'); if (typeof martHide === 'function') martHide(); }
 function renderModal() {
   const box = $('#modal .box');
   let h = '<div class="tabs">';
@@ -945,7 +945,8 @@ function swing() {
   }
 }
 let lastNight = false;
-function newDay() { // worn clothes use up one clean day; at zero they get dirty (and turn brown)
+function newDay() {
+  martNewDay(); // worn clothes use up one clean day; at zero they get dirty (and turn brown)
   const worn = ['hat', 'glasses', 'shirt', 'skin'].filter(sl => S.eq[sl]); if (!worn.length) return; let dirtied = 0, left = 99;
   worn.forEach(sl => { const id = S.eq[sl]; if (S.dirty[id]) return; const days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
   save(); if (dirtied) toast('A new day! Your clothes got dirty and turned brown. Wash them in the washing machine'); else if (left < 99) toast('A new day! Your clothes are still clean for ' + left + ' more day' + (left === 1 ? '' : 's')); }
@@ -1111,6 +1112,7 @@ function drawNeighborhood() {
     if (g.s < 1) shadowTxt('tiny home', g.cx, g.cy - 68 * g.s - 10, 12, '#fff');
     rect(g.cx + 58 * g.s, g.doorY - 8, 5, 18, '#8b5a2b'); rect(g.cx + 52 * g.s, g.doorY - 18, 18, 12, '#3a78c2');
   });
+  rect(442, 202, 96, 8, '#0003'); rect(440, 100, 100, 100, '#e9c46a'); rect(436, 88, 108, 18, '#2a9d8f'); rect(440, 106, 100, 6, '#e63946'); rect(440, 112, 100, 6, '#fff'); rect(440, 118, 100, 6, '#2a9d8f'); rr(448, 128, 84, 18, 5, '#fff', '#2a9d8f'); txt('MEXICAMART', 490, 141, 11, '#1b5e20'); rect(468, 160, 44, 40, '#7a4a21'); rect(472, 164, 36, 36, '#8fd3ff'); rect(446, 152, 14, 14, '#8fd3ff'); rect(520, 152, 14, 14, '#8fd3ff');
   lamp(250, 266); lamp(710, 266);
   NH_TREES.forEach(t => tree(t[0], t[1], 1.2, true));
   rect(430, 540, 100, 60, '#9aa4b8'); rect(436, 546, 88, 54, '#dfe4ee'); rect(430, 534, 100, 10, '#e63946'); rr(436, 506, 88, 22, 6, '#1b2a4a', '#fff'); txt('AIRPORT', 480, 521, 13, '#fff'); txt('GATE', 480, 575, 12, '#44506a');
@@ -1176,9 +1178,37 @@ function lotHouse() { // the empty lot closest to you (for placing your own hous
   return best;
 }
 
+/* ---------------- Mexicamart (Neighborhood store) ---------------- */
+const MART = {}; // id -> { out, rot, sale }
+let martT = 0, martInit = false;
+function martRoll() { // a new rotation: sold-out items come back (or stay out and eventually go on sale)
+  ITEMS.filter(i => !i.limited).forEach(i => { const m = MART[i.id] || (MART[i.id] = { out: false, rot: 0, sale: false });
+    if (!martInit) { m.out = Math.random() < 0.25; m.rot = m.out ? 1 : 0; return; }
+    if (m.sale) return;
+    if (m.out) { m.rot++; if (m.rot > 3) { m.out = false; m.sale = true; } else if (Math.random() < 0.5) { m.out = false; m.rot = 0; } }
+    else if (Math.random() < 0.25) { m.out = true; m.rot = 1; } });
+  martInit = true;
+}
+function martNewDay() { Object.values(MART).forEach(m => { m.sale = false; }); }
+setInterval(() => { martT++; if (martT >= 60) { martT = 0; martRoll(); if (martEl.style.display === 'block') martRender(); } }, 1000);
+const martEl = document.createElement('div');
+martEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(520px,94vw);max-height:86vh;overflow:auto;background:#2a1209f5;border:3px solid #ff9f1c;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(martEl);
+function martPrice(i) { return MART[i.id].sale ? Math.ceil(i.cost / 2) : i.cost; }
+function martRender() {
+  if (!martInit) martRoll();
+  const rows = ITEMS.filter(i => !i.limited && !S.owned[i.id]).map(i => { const m = MART[i.id], p = martPrice(i);
+    const btn = m.out ? '<button disabled style="padding:8px 12px;border-radius:10px;border:0;background:#555;color:#ccc;font:700 14px sans-serif">SOLD OUT</button>' : `<button data-mbuy="${i.id}" ${S.points < p ? 'disabled' : ''} style="padding:8px 12px;border-radius:10px;border:0;background:#ff9f1c;color:#222;font:800 14px sans-serif;cursor:pointer">${m.sale ? '<s style="opacity:.6">' + i.cost + '</s> ' : ''}${p} pts</button>`;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #ff9f1c44"><div style="flex:1"><b>${i.name}</b>${m.sale ? ' <span style="background:#e63946;border-radius:6px;padding:1px 6px;font-size:12px">ON SALE</span>' : ''}<br><small style="opacity:.75">${i.desc}</small></div>${btn}</div>`; });
+  martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
+}
+function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
+function martHide() { martEl.style.display = 'none'; }
+martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = item(b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out || S.owned[i.id]) return; if (S.points < p) { toast('Not enough points'); return; } S.points -= p; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
+
 SC.neighborhood = {
-  arrows: [], inter: [], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
-  get solids() { return NH_SOLIDS.concat(allHouses('neighborhood').map(x => houseRect(x.h))); },
+  arrows: [], inter: [{ x: 490, y: 222, r: 60, label: 'Shop at Mexicamart', act() { martOpen(); } }], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
+  get solids() { return NH_SOLIDS.concat([[440, 90, 100, 110]], allHouses('neighborhood').map(x => houseRect(x.h))); },
   draw() { drawNeighborhood(); allHouses('neighborhood').forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); }
 };
 const BASE_SOLIDS = {};

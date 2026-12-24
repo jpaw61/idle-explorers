@@ -13,7 +13,7 @@ Things asked for but not built yet (so nothing gets lost). Newest ideas at the b
 
 ## Next
 - **Cars**: press H near a car to steal it (no fine), drive with WASD or the arrow keys, Esc to get out.
-- **Mexicamart** (a store): 25% chance an item is sold out. It restocks after a minute. If it is still out after the third rotation, it goes on sale for the rest of that in-game day.
+- ~~Mexicamart~~ (built)
 - **TV channels** (instead of one boring clip): paid channels, so a TV can show different shows.
 - **Speakers** you can buy that work like the Music Box Hat.
 - **iDad** (an iPad): +10 points every second while you are on it. Stay on it the whole in-game day and your name becomes "iDad Kid" until the day ends, then you can rename again. 10% of the time it does not work: you run around the neighborhood once, uncontrollable, then end up back on the iDad with the Wi-Fi still on.
