@@ -62,7 +62,7 @@ const exOwned = v => EXCL.some(e => e[1] === v && S.owned['col_' + v]);
 const colFill = (v, t) => v === 'rainbow' ? 'hsl(' + ((t || 0) * 90 % 360) + ',90%,58%)' : v === 'shimmer' ? 'hsl(46,100%,' + (56 + 14 * Math.sin((t || 0) * 4)) + '%)' : v;
 const DEF = { points: 0, last: Date.now(), owned: {}, on: {}, eq: { hat: null, glasses: null, shirt: null, skin: null }, seen: { hub: true }, inv: [null, null, null], beachVisits: 0 };
 const fmtPts = n => S.tmBackup != null ? '\u221E' : Math.floor(n).toLocaleString(); // test mode shows an infinity sign
-const HOUSE_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood']; // where a house can stand
+const HOUSE_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'neighborhood2', 'neighborhood3']; // where a house can stand
 const TREES_OK = h => HOUSE_SCENES.includes(h.s) && Number.isFinite(h.x) && Number.isFinite(h.y);
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, DEF); }
@@ -963,6 +963,7 @@ function updateWorld(dt) {
   for (let i = pukes.length - 1; i >= 0; i--) { pukes[i].t += dt; if (pukes[i].t > 25) pukes.splice(i, 1); }
   worldTick();
   const sc = SC[scene];
+  if (playTick(dt)) return;
   if (!modal) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
@@ -998,9 +999,9 @@ function nearest() {
   const list = sc.inter.slice();
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
   allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
-  if (scene === 'neighborhood') {
-    NPCS.forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
-    NH_LOTS.forEach(l => { if (l.npc != null || allHouses('neighborhood').some(x => x.h.x === l.x && x.h.y === l.y)) return; list.push({ x: l.x, y: l.y + 81, r: 70, label: S.house ? 'Move my house onto this lot (free)' : 'Buy this lot and build a house (' + HOUSE_COST.toLocaleString() + ' pts)', act() { if (S.house) { S.house = { s: 'neighborhood', x: l.x, y: l.y }; save(); toast('Your house moved onto the lot!'); } else if (S.points >= HOUSE_COST) { S.points -= HOUSE_COST; S.house = { s: 'neighborhood', x: l.x, y: l.y }; save(); toast('You bought the lot and built a house!'); } else toast('You need ' + HOUSE_COST.toLocaleString() + ' points'); } }); });
+  if (isNH(scene)) {
+    if (scene === 'neighborhood') NPCS.forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
+    NH_LOTS.forEach(l => { if (l.a !== scene || l.npc != null || allHouses(scene).some(x => x.h.x === l.x && x.h.y === l.y)) return; list.push({ x: l.x, y: l.y + 81, r: 70, label: 'Buy this furnished house (' + SALE_PRICE + ' pts)', act() { buyLotHouse(l); } }); });
   }
   const TT = TREES[scene];
   if (TT) {
@@ -1095,6 +1096,9 @@ function npcGeo(n) { // where this resident's house is: seniors live in an old t
 }
 NPCS.forEach(n => { const g = npcGeo(n); n.x = g.cx + (NH_LOTS[n.lot].x > 700 ? -100 : 100) * g.s; n.y = g.doorY + 16; });
 const NH_TREES = [[40, 560], [920, 560], [250, 535], [710, 535]];
+NH_LOTS.forEach(l => { l.a = 'neighborhood'; });
+const NH_AREAS = ['neighborhood', 'neighborhood2', 'neighborhood3'], isNH = sc => NH_AREAS.includes(sc);
+NH_AREAS.slice(1).forEach(a => [[130, 140], [330, 140], [630, 140], [830, 140], [130, 390], [330, 390], [630, 390], [830, 390]].forEach(p => NH_LOTS.push({ x: p[0], y: p[1], a })));
 const NH_SOLIDS = NPCS.map(n => npcGeo(n).rect).concat(NH_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]));
 function drawNeighborhood() {
   const c = ctx;
@@ -1102,9 +1106,11 @@ function drawNeighborhood() {
   rect(0, 224, W, 72, '#c9c9c9'); rect(0, 238, W, 44, '#4d4d55'); c.fillStyle = '#ffd23f'; for (let x = 10; x < W; x += 60) c.fillRect(x, 259, 34, 4);
   rect(436, 296, 88, 290, '#c9c9c9'); rect(444, 296, 72, 290, '#4d4d55'); c.fillStyle = '#fff'; for (let y = 304; y < 540; y += 40) c.fillRect(478, y, 4, 22);
   NH_LOTS.forEach((lot, i) => {
+    if (lot.a !== scene) return;
     if (lot.npc == null) { // an empty lot, ready for a player's house
-      c.strokeStyle = '#ffffffaa'; c.lineWidth = 3; c.setLineDash([10, 8]); c.strokeRect(lot.x - 96, lot.y - 68, 192, 136); c.setLineDash([]);
-      rect(lot.x + 62, lot.y + 20, 5, 48, '#8b5a2b'); rr(lot.x + 30, lot.y + 8, 76, 24, 6, '#fff', '#c0392b'); txt('FOR SALE', lot.x + 68, lot.y + 24, 12, '#c0392b');
+      if (allHouses(scene).some(x => x.h.x === lot.x && x.h.y === lot.y)) return;
+      c.save(); c.filter = 'hue-rotate(' + (i * 70) + 'deg)'; drawHouseExt({ x: lot.x, y: lot.y }); c.restore();
+      rect(lot.x + 90, lot.y + 12, 5, 56, '#8b5a2b'); rr(lot.x + 40, lot.y - 6, 100, 36, 6, '#fff', '#c0392b'); txt('FOR SALE', lot.x + 90, lot.y + 8, 12, '#c0392b'); txt(SALE_PRICE + ' pts', lot.x + 90, lot.y + 23, 12, '#222');
       return;
     }
     const n = NPCS[lot.npc], g = npcGeo(n);
@@ -1112,11 +1118,11 @@ function drawNeighborhood() {
     if (g.s < 1) shadowTxt('tiny home', g.cx, g.cy - 68 * g.s - 10, 12, '#fff');
     rect(g.cx + 58 * g.s, g.doorY - 8, 5, 18, '#8b5a2b'); rect(g.cx + 52 * g.s, g.doorY - 18, 18, 12, '#3a78c2');
   });
-  rect(442, 202, 96, 8, '#0003'); rect(440, 100, 100, 100, '#e9c46a'); rect(436, 88, 108, 18, '#2a9d8f'); rect(440, 106, 100, 6, '#e63946'); rect(440, 112, 100, 6, '#fff'); rect(440, 118, 100, 6, '#2a9d8f'); rr(448, 128, 84, 18, 5, '#fff', '#2a9d8f'); txt('MEXICAMART', 490, 141, 11, '#1b5e20'); rect(468, 160, 44, 40, '#7a4a21'); rect(472, 164, 36, 36, '#8fd3ff'); rect(446, 152, 14, 14, '#8fd3ff'); rect(520, 152, 14, 14, '#8fd3ff');
+  if (scene === 'neighborhood') { rect(442, 202, 96, 8, '#0003'); rect(440, 100, 100, 100, '#e9c46a'); rect(436, 88, 108, 18, '#2a9d8f'); rect(440, 106, 100, 6, '#e63946'); rect(440, 112, 100, 6, '#fff'); rect(440, 118, 100, 6, '#2a9d8f'); rr(448, 128, 84, 18, 5, '#fff', '#2a9d8f'); txt('MEXICAMART', 490, 141, 11, '#1b5e20'); rect(468, 160, 44, 40, '#7a4a21'); rect(472, 164, 36, 36, '#8fd3ff'); rect(446, 152, 14, 14, '#8fd3ff'); rect(520, 152, 14, 14, '#8fd3ff'); }
   lamp(250, 266); lamp(710, 266);
   NH_TREES.forEach(t => tree(t[0], t[1], 1.2, true));
-  rect(430, 540, 100, 60, '#9aa4b8'); rect(436, 546, 88, 54, '#dfe4ee'); rect(430, 534, 100, 10, '#e63946'); rr(436, 506, 88, 22, 6, '#1b2a4a', '#fff'); txt('AIRPORT', 480, 521, 13, '#fff'); txt('GATE', 480, 575, 12, '#44506a');
-  shadowTxt('The Neighborhood', 480, 44, 26, '#fff');
+  if (scene === 'neighborhood') { rect(430, 540, 100, 60, '#9aa4b8'); rect(436, 546, 88, 54, '#dfe4ee'); rect(430, 534, 100, 10, '#e63946'); rr(436, 506, 88, 22, 6, '#1b2a4a', '#fff'); txt('AIRPORT', 480, 521, 13, '#fff'); txt('GATE', 480, 575, 12, '#44506a'); }
+  shadowTxt('The Neighborhood' + (scene === 'neighborhood' ? '' : scene === 'neighborhood2' ? ' (East)' : ' (Far East)'), 480, 44, 26, '#fff');
 }
 function drawNpc(n) {
   const near = Math.hypot(P.x - n.x, P.y - n.y) < 600;
@@ -1132,17 +1138,18 @@ function npcTick(dt) {
   if (talkNpc && Math.hypot(P.x - talkNpc.x, P.y - talkNpc.y) > 230) closeTalk();
 }
 const npcFlCache = {};
-function npcFl(n) { // furniture inside a resident's house (made once)
-  if (npcFlCache[n.id]) return npcFlCache[n.id];
+function npcFl(n) { return npcFlCache[n.id] || (npcFlCache[n.id] = layoutFl(n.furn)); }
+function layoutFl(ids) { // a nicely arranged set of furniture for a house interior
   const placed = [], out = [];
-  n.furn.forEach(id => { if (!FDEF[id]) return; const d = fdim(id, 0);
+  ids.forEach(id => { if (!FDEF[id]) return; const d = fdim(id, 0);
     search: for (let y = 210 + d[1] / 2; y < 540; y += 16) for (let x = 40 + d[0] / 2; x < W - 40; x += 16) {
       const r = furnRect(id, x, y, 0); if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > W || r[1] + r[3] > H || r[1] + r[3] < 204) continue;
       if (hit2(r, [786, 86, 148, 168]) || hit2(r, [800, 254, 120, 50]) || hit2(r, [420, 540, 120, 60])) continue; if (placed.some(p => hit2(r, p))) continue;
       placed.push(r); out.push({ id, pos: [Math.round(x), Math.round(y), 'house', 0] }); break search;
     } });
-  return (npcFlCache[n.id] = out);
+  return out;
 }
+const SALE_PRICE = 150, SALE_FURN = ['couch', 'tv', 'bed', 'plant', 'washer', 'headphones', 'piggy', 'decor'];
 function enterNpcHouse(n) {
   const now = Date.now(), g = npcGeo(n);
   if (n.open > now) toast('Come in!');
@@ -1172,9 +1179,16 @@ function talkRender(msg) {
 function openTalk(n) { talkNpc = n; talkEl.style.display = 'block'; talkRender(n.greet); }
 function closeTalk() { talkNpc = null; talkEl.style.display = 'none'; }
 talkEl.addEventListener('click', e => { const b = e.target.closest('[data-talk]'); if (!b || !talkNpc) return; if (b.dataset.talk === 'x') return closeTalk(); talkRender(pickRand(talkNpc.opts[+b.dataset.talk].a)); });
+function buyLotHouse(l) {
+  if (S.points < SALE_PRICE) { toast('You need ' + SALE_PRICE + ' points'); return; }
+  const had = !!S.house; S.points -= SALE_PRICE; S.house = { s: l.a, x: l.x, y: l.y };
+  const set = layoutFl(SALE_FURN).slice(0, Math.max(0, 200 - S.fl.length));
+  if (had) set.forEach(o => { o.pos = null; });
+  S.fl.push(...set); save(); toast(had ? 'You bought the house! Your old house moved here, and the new furniture is in your furniture list (press X inside to place it)' : 'You bought a furnished house! Walk to the door and press Q');
+}
 function lotHouse() { // the empty lot closest to you (for placing your own house in the Neighborhood)
   let best = null, bd = 300;
-  NH_LOTS.forEach(l => { if (l.npc != null) return; const h = { s: 'neighborhood', x: l.x, y: l.y }, d = Math.hypot(P.x - l.x, P.y - (l.y + 81)); if (d < bd && !nearOtherHouse('neighborhood', h)) { bd = d; best = h; } });
+  NH_LOTS.forEach(l => { if (l.a !== scene || l.npc != null) return; const h = { s: scene, x: l.x, y: l.y }, d = Math.hypot(P.x - l.x, P.y - (l.y + 81)); if (d < bd && !nearOtherHouse(scene, h)) { bd = d; best = h; } });
   return best;
 }
 
@@ -1206,11 +1220,74 @@ function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mar
 function martHide() { martEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = item(b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out || S.owned[i.id]) return; if (S.points < p) { toast('Not enough points'); return; } S.points -= p; S.owned[i.id] = true; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
+NH_AREAS.slice(1).forEach((a, k) => {
+  const prev = NH_AREAS[k], next = NH_AREAS[k + 2];
+  SC[a] = { arrows: [next ? { x: 900, y: 205, label: () => 'More houses \u2192', act: () => goto(next, 45, 260) } : null, { x: 60, y: 205, label: () => '\u2190 Back', act: () => goto(prev, 915, 260) }].filter(Boolean),
+    edges: Object.assign({ left: [prev, 915, 260, 224, 296] }, next ? { right: [next, 45, 260, 224, 296] } : {}), inter: [], portals: [],
+    get solids() { return NH_SOLIDS.slice(NPCS.length).concat(allHouses(a).map(x => houseRect(x.h))); },
+    draw() { drawNeighborhood(); allHouses(a).forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); } };
+});
 SC.neighborhood = {
-  arrows: [], inter: [{ x: 490, y: 222, r: 60, label: 'Shop at Mexicamart', act() { martOpen(); } }], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
+  arrows: [{ x: 900, y: 205, label: () => 'More houses \u2192', act: () => goto('neighborhood2', 45, 260) }, { x: 70, y: 205, label: () => '\u2190 Park', act: () => goto('park', 915, 260) }], edges: { right: ['neighborhood2', 45, 260, 224, 296], left: ['park', 915, 260, 224, 296] }, inter: [{ x: 490, y: 222, r: 60, label: 'Shop at Mexicamart', act() { martOpen(); } }], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
   get solids() { return NH_SOLIDS.concat([[440, 90, 100, 110]], allHouses('neighborhood').map(x => houseRect(x.h))); },
   draw() { drawNeighborhood(); allHouses('neighborhood').forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); }
 };
+/* ---------------- The Park (play structure) ---------------- */
+let play = null, merryAng = 0, seesawA = 0;
+const PLAYS = {
+  swingL: { dur: 8, msg: 'Wheee! Swinging high!', end: [170, 262], pos(t) { const a = Math.sin(t * 2.6) * (0.25 + 0.55 * Math.min(1, t / 2.5)); play.a = a; return [170 + Math.sin(a) * 88, 130 + Math.cos(a) * 88 - 14]; } },
+  swingR: { dur: 8, msg: 'Wheee! Swinging high!', end: [260, 262], pos(t) { const a = Math.sin(t * 2.3 + 1) * (0.25 + 0.55 * Math.min(1, t / 2.5)); play.a = a; return [260 + Math.sin(a) * 88, 130 + Math.cos(a) * 88 - 14]; } },
+  slide: { dur: 4.2, msg: 'Weeeee! Down the slide!', end: [632, 262], pos(t) { if (t < 1.4) return [450 + t * 4, 262 - t / 1.4 * 112]; if (t < 2) return [456 + (t - 1.4) / 0.6 * 64, 150]; const u = (t - 2) / 2.2; return [520 + u * u * 100, 150 + u * u * 90]; } },
+  seesaw: { dur: 7, msg: 'Up and down!', end: [690, 262], pos(t) { seesawA = Math.sin(t * 2.6) * 0.2; return [690, 215 - Math.sin(seesawA) * 80 - 22]; } },
+  merry: { dur: 7, msg: 'Round and round!', end: [210, 500], pos(t) { play.ang = t * (1 + t * 0.35); merryAng = play.ang; return [210 + Math.cos(play.ang) * 38, 430 + Math.sin(play.ang) * 38]; } },
+  sand: { dur: 5, msg: 'Building a sandcastle!', end: [500, 500], pos(t) { return [470 + Math.sin(t * 1.2) * 20, 440 + Math.abs(Math.sin(t * 5)) * -6]; } },
+  bars: { dur: 5.5, msg: 'Swinging across the monkey bars!', end: [850, 480], pos(t) { return [695 + t / 5.5 * 150, 422 + Math.sin(t * 7) * 5]; } },
+};
+function playStart(kind) { if (play || P.dead) return; const d = PLAYS[kind]; play = { kind, t: 0, a: 0, ang: 0 }; P.sit = false; toast(d.msg + ' (move to hop off)'); }
+function playTick(dt) {
+  if (!play) { seesawA *= 0.9; return false; }
+  const d = PLAYS[play.kind]; play.t += dt; const moveKey = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || Math.abs(joy.x) + Math.abs(joy.y) > 0.4;
+  if (play.t >= d.dur || (moveKey && play.t > 0.5) || scene !== 'park' || modal) { P.x = d.end[0]; P.y = d.end[1]; play = null; P.moving = false; portalCd = 0.3; return false; }
+  const p = d.pos(play.t); P.x = p[0]; P.y = p[1]; P.moving = false; return true;
+}
+const PARK_TREES = [[60, 80], [900, 90], [60, 540], [910, 540], [350, 60], [620, 60], [330, 540], [640, 545]];
+function drawPark() {
+  const c = ctx; rect(0, 0, W, H, '#79c96a'); rect(0, 224, W, 72, '#d9c79a'); rect(430, 296, 100, 300, '#d9c79a'); rect(150, 400, 120, 20, '#d9c79a');
+  c.fillStyle = '#6bb85c'; for (let i = 0; i < 40; i++) c.fillRect((i * 97) % 940, (i * 61) % 590, 10, 5);
+  // swings
+  rect(106, 126, 220, 10, '#c0392b'); rect(104, 126, 10, 140, '#8a2b20'); rect(316, 126, 10, 140, '#8a2b20'); rect(205, 134, 8, 4, '#555');
+  [[170, 'swingL'], [260, 'swingR']].forEach(sw => { const a = play && play.kind === sw[1] ? play.a : Math.sin(tNow * 1.2 + sw[0]) * 0.05, x = sw[0] + Math.sin(a) * 88, y = 130 + Math.cos(a) * 88; c.strokeStyle = '#444'; c.lineWidth = 2; c.beginPath(); c.moveTo(sw[0] - 12, 130); c.lineTo(x - 12, y); c.moveTo(sw[0] + 12, 130); c.lineTo(x + 12, y); c.stroke(); rr(x - 17, y, 34, 7, 3, '#2a9d8f', '#14594f'); });
+  // play structure with slide
+  rect(436, 112, 90, 70, '#e9c46a'); rect(436, 104, 90, 10, '#c0392b'); rect(440, 112, 8, 150, '#8a5a2b'); rect(514, 112, 8, 76, '#8a5a2b'); rect(444, 150, 78, 6, '#8a5a2b');
+  c.strokeStyle = '#8a5a2b'; c.lineWidth = 3; for (let y = 160; y < 262; y += 14) { c.beginPath(); c.moveTo(442, y); c.lineTo(462, y); c.stroke(); }
+  c.fillStyle = '#4dabf7'; c.beginPath(); c.moveTo(522, 150); c.lineTo(536, 150); c.lineTo(640, 245); c.lineTo(618, 250); c.closePath(); c.fill(); c.strokeStyle = '#1c6ea4'; c.lineWidth = 2; c.stroke();
+  // seesaw
+  rect(752, 214, 16, 34, '#555'); c.save(); c.translate(760, 215); c.rotate(seesawA); rect(-80, -6, 160, 10, '#e76f51'); rect(-86, -14, 12, 14, '#333'); rect(74, -14, 12, 14, '#333'); c.restore();
+  // merry-go-round
+  const ma = play && play.kind === 'merry' ? play.ang : (merryAng += 0.004); c.fillStyle = '#0003'; c.beginPath(); c.ellipse(210, 440, 60, 22, 0, 0, 7); c.fill(); c.fillStyle = '#ddd'; c.beginPath(); c.arc(210, 430, 56, 0, 7); c.fill(); for (let i = 0; i < 4; i++) { c.fillStyle = ['#e63946', '#ffd23f', '#2a9d8f', '#4dabf7'][i]; c.beginPath(); c.moveTo(210, 430); c.arc(210, 430, 54, ma + i * Math.PI / 2, ma + (i + 1) * Math.PI / 2); c.closePath(); c.fill(); } rect(207, 405, 6, 50, '#fff0');
+  c.fillStyle = '#444'; c.beginPath(); c.arc(210, 430, 7, 0, 7); c.fill();
+  // sandbox
+  rect(400, 408, 190, 100, '#8a5a2b'); rect(408, 416, 174, 84, '#f1dfa3'); c.fillStyle = '#d9c47e'; for (let i = 0; i < 20; i++) c.fillRect(412 + (i * 37) % 160, 420 + (i * 23) % 70, 6, 3); c.fillStyle = '#e63946'; c.fillRect(540, 450, 14, 10); rect(545, 440, 3, 12, '#8a5a2b');
+  // monkey bars
+  rect(690, 398, 8, 74, '#555'); rect(842, 398, 8, 74, '#555'); rect(690, 398, 160, 7, '#e9c46a'); c.fillStyle = '#e9c46a'; for (let x = 706; x < 840; x += 22) c.fillRect(x, 398, 4, 22);
+  PARK_TREES.forEach(t => tree(t[0], t[1], 1.1, true));
+  lamp(120, 262); lamp(820, 262);
+  shadowTxt('The Park', 480, 40, 26, '#fff');
+}
+SC.park = {
+  arrows: [{ x: 880, y: 205, label: () => 'Neighborhood \u2192', act: () => goto('neighborhood', 45, 260) }], edges: { right: ['neighborhood', 45, 260, 224, 296] }, portals: [],
+  solids: [[104, 126, 12, 140], [316, 126, 12, 140], [440, 110, 84, 14], [440, 112, 8, 150], [690, 398, 8, 74], [842, 398, 8, 74], [752, 214, 16, 34]].concat(PARK_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26])),
+  inter: [
+    { x: 170, y: 262, r: 46, label: 'Ride the swing', act() { playStart('swingL'); } }, { x: 260, y: 262, r: 46, label: 'Ride the swing', act() { playStart('swingR'); } },
+    { x: 456, y: 276, r: 50, label: 'Climb up and go down the slide', act() { playStart('slide'); } },
+    { x: 690, y: 262, r: 50, label: 'Play on the seesaw', act() { playStart('seesaw'); } },
+    { x: 210, y: 500, r: 70, label: 'Spin on the merry-go-round', act() { playStart('merry'); } },
+    { x: 500, y: 520, r: 60, label: 'Play in the sandbox', act() { playStart('sand'); } },
+    { x: 690, y: 480, r: 50, label: 'Swing on the monkey bars', act() { playStart('bars'); } },
+  ],
+  draw() { drawPark(); }
+};
+
 const BASE_SOLIDS = {};
 ['arcade', 'stadium'].forEach(n => { // houses can also stand in the Arcade and the Stadium: they block the way and get drawn
   BASE_SOLIDS[n] = SC[n].solids.slice(); const d0 = SC[n].draw;
@@ -1218,9 +1295,9 @@ const BASE_SOLIDS = {};
   SC[n].draw = function () { d0.call(this); allHouses(n).forEach(x => { drawHouseExt(x.h); if (!x.own) shadowTxt(x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); };
 });
 const STADIUM_BASES = [[480, 150], [720, 340], [240, 340], [480, 340]]; // the white bases and home plate
-function snapLot(sc, h) { if (sc !== 'neighborhood') return; let b = null, bd = 1e9; NH_LOTS.forEach(l => { if (l.npc != null) return; const d = Math.hypot(P.x - l.x, P.y - (l.y + 81)); if (d < bd) { bd = d; b = l; } }); if (b && bd < 300) { h.x = b.x; h.y = b.y; } }
+function snapLot(sc, h) { if (!isNH(sc)) return; let b = null, bd = 1e9; NH_LOTS.forEach(l => { if (l.a !== sc || l.npc != null) return; const d = Math.hypot(P.x - l.x, P.y - (l.y + 81)); if (d < bd) { bd = d; b = l; } }); if (b && bd < 300) { h.x = b.x; h.y = b.y; } }
 function houseBlocked(sc, h) {
-  if (sc === 'neighborhood') return NH_LOTS.some(l => l.npc == null && l.x === h.x && l.y === h.y) ? null : 'Houses can only go on the empty lots with a FOR SALE sign'; // the Arcade and the Stadium have things in the way: machines, exits, the bases
+  if (isNH(sc)) return NH_LOTS.some(l => l.a === sc && l.npc == null && l.x === h.x && l.y === h.y) ? null : 'Houses can only go on the empty lots with a FOR SALE sign'; // the Arcade and the Stadium have things in the way: machines, exits, the bases
   if (sc !== 'arcade' && sc !== 'stadium') return null;
   const r = houseRect(h);
   if (sc === 'stadium' && STADIUM_BASES.some(b => hit2(r, [b[0] - 34, b[1] - 34, 68, 68]))) return 'You cannot put a house on a base';
@@ -1696,7 +1773,7 @@ function spawnBot() {
   for (const k in EQV) if (k !== 'color' && Math.random() < 0.5) eq[k] = pickRand(EQV[k]);
   bots.push({ good: Math.random() < 0.5, name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
 }
-const SCENE_NAMES = { neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
+const SCENE_NAMES = { park: 'Park', neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
 const BOT_EXITS = { // where a bot walks to leave an area, and where it shows up on the other side
   hub: [{ to: 'forest', x: 185, y: 566, sx: 480, sy: 70 }, { to: 'beach', x: 775, y: 566, sx: 480, sy: 70 }, { to: 'arcade', x: 950, y: 286, sx: 45, sy: 286 }, { to: 'stadium', x: 10, y: 286, sx: 915, sy: 286 }],
   forest: [{ to: 'hub', x: 480, y: 12, sx: 185, sy: 525 }], beach: [{ to: 'hub', x: 480, y: 12, sx: 775, sy: 525 }],
