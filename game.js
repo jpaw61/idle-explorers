@@ -86,7 +86,9 @@ S.shareCodes = S.shareCodes && typeof S.shareCodes === 'object' && !Array.isArra
 S.custom = Array.isArray(S.custom) ? S.custom.filter(c => c && typeof c.id === 'string' && /^cb\d+$/.test(c.id) && typeof c.amt === 'number' && isFinite(c.amt) && c.amt > 0).slice(0, 30) : [];
 const customRate = () => S.custom.reduce((a, c) => a + (isOn(c.id) ? c.amt : 0), 0);
 const fmtAmt = n => (+n).toLocaleString(undefined, { maximumFractionDigits: 1 });
-const rate = () => (isOn('afk10') ? 10 : isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate();
+var tikUntil = 0; // Fake-Tok: scrolling stimulates you (+30/sec on top of your other buffs, lasting 30s after you stop)
+const tikRate = () => Date.now() < tikUntil ? 30 : 0;
+const rate = () => (isOn('afk10') ? 10 : isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate() + tikRate();
 // Limited Time Shirt: starts unavailable for 30s after you join, then for sale for 10s, then off again, and repeats (40s cycle)
 const JOINED = Date.now(), LIM_OFF = 30000, LIM_ON = 10000;
 function limitedPhase() { const p = (Date.now() - JOINED) % (LIM_OFF + LIM_ON); return p < LIM_OFF ? { on: false, secs: Math.ceil((LIM_OFF - p) / 1000) } : { on: true, secs: Math.ceil((LIM_OFF + LIM_ON - p) / 1000) }; }
@@ -176,7 +178,7 @@ function addLoot() { // random chest loot; returns the item added, or null if th
   let r = Math.random() * pool.reduce((t, l) => t + l.w, 0), pick = pool[0]; for (const l of pool) { if (r < l.w) { pick = l; break; } r -= l.w; }
   addItem(pick.id); return pick;
 }
-$('#inv').addEventListener('click', e => { if (e.target.closest('[data-bp]')) { if (!game && !modal && !mapOpen) invOpen(); return; } if (e.target.closest('[data-phone]')) { if (!game && !modal && !mapOpen) openModal('buy', true); return; } const b = e.target.closest('[data-slot]'); if (b) useSlot(+b.dataset.slot); });
+$('#inv').addEventListener('click', e => { if (e.target.closest('[data-bp]')) { if (!game && !modal && !mapOpen) invOpen(); return; } if (e.target.closest('[data-phone]')) { if (!game && !modal && !mapOpen) phoneOpen(); return; } const b = e.target.closest('[data-slot]'); if (b) useSlot(+b.dataset.slot); });
 Object.keys(GADGET).forEach(id => { if (S.owned[id]) S.owned.backpack = true; });
 Object.keys(GADGET).forEach(id => { if (S.owned[id] && !S.inv.some(e => e && e.id === id)) { let i = S.inv.indexOf(null); if (i < 0) { S.inv.push(null); i = S.inv.length - 1; } S.inv[i] = { id, n: 1 }; } }); // gadgets from older saves move into the backpack
 renderInv();
@@ -332,7 +334,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' && !e.repeat && !game && !modal && !mapOpen && !P.dead && !placing && !typing(e) && !paused) { swing(); return; }
   if (e.code === 'KeyM' && !e.repeat && !game && !modal && !mapOpen && !P.dead && knockNear()) return;
   if (e.code === 'KeyM' && !e.repeat && !game && !modal && !mapOpen && !P.dead) { if (!MON_SCENES.includes(scene)) toast('Landmines can only be buried outside'); else if (S.landmines > 0) { S.landmines--; planted.push({ x: P.x, y: P.y + 10, s: scene, t: 0 }); save(); toast('Landmine buried! (' + S.landmines + ' left)'); } else toast('You have no landmines. Buy some in the shop (Items)'); return; }
-  if (e.code === 'KeyO' && !e.repeat && !game && !modal && !mapOpen) { if (S.owned.phone) openModal('buy', true); else toast('Buy the Phone in the shop (Items) to shop online'); return; }
+  if (e.code === 'KeyO' && !e.repeat && !game && !modal && !mapOpen) { if (S.owned.phone) phoneOpen(); else toast('Buy the Phone in the shop (Items) to shop online'); return; }
   if (e.code === 'KeyB' && !e.repeat && !game && !modal && !mapOpen) { toggleSleep(); return; }
   if (e.code === 'KeyX' && !e.repeat && !game && !modal && !mapOpen) { if (placing) cancelPlace(); else if (visiting) toast('Only the owner can move the furniture'); else if (scene === 'house' || scene === 'house2') openModal('place', false); else toast('Press X inside your house to place furniture'); return; }
   if (e.code === 'KeyK' && !e.repeat && !game && !modal && !mapOpen) { if (tpAllowed()) openTeleport(); else if (S.owned['col_#ff2bd6']) toast('Wear the Neon Pink color to teleport (Wardrobe > Colors)'); return; }
@@ -1324,7 +1326,7 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+function martHide() { if (typeof phoneEl !== 'undefined') { phoneEl.style.display = 'none'; clearInterval(tikTimer); } window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out) return; if (S.owned[i.id] || gadgetHeld(i.id)) { toast('You already have the ' + i.name + (S.owned[i.id] ? '' : ' (it is in a chest)')); return; } if (S.points < p) { toast('Not enough points'); return; } if (i.kind === 'gadget') { if (!addItem(i.id)) { toast(S.owned.backpack ? 'Your backpack is full! Put something in a chest first' : 'You need a Backpack to carry gadgets (shop > Items)'); return; } } else S.owned[i.id] = true; S.points -= p; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
@@ -1742,6 +1744,38 @@ function sendMoney(code, amt) {
 }
 $('#reqGo').addEventListener('click', () => { requestMoney($('#reqTo').value, $('#reqAmt').value); });
 $('#moneyGo').addEventListener('click', () => { sendMoney($('#moneyTo').value, $('#moneyAmt').value); });
+
+/* ---------------- Phone: shop online, or scroll Fake-Tok (a made-up video app) ---------------- */
+const phoneEl = document.createElement('div');
+phoneEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:47;width:min(300px,92vw);background:#0b0b12;border:4px solid #444;border-radius:28px;padding:14px;color:#fff;font:600 14px sans-serif;display:none;box-shadow:0 8px 30px #000b;text-align:center';
+document.body.appendChild(phoneEl);
+let tikTimer = 0, tikN = 0, tikSecs = 0;
+const TIK_VIDS = [['\uD83D\uDC31', 'cat does a flip', '#ff7aa8'], ['\uD83D\uDC36', 'puppy vs. vacuum', '#ffb347'], ['\uD83E\uDD84', 'unicorn dance', '#b57bff'], ['\uD83C\uDF55', 'giant pizza slice', '#ffd24a'], ['\uD83E\uDD16', 'robot learns to dance', '#5fd0ff'], ['\uD83E\uDD86', 'duck in a tiny hat', '#7ee08a'], ['\uD83D\uDE80', 'rocket in the backyard', '#ff6a6a'], ['\uD83E\uDDC1', 'cupcake art', '#ff9ad5'], ['\uD83D\uDC38', 'frog sings the blues', '#8be04a'], ['\uD83C\uDFAE', 'speedrun fails', '#7a8bff']];
+const TIK_NAMES = ['@zoomy_blob', '@cat_lord', '@pizza_pal', '@dance_duck', '@fizzy_fan', '@tiny_hat'];
+function phoneOpen() { modal = 'phone'; keys = {}; phoneHome(); phoneEl.style.display = 'block'; }
+function phoneHome() {
+  clearInterval(tikTimer); phoneEl.dataset.v = 'home';
+  phoneEl.innerHTML = '<div style="font-size:22px;margin-bottom:10px">\uD83D\uDCF1 Phone</div>'
+    + '<button data-ph="shop" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:#ffd24a">\uD83D\uDECD\uFE0F Shop online</button>'
+    + '<button data-ph="tok" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:linear-gradient(90deg,#25f4ee,#fe2c55)">\uD83C\uDFB5 Fake-Tok</button>'
+    + '<button data-ph="close" style="padding:8px 16px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer;margin-top:6px">Close</button>';
+}
+function tikCard() {
+  const v = TIK_VIDS[tikN % TIK_VIDS.length], who = TIK_NAMES[(tikN * 7 + 3) % TIK_NAMES.length], likes = 100 + ((tikN * 977) % 9000);
+  phoneEl.innerHTML = '<div style="display:flex;align-items:center"><b style="flex:1;text-align:left;font-size:17px">\uD83C\uDFB5 Fake-Tok</b><button data-ph="back" style="padding:5px 10px;border-radius:9px;border:0;font:700 13px sans-serif;cursor:pointer">Back</button></div>'
+    + '<div data-ph="next" style="margin:10px 0;height:230px;border-radius:18px;background:' + v[2] + ';display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:ns-resize;user-select:none"><div style="font-size:90px;animation:none">' + v[0] + '</div><div style="margin-top:8px;color:#111;font-weight:800">' + v[1] + '</div><div style="color:#222;font-size:12px;margin-top:4px">' + who + ' \u00B7 \u2764\uFE0F ' + likes + '</div></div>'
+    + '<button data-ph="next" style="width:100%;padding:10px;border-radius:12px;border:0;font:700 15px sans-serif;cursor:pointer;background:#fe2c55;color:#fff">\u2B06 Scroll to the next video</button>'
+    + '<div id="tikStat" style="margin-top:8px;font-size:13px"></div><small style="opacity:.6">All videos are made up. Scroll with the mouse wheel or the button.</small>';
+  tikStat();
+}
+function tikStat() { const el = phoneEl.querySelector('#tikStat'); if (el) el.innerHTML = '\uD83E\uDD2A <b style="color:#ffd24a">Stimulated!</b> +30 points/sec on top of your buffs (now +' + rate().toFixed(0) + '/sec)'; }
+function tikStart() { phoneEl.dataset.v = 'tok'; tikN = Math.floor(Math.random() * 50); tikUntil = Date.now() + 30000; tikCard(); clearInterval(tikTimer); tikTimer = setInterval(() => { tikUntil = Date.now() + 30000; tikStat(); }, 500); }
+phoneEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-ph]'); if (!b) return; const a = b.dataset.ph;
+  if (a === 'close') closeModal(); else if (a === 'shop') { closeModal(); openModal('buy', true); } else if (a === 'tok') tikStart();
+  else if (a === 'back') phoneHome(); else if (a === 'next') { tikN++; tikCard(); tikUntil = Date.now() + 30000; }
+});
+phoneEl.addEventListener('wheel', e => { if (phoneEl.dataset.v === 'tok') { e.preventDefault(); tikN += e.deltaY < 0 ? -1 : 1; tikCard(); tikUntil = Date.now() + 30000; } }, { passive: false });
 
 /* ---------------- Full inventory window (Space or Tab once you own the Backpack) ---------------- */
 const invEl = document.createElement('div');
