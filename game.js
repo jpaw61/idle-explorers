@@ -357,7 +357,7 @@ addEventListener('keydown', e => {
   if (e.repeat) { keys[e.code] = true; return; }
   if (e.code === 'KeyZ' && mapOpen) { mapOpen = false; return; }
   if (!game && !modal && !mapOpen && /^(Digit|Numpad)[1-3]$/.test(e.code)) useSlot(+e.code.slice(-1) - 1);
-  if (e.code === 'KeyF' && !game && !modal) { mapOpen = !mapOpen; return; }
+  if (e.code === 'KeyF' && !game && !modal) { if (scene === 'jail') { toast('You are in jail! No map for you.'); return; } mapOpen = !mapOpen; return; }
   keys[e.code] = true;
   if (e.code === 'KeyQ') {
     if (mapOpen) mapOpen = false;
@@ -375,6 +375,7 @@ function setMouse(e) { const r = cv.getBoundingClientRect(); m.x = (e.clientX - 
 cv.tabIndex = 0; cv.style.outline = 'none'; cv.focus();
 cv.addEventListener('mousemove', setMouse);
 function mapClick() {
+  if (scene === 'jail') return;
   if (!(purpleOn() || tpAllowed())) return; // only the travel colors (Royal Purple, Neon Pink, Rainbow, Triceps) can jump from the map
   for (const key in MAP) { const n = MAP[key]; if (S.seen[key] && Math.hypot(m.x - n.x, m.y - n.y) < 46) { mapOpen = false; if (key === 'lab') { if (scene !== 'lab') enterLab(); return; } if (scene === 'lab') leaveLab(); if (key === 'neighborhood') { if (!isNH(scene) && scene !== 'park' && scene !== 'parking' && scene !== 'casino') startFlight('neighborhood'); return; } if (key !== scene) goto(key, n.sx, n.sy); return; } }
 }
@@ -1029,7 +1030,48 @@ function swing() {
     const d = Math.hypot(mo.x - P.x, mo.y - P.y) || 1; mo.x += (mo.x - P.x) / d * 26; mo.y += (mo.y - P.y) / d * 26;
     if (mo.hp <= 0.001) { monsters.splice(i, 1); booms.push({ x: mo.x, y: mo.y, s: scene, t: 0.35 }); toast('You defeated the ' + (mo.k === 'dog' ? 'guard dog' : mo.k) + '!'); }
   }
+  if (!labBackup && S.tmBackup == null && scene !== 'jail' && S.weapon && S.owned['w_' + S.weapon]) { // hitting a blob with a weapon = JAIL
+    let victim = null; const near = o => Math.hypot(o.x - P.x, o.y - P.y) < 72;
+    remotes.forEach(r => { if (!victim && near(r)) victim = r.name || 'a player'; });
+    bots.forEach(b => { if (!victim && b.scene === scene && near(b)) victim = b.name || 'a blob'; });
+    if (!victim && isNH(scene)) NPCS.forEach(n => { if (!victim && npcArea(n) === scene && near(n)) victim = n.name; });
+    if (victim) arrest(victim);
+  }
 }
+/* ---------------- Jail: swing a weapon at a blob and you go to jail ---------------- */
+const JAIL_FINE = 500, JAIL_TIME = 30, JAIL_PAY = 10;
+const inJail = () => scene === 'jail';
+S.jailLeft = Math.max(0, Math.min(120, +S.jailLeft || 0)); S.fineOwed = Math.max(0, Math.min(1e6, +S.fineOwed || 0));
+function arrest(victim) {
+  if (drive) exitDrive(true); if (idad) { idad = null; P.sit = false; }
+  S.jailLeft = JAIL_TIME;
+  if (S.points >= JAIL_FINE) { S.points -= JAIL_FINE; toast('You hit ' + victim + ' with your weapon! You are going to JAIL. Fine paid: ' + JAIL_FINE + ' points'); }
+  else { S.fineOwed += JAIL_FINE; toast('You hit ' + victim + ' with your weapon! JAIL! You cannot pay the ' + JAIL_FINE + ' point fine yet, so you will pay ' + JAIL_PAY + ' points every second until it is paid'); }
+  save(); closeModal && closeModal(); mapOpen = false; goto('jail', 480, 360);
+}
+let jailPayT = 0;
+function jailTick(dt) {
+  if (S.fineOwed > 0 && !labBackup) { jailPayT += dt; if (jailPayT >= 1) { jailPayT = 0; const pay = Math.min(S.fineOwed, JAIL_PAY, Math.floor(S.points)); if (pay > 0) { S.points -= pay; S.fineOwed -= pay; if (S.fineOwed <= 0) { S.fineOwed = 0; toast('Your fine is all paid off!'); } save(); } } }
+  if (!inJail()) return;
+  S.jailLeft -= dt;
+  if (S.jailLeft <= 0) { S.jailLeft = 0; save(); goto('hub', 480, 470); toast('You served your time. You are free! Be nice to the other blobs.'); }
+}
+SC.jail = {
+  arrows: [], edges: {}, portals: [], solids: [[50, 300, 210, 90], [700, 268, 60, 70]], inter: [],
+  draw() {
+    const c = ctx; rect(0, 0, W, H, '#2b2d36');
+    for (let y = 0; y < 270; y += 24) for (let x = (y / 24) % 2 ? 0 : -30; x < W; x += 60) { rect(x + 1, y + 1, 58, 22, '#4a4d5c'); }
+    rect(0, 262, W, 12, '#1d1f26'); rect(0, 274, W, 326, '#6f717c'); for (let x = 0; x < W; x += 80) rect(x, 274, 2, 326, '#5a5c66');
+    rect(370, 40, 220, 150, '#9fd0ff'); c.strokeStyle = '#222'; c.lineWidth = 6; c.strokeRect(370, 40, 220, 150); for (let x = 405; x < 590; x += 38) rect(x, 40, 8, 150, '#222');
+    for (let x = 30; x < W; x += 48) rect(x, 230, 8, 44, '#1b1b1b'); rect(0, 226, W, 8, '#1b1b1b');
+    rect(50, 300, 210, 90, '#8a6a45'); rect(56, 306, 198, 36, '#dfe9ff'); rect(56, 342, 198, 44, '#9a5a5a'); // bunk bed
+    rect(700, 268, 60, 70, '#c9ccd6'); rect(708, 276, 44, 22, '#e8ebf2'); rect(716, 306, 28, 26, '#9aa0b0'); // toilet
+    rr(380, 6, 200, 30, 8, '#000c', '#ffd23f'); txt('\uD83D\uDD12 JAIL', 480, 21, 20, '#ffd23f');
+    rr(280, 536, 400, 48, 12, '#000c', '#fff'); txt('Time left: ' + Math.ceil(S.jailLeft) + ' seconds', 480, 553, 17, '#fff');
+    txt(S.fineOwed > 0 ? 'Fine owed: ' + Math.ceil(S.fineOwed) + ' points (paying ' + JAIL_PAY + ' every second)' : 'Fine paid', 480, 572, 13, '#ffd2a8');
+  }
+};
+setTimeout(() => { if (S.jailLeft > 0 && scene !== 'jail') goto('jail', 480, 360); }, 400);
 let lastNight = false;
 function newDay() {
   if (Date.now() - (newDay.t || 0) < 60000) return; newDay.t = Date.now(); // a clock jump is not a new day
@@ -1040,6 +1082,7 @@ function newDay() {
   save(); if (dirtied) toast('A new day! Your clothes got dirty and turned brown. Wash them in the washing machine'); else if (left < 99) toast('A new day! Your clothes are still clean for ' + left + ' more day' + (left === 1 ? '' : 's')); }
 const restWasher = () => { S.washerUsed = false; };
 function updateWorld(dt) {
+  jailTick(dt);
   if (lastNight && !isNight) newDay(); lastNight = isNight;
   if (!game && !paused) updateMonsters(dt);
   npcTick(dt);
@@ -1760,6 +1803,7 @@ const flyEl = document.createElement('div');
 flyEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(420px,94vw);background:#190f33f5;border:3px solid #8a3dff;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
 document.body.appendChild(flyEl);
 function flyOpen() {
+  if (scene === 'jail') { toast('You are in jail!'); return; }
   if (scene === 'house' || scene === 'house2' || scene === 'lab' || flight || P.dead) { toast('You cannot fly from here'); return; }
   flyEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:19px;flex:1">\uD83D\uDC9C Royal Purple: fly to...</b><button data-fclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">' + FLY_TO.map((d, i) => '<button data-fly="' + i + '" style="padding:10px;border-radius:10px;border:2px solid #8a3dff;background:#2a1a55;color:#fff;font:700 14px sans-serif;cursor:pointer">' + d[0] + '</button>').join('') + '</div>';
   flyEl.style.display = 'block'; modal = 'fly'; keys = {};
@@ -2040,7 +2084,8 @@ function drawWorld() {
   if (!mapOpen && !modal) drawArrows(sc);
   if (mapOpen) drawMap();
   else if (o && !modal) { const s = 'Q  ' + o.label; ctx.font = 'bold 16px sans-serif'; const w = ctx.measureText(s).width + 28; rr(480 - w / 2, 540, w, 34, 17, '#000c', '#ffd23f'); txt(s, 480, 557, 16, '#fff'); }
-  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium', house: 'Your House', house2: 'Your House (upstairs)', lab: 'Testing Grounds  (4 = leave  /spawn)' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
+  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ jail: 'JAIL', hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium', house: 'Your House', house2: 'Your House (upstairs)', lab: 'Testing Grounds  (4 = leave  /spawn)' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
+  if (S.fineOwed > 0 && scene !== 'jail') { rr(10, 42, 300, 24, 8, '#000a'); txt('Fine owed: ' + Math.ceil(S.fineOwed) + ' pts (paying ' + JAIL_PAY + '/sec)', 160, 54, 13, '#ffb4a2'); }
 }
 
 /* ---------------- Multiplayer ---------------- */
@@ -2139,7 +2184,7 @@ document.addEventListener('click', e => {
 const myId = Math.random().toString(36).slice(2, 10);
 if (!/^[a-z0-9]{8}$/.test(S.pid || '')) { S.pid = (Math.random().toString(36) + '00000000').slice(2, 10); save(); } // permanent id of this save: it names your house
 // Each house is its own room: players only see each other inside the same house
-const netScene = () => game || scene === 'lab' ? '_game' : (scene === 'house' || scene === 'house2') ? scene + ':' + (visiting ? visiting.pid : S.pid) : scene;
+const netScene = () => game || scene === 'lab' || scene === 'jail' ? '_game' : (scene === 'house' || scene === 'house2') ? scene + ':' + (visiting ? visiting.pid : S.pid) : scene;
 let serverId = ''; // our id when playing through server.js (the relay uses myId)
 const peers = new Map(); // id -> last time we heard from them
 const EQV = { color: COLOR_HEX, hat: ['pawn', 'musicbox'], glasses: ['glasses'], shirt: ['energy', 'limited'], skin: ['heart', 'brush'], feet: ['boots'] };
@@ -2544,7 +2589,7 @@ function drawBotScreen(dt) {
 const TP_POS = { stadium: [0, 0], hub: [1, 0], arcade: [2, 0], forest: [0, 1], beach: [2, 1], neighborhood: [0, 2], neighborhood2: [1, 2], neighborhood3: [2, 2], park: [0, 3], parking: [1, 3], casino: [2, 3] }, TP_GAP = 30, TP_S = 0.6;
 const TP_WW = 3 * W + 2 * TP_GAP, TP_WH = 4 * H + 3 * TP_GAP, TP_VW = W / TP_S, TP_VH = H / TP_S;
 const tpc = $('#tpc'), tpx = tpc.getContext('2d'); let tpOpen = false, tpImgs = null, tpCam = { x: 0, y: 0 }, tpMouse = null, tpDrag = null;
-const tpAllowed = () => rainbowOn() || triOn() || (S.color === '#ff2bd6' && !!S.owned['col_#ff2bd6']);
+const tpAllowed = () => scene !== 'jail' && rainbowOn() || triOn() || (S.color === '#ff2bd6' && !!S.owned['col_#ff2bd6']);
 const tpTile = n => [TP_POS[n][0] * (W + TP_GAP), TP_POS[n][1] * (H + TP_GAP)];
 function openTeleport() {
   tpImgs = {};
