@@ -1049,7 +1049,54 @@ function jailFail(msg) { // a wrong code or a lock change is one failed attempt;
   J.fails++; if (J.fails >= JAIL_MAX_FAILS) { J.guard = true; J.esc = { t: 0 }; J.buf = []; J.hist = []; toast('10 attempts! The guards feel sorry for you...'); return true; } return false;
 }
 function jailNew(msg) { J.code = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6)); J.buf = []; J.hist = []; J.t = JAIL_ROUND; if (msg) toast(msg); }
+/* ---- Police: a patrol car pulls up. Mash the 5 key for 30 seconds; whoever presses more wins ---- */
+let cop = null; const COP_FIGHT = 30;
 function arrest(victim, fine) {
+  if (cop || inJail() || S.jailOn) return; fine = fine || JAIL_FINE;
+  if (drive) exitDrive(true); if (idad) { idad = null; P.sit = false; } keys = {}; closeModal && closeModal(); mapOpen = false;
+  cop = { ph: 'arrive', t: 0, me: 0, ai: 0, victim, fine, aiF: 0 }; toast('POLICE! You hit ' + victim + ' with your weapon!');
+}
+function copPress() { if (cop && cop.ph === 'fight') cop.me++; }
+window.addEventListener('keydown', e => { if (!cop) return; e.stopImmediatePropagation(); e.preventDefault(); if ((e.code === 'Digit5' || e.code === 'Numpad5') && !e.repeat) copPress(); }, true);
+cv.addEventListener('pointerdown', () => { if (cop) copPress(); });
+function copTick(dt) {
+  const k = cop; k.t += dt;
+  if (k.ph === 'arrive' && k.t >= 3) { k.ph = 'fight'; k.t = 0; }
+  else if (k.ph === 'fight') { const rate = 3.4 + 1.4 * Math.sin(k.t * 1.3) + 0.8 * Math.sin(k.t * 3.7 + 1); k.aiF += Math.max(0.8, rate) * dt; k.ai = Math.floor(k.aiF); if (k.t >= COP_FIGHT) { k.ph = k.me > k.ai ? 'win' : 'lose'; k.t = 0; } }
+  else if (k.ph === 'win' && k.t >= 3.2) { cop = null; toast('You won! No fine, no jail. Be nice to the animals and blobs!'); }
+  else if (k.ph === 'lose' && k.t >= 4.2) { const v = k.victim, f = k.fine; cop = null; arrestNow(v, f); }
+}
+function drawCop() {
+  const c = ctx, k = cop, t = k.t, ph = k.ph, flash = Math.sin(tNow * 18 + k.t * 18) > 0; tNow += 0.016;
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1a1f4a'); g.addColorStop(0.5, '#4b3b6e'); g.addColorStop(1, '#2a2a33'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  rect(0, 300, W, 200, '#3a3b44'); for (let x = 0; x < W; x += 90) rect(x, 398, 50, 6, '#e8d36a'); rect(0, 290, W, 12, '#8c8c96');
+  for (let x = 60; x < W; x += 220) { rect(x, 120, 6, 180, '#222'); c.fillStyle = '#ffe9a0'; c.beginPath(); c.arc(x + 3, 118, 9, 0, 7); c.fill(); }
+  let carX = -160, copX = 330, meX = 660, lk = -1;
+  if (ph === 'arrive') { const u = Math.min(1, t / 1.6), e = 1 - Math.pow(1 - u, 3); carX = -160 + (300 + 160) * e; copX = carX + 90 + Math.max(0, Math.min(1, (t - 1.7) / 0.8)) * 70; }
+  else { carX = 300; copX = 400; }
+  if (ph === 'win') { carX = 300 + Math.max(0, t - 1.6) * 520; copX = 400; }
+  if (ph === 'lose') { const u = Math.max(0, t - 1.4); if (u > 0) { meX = Math.max(carX + 10, 660 - u * 300); } if (t > 2.6) { carX = 300 + (t - 2.6) * 520; meX = carX; } }
+  // police car
+  c.save(); c.translate(carX, 420); c.scale(1.9, 1.9); drawCar(0, 0, 1, '#f3f5ff', true); rect(-18, -34, 36, 8, '#222'); c.fillStyle = flash ? '#ff2b3a' : '#5a1017'; c.fillRect(-18, -34, 18, 8); c.fillStyle = flash ? '#2c4bff' : '#10185a'; c.fillRect(0, -34, 18, 8); c.restore();
+  if (flash) { c.fillStyle = 'rgba(255,40,60,0.10)'; c.fillRect(0, 0, W / 2, H); } else { c.fillStyle = 'rgba(60,90,255,0.10)'; c.fillRect(W / 2, 0, W / 2, H); }
+  // officer
+  if (!(ph === 'arrive' && t < 1.7) && !(ph === 'lose' && t > 2.6) && !(ph === 'win' && t > 1.6)) { c.save(); c.translate(copX, 440); if (ph === 'win') c.rotate(Math.sin(t * 8) * 0.12); txt('\uD83D\uDC6E', 0, 0, 56, '#fff'); c.restore(); }
+  // you
+  if (!(ph === 'lose' && t > 2.6)) drawBlob(c, meX, 450, P.r, Object.assign(meLook(), { t: tNow * 3, moving: ph === 'lose' && t > 1.4 && t < 2.6, look: lk }));
+  shadowTxt(S.name || 'You', meX, 408, 13, '#ffd23f');
+  if (ph === 'arrive' && t > 2) { rr(300, 330, 190, 40, 14, '#fff', '#222'); txt('Come with me!', 395, 351, 20, '#222'); }
+  if (ph === 'arrive') { shadowTxt('\uD83D\uDEA8 POLICE! \uD83D\uDEA8', 480, 60, 34, '#ff6b7a'); txt('You hit ' + k.victim + ' with your weapon!', 480, 100, 18, '#fff'); }
+  if (ph === 'fight') {
+    const left = Math.max(0, COP_FIGHT - t), tot = Math.max(1, k.me + k.ai), frac = k.me / tot;
+    shadowTxt('MASH THE 5 KEY!', 480, 40, 36, '#ffd23f'); txt('Press 5 more times than the officer in 30 seconds or you go to jail!  (phone: tap the screen)', 480, 76, 15, '#fff');
+    rr(140, 96, 680, 34, 17, '#000a', '#fff'); rect(146, 102, 668, 22, '#c22'); rect(146, 102, 668 * (k.me + k.ai ? frac : 0.5), 22, '#2ecc71'); rect(478, 98, 4, 30, '#fff');
+    txt('YOU: ' + k.me, 220, 143, 20, '#7dffa8'); txt('OFFICER: ' + k.ai, 740, 143, 20, '#ff8a8a'); shadowTxt(Math.ceil(left) + 's', 480, 160, 30, left < 6 ? '#ff5d6c' : '#fff');
+    if (Math.floor(tNow * 6) % 2 === 0) shadowTxt('5', 480, 250, 80, '#ffd23f');
+  }
+  if (ph === 'win') { shadowTxt('YOU WIN!', 480, 80, 52, '#7dffa8'); txt('You pushed the officer back. You are free!', 480, 125, 20, '#fff'); }
+  if (ph === 'lose') { shadowTxt('THE OFFICER WINS', 480, 80, 44, '#ff6b7a'); txt('You and the officer: ' + k.me + ' to ' + k.ai + '. Off to jail you go...', 480, 122, 18, '#fff'); if (t > 2.6) { c.fillStyle = 'rgba(0,0,0,' + Math.min(1, (t - 3) / 1.1) + ')'; c.fillRect(0, 0, W, H); } }
+}
+function arrestNow(victim, fine) {
   fine = fine || JAIL_FINE; if (drive) exitDrive(true); if (idad) { idad = null; P.sit = false; }
   S.jailOn = true; J.esc = null; J.bend = 0; J.fails = 0; J.guard = false; jailNew();
   if (S.points >= fine) { S.points -= fine; toast('You hit ' + victim + ' with your weapon! You are going to JAIL. Fine paid: ' + fine + ' points'); }
@@ -3285,7 +3332,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   netUpdate(dt); botUpdate(dt); drawBotScreen(dt); tpUpdate(dt); peekUpdate(); if (me.t > 0) me.t -= dt;
-  if (flight) { flight.t += dt; drawFlight(); if (flight && flight.t >= flight.dur) finishFlight(); } else if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
+  if (cop) { copTick(dt); if (cop) drawCop(); } else if (flight) { flight.t += dt; drawFlight(); if (flight && flight.t >= flight.dur) finishFlight(); } else if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
   gfxPost();
   tap = {};
   requestAnimationFrame(frame);
