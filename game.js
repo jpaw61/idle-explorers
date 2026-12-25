@@ -382,7 +382,7 @@ function mapClick() {
 cv.addEventListener('mousedown', e => { cv.focus(); setMouse(e); if (placing) return tryPlace(); if (mapOpen) return mapClick();
   if (!game && !modal) { const a = arrowAt(); if (a) return a.act(); }
   if (!game && !modal && !paused && !P.dead && triOn()) { const w = SC[scene].ww; const o = nearest({ x: m.x + (w ? camX : 0), y: m.y + (w ? camY : 0) }); if (o) { interact(o); return; } }
-  if (!game && !modal && !paused && !P.dead && !placing && S.weapon && S.owned['w_' + S.weapon] && MON_SCENES.includes(scene)) swing();
+  if (!game && !modal && !paused && !P.dead && !placing && S.weapon && S.owned['w_' + S.weapon] && canSwing(scene)) swing();
   m.down = true; if (game && game.down) game.down(); });
 addEventListener('mouseup', () => { m.down = false; });
 
@@ -939,6 +939,7 @@ let passOut = 0, couchT = 0, couchN = 0, dayT = 0; // dayT: seconds into the cur
 /* ---- Night monsters: zombies, ghosts and guard dogs chase you outside at night. If one catches you, you faint for a few seconds. ---- */
 const MON = { zombie: { sp: 70, r: 16 }, ghost: { sp: 95, r: 15 }, dog: { sp: 130, r: 14 } };
 const MON_SCENES = ['hub', 'forest', 'beach', 'arcade', 'stadium', 'lab'];
+const canSwing = sc => MON_SCENES.includes(sc) || ['neighborhood', 'neighborhood2', 'neighborhood3', 'park', 'parking'].includes(sc); // weapons work in the Neighborhood and Park too
 const monsters = [], mines = [], booms = [], planted = []; let monSpawnT = 0, invuln = 0, deadT = 0, mineScene = null;
 function updateMonsters(dt) {
   if (downT > 0 && P.dead) { downT -= dt; if (downT <= 0) { downT = 0; losePoints(); deathFx = { ph: 'out', t: 0 }; } }
@@ -2210,7 +2211,7 @@ function drawWorld() {
   if (idad) ents.push({ y: P.y + 2, f: () => shadowTxt(idad.pong ? '\uD83E\uDD64 cup pong' : idad.ps ? '\uD83C\uDFAE +4/sec' : idad.run ? '\uD83D\uDCF1 uncontrollable!' : '\uD83D\uDCF1 +10/sec', P.x, P.y - 48, 13, '#9fe') });
   animals.forEach(a => { if (a.s === scene) ents.push({ y: a.y, f: () => drawAnimal(a) }); });
   monsters.forEach(mo => { if (mo.s === scene) ents.push({ y: mo.y, f: () => { drawMonster(mo); if (mo.burn > 0) shadowTxt('\uD83D\uDD25', mo.x, mo.y - 10 + Math.sin(tNow * 12) * 3, 26, '#fff'); if (mo.hp != null && mo.hp < 1) { const c = ctx; c.fillStyle = '#000a'; c.fillRect(mo.x - 14, mo.y - 36, 28, 5); c.fillStyle = '#ff4040'; c.fillRect(mo.x - 13, mo.y - 35, 26 * Math.max(0, mo.hp), 3); } if (mo.hurt > 0) { const c = ctx; c.save(); c.globalAlpha = 0.45; c.fillStyle = '#ff2020'; c.beginPath(); c.arc(mo.x, mo.y, 18, 0, 7); c.fill(); c.restore(); } } }); });
-  { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); if (w && !P.dead && !P.sleep && MON_SCENES.includes(scene)) ents.push({ y: P.y + 1, f: () => { const c = ctx, l = P.look || 1, a = swingFx ? (swingFx.t / 0.25) : 0; c.save(); c.translate(P.x + l * 22, P.y - 2); c.rotate(l * (-0.5 + a * 1.6)); c.font = '22px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[2], 0, 0); c.restore(); if (swingFx) { c.save(); c.globalAlpha = 0.7 * (1 - a); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(P.x, P.y, 44, l > 0 ? -1.0 : Math.PI - 0.6, l > 0 ? 0.6 : Math.PI + 1.0); c.stroke(); c.restore(); } } }); } 
+  { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); if (w && !P.dead && !P.sleep && canSwing(scene)) ents.push({ y: P.y + 1, f: () => { const c = ctx, l = P.look || 1, a = swingFx ? (swingFx.t / 0.25) : 0; c.save(); c.translate(P.x + l * 22, P.y - 2); c.rotate(l * (-0.5 + a * 1.6)); c.font = '22px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[2], 0, 0); c.restore(); if (swingFx) { c.save(); c.globalAlpha = 0.7 * (1 - a); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(P.x, P.y, 44, l > 0 ? -1.0 : Math.PI - 0.6, l > 0 ? 0.6 : Math.PI + 1.0); c.stroke(); c.restore(); } } }); } 
   if (rchair && rchair.s === scene) ents.push({ y: rchair.y + 20, f: () => { const a = Math.sin(performance.now() / 380) * 0.16; ctx.save(); ctx.translate(rchair.x, rchair.y + 22); ctx.rotate(a); ctx.font = '44px serif'; ctx.textAlign = 'center'; ctx.fillText('\uD83E\uDE91', 0, 0); ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -22, 26, 0.35, Math.PI - 0.35); ctx.stroke(); ctx.restore(); } });
   pukes.forEach(q => { if (q.s === scene) ents.push({ y: q.y - 20, f: () => { const a = Math.max(0, Math.min(1, (25 - q.t) / 5)); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#8fbf3a'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 22, 9, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#b6dd5c'; ctx.beginPath(); ctx.ellipse(q.x - 6, q.y - 2, 9, 4, 0, 0, 7); ctx.fill(); ctx.restore(); } }); });
   bots.forEach(b => { if (b.scene === scene) ents.push({ y: b.y, f: () => {
