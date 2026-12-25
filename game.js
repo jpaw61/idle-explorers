@@ -325,7 +325,7 @@ addEventListener('keydown', e => {
   if (P.dead && downT <= 0 && !deathFx && e.code === 'KeyG' && !e.repeat && !typing(e)) { P.dead = false; deadT = 0; invuln = 5; toast('You get back up'); return; }
   if (e.code === 'KeyK' && !e.repeat && matchMedia('(pointer:coarse)').matches) secretTapK();
   if (e.code === 'Escape' || (e.code === 'Enter' && typing(e))) { const ae = document.activeElement; if (ae && ae.id === 'nameIn') ae.blur(); }
-  if (peek) { if (e.code === 'Escape' || e.code === 'KeyP' || e.code === peek.code) closePeek(); else if (PEEK[e.code] && superVision()) openPeek(e.code); return; }
+  if (peek) { if (e.code === 'KeyR' && superVision()) { svCycle(); return; } if (e.code === 'Escape' || e.code === 'KeyP' || e.code === peek.code) closePeek(); else if (PEEK[e.code] && superVision()) openPeek(e.code); return; }
   if (tpOpen) { if (['Escape', 'KeyK', 'KeyP'].includes(e.code)) closeTeleport(); else if (!typing(e)) { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } return; }
   if (bsOpen && (e.code === 'Escape' || e.code === 'KeyP')) { closeBotScreen(); return; }
   if (paused && e.code === 'Escape') { if (typing(e)) { document.activeElement.blur(); return; } setPause(false); return; }
@@ -340,6 +340,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !e.repeat && !game && !modal && !mapOpen) { setPause(true); return; }
   if (paused) return;
   if (e.code === 'KeyR' && placing) { if (!e.repeat) { placing.rot = (placing.rot + 1) & 3; } return; }
+  if (e.code === 'KeyR' && !e.repeat && !game && !modal && !mapOpen && superVision()) { svCycle(); return; }
   if (PEEK[e.code] && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) openPeek(e.code); else if (S.owned['col_#00b3ff']) toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
   if (e.code === 'Tab' && !e.repeat && !typing(e) && !game && !modal && !mapOpen && !paused && !P.dead && !placing) { e.preventDefault(); invOpen(); return; }
   if (e.code === 'Space' && !game && !modal && !mapOpen && !P.dead && !placing) { if (S.owned.backpack && !typing(e) && !paused) { e.preventDefault(); if (!e.repeat) invOpen(); return; } swing(); return; }
@@ -1876,6 +1877,8 @@ const SV_LIST = [['Plaza', 'hub'], ['Shop entrance', 'hub', 'Shop'], ['Forest', 
 const svEl = document.createElement('div');
 svEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(380px,94vw);max-height:86vh;overflow:auto;background:#06223af5;border:3px solid #00b3ff;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
 document.body.appendChild(svEl);
+let svIdx = -1;
+function svCycle() { svIdx = peek && peek.idx != null ? peek.idx + 1 : 0; if (svIdx >= SV_LIST.length) { closePeek(); svIdx = -1; return; } const x = SV_LIST[svIdx]; openPeek('KeyR', x[1], x[2] || x[0]); peek.idx = svIdx; }
 function svOpen() {
   svEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:19px;flex:1">\u25C9 Super Vision: look where?</b><button data-svx="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div>'
     + SV_LIST.map((x, i) => '<button data-sv="' + i + '" style="display:block;width:100%;margin:6px 0;padding:10px;border-radius:10px;border:0;background:#00b3ff;color:#022;font:800 15px sans-serif;cursor:pointer">' + x[0] + '</button>').join('');
