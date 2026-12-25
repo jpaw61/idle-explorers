@@ -2086,10 +2086,8 @@ function applySay(r, say, sid, isNew) { // show a bubble when a remote player's 
 }
 function drawBubble(text, x, y, t) {
   if (!text || t <= 0) return;
-  const a = Math.min(1, t * 2), em = EMOTES.includes(text);
-  if (em) { const bob = Math.sin(tNow * 6) * 2; ctx.save(); ctx.globalAlpha = a; rr(x - 24, y - 24 + bob, 48, 44, 18, '#fff', '#222'); ctx.beginPath(); ctx.moveTo(x - 6, y + 19 + bob); ctx.lineTo(x, y + 28 + bob); ctx.lineTo(x + 6, y + 19 + bob); ctx.fillStyle = '#fff'; ctx.fill(); txt(text, x, y - 1 + bob, 28, '#222'); ctx.restore(); return; }
-  const w = Math.max(40, text.length * 8 + 22);
-  ctx.save(); ctx.globalAlpha = a; rr(x - w / 2, y - 14, w, 26, 13, '#fff', '#222'); txt(text, x, y, 14, '#222'); ctx.restore();
+  const a = Math.min(1, t * 2), em = EMOTES.includes(text), w = em ? 40 : Math.max(40, text.length * 8 + 22); // an emote bubble is the same size as a "Hi!" bubble
+  ctx.save(); ctx.globalAlpha = a; rr(x - w / 2, y - 14, w, 26, 13, '#fff', '#222'); txt(text, x, y, em ? 16 : 14, '#222'); ctx.restore();
 }
 /* ---- Relay mode: no game server needed (this is how the public website works). Players swap positions through a
    free public MQTT-over-WebSocket relay, using a tiny built-in client. Local `npm start` uses the Node server instead. ---- */
