@@ -1043,11 +1043,15 @@ function swing() {
 const JAIL_FINE = 500, JAIL_FINE_ANIMAL = 10000, JAIL_PAY = 10, JAIL_ROUND = 20, JAIL_KEYS = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyM'], JAIL_LET = 'ZXCVBM';
 const inJail = () => scene === 'jail';
 S.jailOn = !!(S.jailOn || S.jailLeft > 0); delete S.jailLeft; S.fineOwed = Math.max(0, Math.min(1e6, +S.fineOwed || 0));
-const J = { code: [], buf: [], hist: [], t: JAIL_ROUND, esc: null, base: 0 };
+const J = { code: [], buf: [], hist: [], t: JAIL_ROUND, esc: null, base: 0, bend: 0, fails: 0, guard: false };
+const JAIL_MAX_FAILS = 10;
+function jailFail(msg) { // a wrong code or a lock change is one failed attempt; after 10 the guards let you out
+  J.fails++; if (J.fails >= JAIL_MAX_FAILS) { J.guard = true; J.esc = { t: 0 }; J.buf = []; J.hist = []; toast('10 attempts! The guards feel sorry for you...'); return true; } return false;
+}
 function jailNew(msg) { J.code = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6)); J.buf = []; J.hist = []; J.t = JAIL_ROUND; if (msg) toast(msg); }
 function arrest(victim, fine) {
   fine = fine || JAIL_FINE; if (drive) exitDrive(true); if (idad) { idad = null; P.sit = false; }
-  S.jailOn = true; J.esc = null; jailNew();
+  S.jailOn = true; J.esc = null; J.bend = 0; J.fails = 0; J.guard = false; jailNew();
   if (S.points >= fine) { S.points -= fine; toast('You hit ' + victim + ' with your weapon! You are going to JAIL. Fine paid: ' + fine + ' points'); }
   else { S.fineOwed += fine; S.fineRate = Math.max(S.fineRate || 0, JAIL_PAY, Math.ceil(fine / 50)); toast('You hit ' + victim + ' with your weapon! JAIL! You cannot pay the ' + fine + ' point fine yet, so you will pay ' + S.fineRate + ' points every second until it is paid'); }
   save(); closeModal && closeModal(); mapOpen = false; goto('jail', 480, 360); J.base = S.points;
@@ -1058,8 +1062,9 @@ function jailTick(dt) {
   if (!inJail()) return;
   if (!J.code.length) { jailNew(); J.base = S.points; }
   if (S.points > J.base) S.points = J.base; else J.base = S.points; // no earning money in jail
-  if (J.esc) { J.esc.t += dt; if (J.esc.t >= 4.6) { J.esc = null; S.jailOn = false; J.code = []; save(); goto('hub', 480, 470); toast('You ESCAPED FROM PRISON! Stay out of trouble!'); } return; }
-  J.t -= dt; if (J.t <= 0) jailNew('The guards changed the lock! New secret code. You have ' + JAIL_ROUND + ' seconds');
+  if (J.esc) { J.esc.t += dt; if (J.esc.t >= 4.6) { J.esc = null; S.jailOn = false; J.code = []; J.guard = false; save(); goto('hub', 480, 470); toast('You ESCAPED FROM PRISON! Stay out of trouble!'); } return; }
+  J.bend = Math.max(0, J.bend - 0.15 * dt);
+  J.t -= dt; if (J.t <= 0) { if (!jailFail()) jailNew('The guards changed the lock! New secret code. You have ' + JAIL_ROUND + ' seconds. Attempts used: ' + J.fails + ' / ' + JAIL_MAX_FAILS); }
 }
 function jailKey(code) {
   const k = JAIL_KEYS.indexOf(code); if (k < 0) return; J.buf.push(k);
@@ -1068,9 +1073,9 @@ function jailKey(code) {
   g.forEach((v, i) => { if (v === J.code[i]) exact++; else { cc[J.code[i]]++; gc[v]++; } });
   let wrongSpot = 0; for (let i = 0; i < 6; i++) wrongSpot += Math.min(cc[i], gc[i]);
   if (exact === J.code.length) { J.esc = { t: 0 }; J.hist = []; toast('CLICK! The lock opened!'); return; }
-  J.hist.unshift({ g, exact, wrongSpot }); if (J.hist.length > 4) J.hist.pop();
+  if (jailFail()) return; J.hist.unshift({ g, exact, wrongSpot }); if (J.hist.length > 4) J.hist.pop();
 }
-window.addEventListener('keydown', e => { if (scene !== 'jail' || !S.jailOn || J.esc || e.ctrlKey || e.metaKey || e.altKey) return; if (JAIL_KEYS.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) jailKey(e.code); } }, true);
+window.addEventListener('keydown', e => { if (scene !== 'jail' || !S.jailOn || J.esc || e.ctrlKey || e.metaKey || e.altKey) return; if (JAIL_KEYS.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) jailKey(e.code); } else if (e.code === 'Digit5' || e.code === 'Numpad5') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { J.bend = Math.min(1, J.bend + 0.04); if (J.bend >= 1) { J.esc = { t: 0 }; J.buf = []; J.hist = []; toast('The bars are bent wide enough to squeeze through!'); } } } }, true);
 SC.jail = {
   arrows: [], edges: {}, portals: [], solids: [[50, 300, 210, 90], [700, 268, 60, 70]], inter: [],
   draw() {
@@ -1083,19 +1088,20 @@ SC.jail = {
     for (let y = 0; y < 270; y += 24) for (let x = (y / 24) % 2 ? 0 : -30; x < W; x += 60) { rect(x + 1, y + 1, 58, 22, '#4a4d5c'); }
     rect(0, 262, W, 12, '#1d1f26'); rect(0, 274, W, 326, '#6f717c'); for (let x = 0; x < W; x += 80) rect(x, 274, 2, 326, '#5a5c66');
     rect(370, 40, 220, 150, e && et > 1.6 ? '#fff6c8' : '#9fd0ff'); c.strokeStyle = '#222'; c.lineWidth = 6; c.strokeRect(370, 40, 220, 150);
-    const bend = e ? Math.min(1, et / 1.5) : 0; c.lineWidth = 8; for (let x = 405; x < 590; x += 38) { c.beginPath(); c.moveTo(x, 40); c.quadraticCurveTo(x + (x < 480 ? -1 : 1) * 46 * bend, 115, x, 190); c.stroke(); }
+    const bend = e ? Math.max(J.bend, Math.min(1, et / 1.5)) : J.bend; c.lineWidth = 8; for (let x = 405; x < 590; x += 38) { c.beginPath(); c.moveTo(x, 40); c.quadraticCurveTo(x + (x < 480 ? -1 : 1) * 46 * bend, 115, x, 190); c.stroke(); }
     c.lineWidth = 1; for (let x = 30; x < W; x += 48) rect(x, 230, 8, 44, '#1b1b1b'); rect(0, 226, W, 8, '#1b1b1b');
     rect(50, 300, 210, 90, '#8a6a45'); rect(56, 306, 198, 36, '#dfe9ff'); rect(56, 342, 198, 44, '#9a5a5a'); // bunk bed
     rect(700, 268, 60, 70, '#c9ccd6'); rect(708, 276, 44, 22, '#e8ebf2'); rect(716, 306, 28, 26, '#9aa0b0'); // toilet
     rr(380, 6, 200, 30, 8, '#000c', '#ffd23f'); txt('\uD83D\uDD12 JAIL', 480, 21, 20, '#ffd23f');
-    if (e) { c.restore(); if (Math.sin(et * 14) > 0) { c.fillStyle = '#ff000030'; c.fillRect(0, 0, W, H); } txt('ESCAPING FROM PRISON!', 480, 90, 30, '#fff'); if (et > 3.7) { c.fillStyle = 'rgba(255,255,255,' + Math.min(1, (et - 3.7) / 0.8) + ')'; c.fillRect(0, 0, W, H); } return; }
+    if (e) { c.restore(); if (Math.sin(et * 14) > 0) { c.fillStyle = '#ff000030'; c.fillRect(0, 0, W, H); } txt(J.guard ? 'THE GUARDS LET YOU OUT!' : 'ESCAPING FROM PRISON!', 480, 90, 30, '#fff'); if (et > 3.7) { c.fillStyle = 'rgba(255,255,255,' + Math.min(1, (et - 3.7) / 0.8) + ')'; c.fillRect(0, 0, W, H); } return; }
     // secret code panel
     rr(200, 446, 560, 148, 14, '#000d', '#ffd23f');
-    txt('Find the secret escape code! Press Z X C V B M', 480, 462, 15, '#ffd23f');
+    txt('Crack the secret code with Z X C V B M  \u00B7  or SPAM the 5 key to bend the bars!', 480, 462, 14, '#ffd23f');
     for (let i = 0; i < J.code.length; i++) { const x = 400 + (i - 1.5) * 44; rr(x - 18, 474, 36, 36, 8, '#222', '#fff'); if (J.buf[i] != null) txt(JAIL_LET[J.buf[i]], x, 492, 22, '#fff'); }
     const left = Math.max(0, J.t); rect(220, 516, 520, 8, '#333'); rect(220, 516, 520 * left / JAIL_ROUND, 8, left < 6 ? '#ff5d6c' : '#4be37a'); txt(Math.ceil(left) + ' seconds until the guards change the lock', 480, 535, 12, '#fff');
-    J.hist.slice(0, 2).forEach((h, i) => txt(h.g.map(v => JAIL_LET[v]).join(' ') + '  \u2192  ' + h.exact + ' in the right spot, ' + h.wrongSpot + ' right key wrong spot', 480, 553 + i * 15, 12, '#bfe9ff'));
-    txt(S.fineOwed > 0 ? 'Fine owed: ' + Math.ceil(S.fineOwed) + ' points (paying ' + (S.fineRate || JAIL_PAY) + ' every second). No earning money in jail!' : 'No earning money in jail!', 480, 584, 12, '#ffd2a8');
+    J.hist.slice(0, 1).forEach(h => txt(h.g.map(v => JAIL_LET[v]).join(' ') + '  \u2192  ' + h.exact + ' in the right spot, ' + h.wrongSpot + ' right key wrong spot', 480, 551, 12, '#bfe9ff'));
+    rect(220, 560, 520, 12, '#333'); rect(220, 560, 520 * J.bend, 12, '#ffb020'); txt('Bending the bars... ' + Math.round(J.bend * 100) + '%   \u00B7   attempts used ' + J.fails + ' / ' + JAIL_MAX_FAILS + ' (at 10 the guards let you out)', 480, 566, 11, '#fff');
+    txt(S.fineOwed > 0 ? 'Fine owed: ' + Math.ceil(S.fineOwed) + ' points (paying ' + (S.fineRate || JAIL_PAY) + ' every second). No earning money in jail!' : 'No earning money in jail!', 480, 586, 11, '#ffd2a8');
   }
 };
 setTimeout(() => { if (S.jailOn && scene !== 'jail') goto('jail', 480, 360); }, 400);
