@@ -546,7 +546,14 @@ const meLook = () => ({ dirty: { skin: !!(S.eq.skin && S.dirty[S.eq.skin]), hat:
 /* ---------------- World ---------------- */
 const P = { x: 480, y: 440, r: 16, t: 0, moving: false, look: 1, sit: false };
 let mapOpen = false, scene = 'hub', game = null, portalCd = 0, tNow = 0;
-function discover(name) { if (!MAP[name] || S.seen[name]) return; S.seen[name] = true; S.points += 25; save(); toast('New area discovered: ' + MAP[name].name + '! +25 points'); }
+const mapAreas = () => Object.keys(MAP).filter(k => k !== 'lab'); // the secret Testing Grounds do not count
+function mapBonusCheck() { // explore every area on the map once: +500 points
+  if (S.mapBonus || labBackup || !mapAreas().every(k => S.seen[k])) return false;
+  S.mapBonus = true; S.points += 500; save(); toast('You explored the WHOLE map! +500 points');
+  return true;
+}
+function discover(name) { if (!MAP[name] || S.seen[name]) return; S.seen[name] = true; S.points += 25; save(); toast('New area discovered: ' + MAP[name].name + '! +25 points'); mapBonusCheck(); }
+setInterval(mapBonusCheck, 3000); // also covers saves that had already explored everything
 let chests = [], shells = [];
 function spawnShells() { // fresh shells on every visit; the Rainbow Pearl Shell shows up on every 10th visit
   S.beachVisits++; save(); shells = []; const n = 4 + Math.floor(Math.random() * 4);
@@ -1955,7 +1962,7 @@ const mapKey = sc => MAP[sc] ? sc : /^neighborhood|^park$|^parking$|^casino$/.te
 function drawMap() {
   rect(0, 0, W, H, '#000b'); rr(40, 30, 880, 540, 18, '#e9d9ae', '#6b4a22');
   txt('WORLD MAP', 480, 62, 28, '#5a3a14');
-  const seenN = Object.keys(MAP).filter(k => S.seen[k]).length; txt('Explored ' + seenN + ' / ' + Object.keys(MAP).length, 480, 90, 15, '#7a5a2a');
+  const seenN = mapAreas().filter(k => S.seen[k]).length; txt('Explored ' + seenN + ' / ' + mapAreas().length + (S.mapBonus ? '  \u2714 +500 bonus earned' : '  (explore everything for +500 points!)'), 480, 90, 15, '#7a5a2a');
   const hub = MAP.hub; ctx.lineWidth = 8; ctx.lineCap = 'round';
   for (const key in MAP) { if (key === 'hub') continue; const n = MAP[key]; ctx.strokeStyle = S.seen[key] ? '#b58a4a' : '#b58a4a66'; ctx.setLineDash(S.seen[key] ? [] : [4, 14]); ctx.beginPath(); ctx.moveTo(hub.x, hub.y); ctx.lineTo(n.x, n.y); ctx.stroke(); }
   ctx.setLineDash([]);
