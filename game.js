@@ -33,6 +33,18 @@ const ITEMS = [
   { id: 'brush',   name: 'Paintbrush Skin',    kind: 'cos', slot: 'skin',    cost: 200, desc: 'Splashy and colorful.' },
   { id: 'limited', name: 'Limited Time Shirt', kind: 'cos', slot: 'shirt',   cost: 500, desc: 'Shiny gold. For sale for 10 seconds out of every 40!', limited: true },
 ];
+/* A big pile of random buffs: [id, name, price, kind, amount, what it does]. Kinds: afk = always, night/day = only then, sleep = while asleep, walk = while moving, idle = while standing still (all points per second); spd = % walk speed; win = % minigame rewards */
+const BUFF_KIND = { afk: n => '+' + n + ' points every second', night: n => '+' + n + ' points every second at night', day: n => '+' + n + ' points every second in the daytime', sleep: n => '+' + n + ' points every second while you are asleep', walk: n => '+' + n + ' points every second while you are walking', idle: n => '+' + n + ' points every second while you stand still', spd: n => '+' + n + '% walk speed', win: n => '+' + n + '% minigame rewards' };
+const BUFFS = [['spark', 'Tiny Spark', 80, 'afk', 1], ['pbat', 'Pocket Battery', 160, 'afk', 2], ['windup', 'Wind-Up Key', 260, 'afk', 3], ['glowst', 'Glow Stone', 420, 'afk', 5], ['hamwheel', 'Hamster Wheel', 700, 'afk', 8], ['litgen', 'Little Generator', 1100, 'afk', 12], ['pcrys', 'Power Crystal', 1800, 'afk', 20], ['starcore', 'Star Core', 3200, 'afk', 35], ['minisun', 'Mini Sun', 5500, 'afk', 60], ['bhbat', 'Black Hole Battery', 11000, 'afk', 120],
+  ['sprshoe', 'Spring Shoes', 90, 'spd', 10], ['cheetah', 'Cheetah Socks', 150, 'spd', 15], ['rklace', 'Rocket Laces', 200, 'spd', 20], ['windcape', 'Wind Cape', 320, 'spd', 25], ['jetheel', 'Jet Heels', 600, 'spd', 35],
+  ['clover', 'Clover Pin', 120, 'win', 10], ['rabbit', 'Rabbit Foot', 250, 'win', 20], ['wishcoin', 'Wishing Coin', 400, 'win', 35], ['starmed', 'Star Medal', 900, 'win', 60], ['luckcrown', 'Crown of Luck', 1800, 'win', 100],
+  ['moonlamp', 'Moon Lamp', 200, 'night', 4], ['owlfeath', 'Owl Feather', 400, 'night', 8], ['nightcape', 'Night Cloak', 900, 'night', 15], ['dreamcat', 'Dream Catcher', 2000, 'night', 30],
+  ['sunpin', 'Sun Hat Pin', 150, 'day', 3], ['daisy', 'Daisy Ring', 350, 'day', 6], ['sunbeam', 'Sunbeam Badge', 800, 'day', 12], ['solcrown', 'Solar Crown', 1800, 'day', 25],
+  ['cozysock', 'Cozy Socks', 200, 'sleep', 5], ['pillow', 'Pillow Charm', 450, 'sleep', 10], ['snore', 'Snore Amulet', 1000, 'sleep', 20],
+  ['stepc', 'Step Counter', 120, 'walk', 2], ['hikepin', 'Hiking Pin', 300, 'walk', 5], ['marathon', 'Marathon Medal', 800, 'walk', 12],
+  ['statue', 'Statue Stone', 130, 'idle', 3], ['zenpeb', 'Zen Pebble', 320, 'idle', 7], ['zenbell', 'Meditation Bell', 800, 'idle', 15]];
+BUFFS.forEach(b => ITEMS.push({ id: b[0], name: b[1], kind: 'boost', cost: b[2], desc: BUFF_KIND[b[3]](b[4]), fx: b[3], amt: b[4] }));
+const fxSum = k => { let t = 0; for (const i of ITEMS) if (i.fx === k && S.owned[i.id] && S.on[i.id]) t += i.amt; return t; };
 const item = id => ITEMS.find(i => i.id === id);
 const DYES = [['red', 'Red', '#e53935'], ['orange', 'Orange', '#ff8a1f'], ['yellow', 'Yellow', '#ffd23f'], ['green', 'Green', '#2ecc71'], ['blue', 'Blue', '#2f7bff'], ['purple', 'Purple', '#7b2fbf'], ['violet', 'Violet', '#a05cff'], ['pink', 'Pink', '#ff6b9d'], ['brown', 'Brown', '#8b5a2b'], ['black', 'Black', '#22222c']], DYE_COST = 5, CLEAN_COST = 10, AXE_COST = 100, PHONE_COST = 5000, SAPLING_COST = 20, HOUSE_COST = 50, MINE_COST = 40;
 const FOREST_TREES = [[100, 150], [220, 260], [330, 140], [620, 170], [760, 250], [860, 140], [150, 400], [400, 420], [600, 430], [800, 470], [300, 320], [700, 360]];
@@ -88,7 +100,7 @@ const customRate = () => S.custom.reduce((a, c) => a + (isOn(c.id) ? c.amt : 0),
 const fmtAmt = n => (+n).toLocaleString(undefined, { maximumFractionDigits: 1 });
 var tikUntil = 0; // FickFok: scrolling stimulates you (+30/sec on top of your other buffs, lasting 30s after you stop)
 const tikRate = () => Date.now() < tikUntil ? 30 : 0;
-const rate = () => (isOn('afk10') ? 10 : isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate() + tikRate();
+const rate = () => (isOn('afk10') ? 10 : isOn('afk3') ? 3 : 1) * (isOn('magnet') ? 2 : 1) + customRate() + tikRate() + fxSum('afk');
 // Limited Time Shirt: starts unavailable for 30s after you join, then for sale for 10s, then off again, and repeats (40s cycle)
 const JOINED = Date.now(), LIM_OFF = 30000, LIM_ON = 10000;
 function limitedPhase() { const p = (Date.now() - JOINED) % (LIM_OFF + LIM_ON); return p < LIM_OFF ? { on: false, secs: Math.ceil((LIM_OFF - p) / 1000) } : { on: true, secs: Math.ceil((LIM_OFF + LIM_ON - p) / 1000) }; }
@@ -99,7 +111,7 @@ function toast(msg) {
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
 }
 function pay(n, raw) { // reward points for minigames
-  n = Math.round(n * (!raw && isOn('lucky') ? 1.5 : 1) * (!raw && isOn('golden') ? 2 : 1));
+  n = Math.round(n * (!raw && isOn('lucky') ? 1.5 : 1) * (!raw && isOn('golden') ? 2 : 1) * (raw ? 1 : 1 + fxSum('win') / 100));
   if (n > 0) { S.points += n; save(); toast('+' + n + ' points'); }
   return n;
 }
@@ -1034,7 +1046,7 @@ function updateWorld(dt) {
   if (playTick(dt)) return;
   if (idadTick(dt)) return;
   if (fanOn && S.owned.fan && P.zz) S.points += 5 * dt;
-  if (S.owned.solar && !isNight) S.points += 2 * dt; if (bubOn && S.owned.bubbles) S.points += dt; if (droneOn && S.owned.drone) S.points += 3 * dt; if (isOn('mask') && P.zz) S.points += 3 * dt;
+  if (S.owned.solar && !isNight) S.points += 2 * dt; if (bubOn && S.owned.bubbles) S.points += dt; if (droneOn && S.owned.drone) S.points += 3 * dt; if (isOn('mask') && P.zz) S.points += 3 * dt; S.points += dt * (fxSum(isNight ? 'night' : 'day') + (P.zz ? fxSum('sleep') : 0) + (P.moving ? fxSum('walk') : fxSum('idle')));
   if (!modal) {
     let vx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let vy = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
@@ -1049,7 +1061,7 @@ function updateWorld(dt) {
     if (vx || vy) { P.sit = false; P.sleep = false; P.couch = false; }
     P.moving = !!(vx || vy) && !P.sit && !P.sleep;
     if (P.moving) {
-      const l = Math.hypot(vx, vy), sp = 175 * (isOn('boots') ? 1.4 : 1) * (isOn('turbo') ? 1.3 : 1) * (hoverOn && S.owned.hover ? 1.6 : 1) * (blazeOn() ? 1.6 : 1) * (drive ? 2.3 : 1);
+      const l = Math.hypot(vx, vy), sp = 175 * (isOn('boots') ? 1.4 : 1) * (isOn('turbo') ? 1.3 : 1) * (1 + fxSum('spd') / 100) * (hoverOn && S.owned.hover ? 1.6 : 1) * (blazeOn() ? 1.6 : 1) * (drive ? 2.3 : 1);
       if (vx) P.look = Math.sign(vx);
       const hit = (x, y) => sc.solids.some(s => { const cx = clamp(x, s[0], s[0] + s[2]), cy = clamp(y, s[1], s[1] + s[3]); return Math.hypot(x - cx, y - cy) < P.r * 0.8; });
       const stuck = hit(P.x, P.y); // if we ever start inside an obstacle, let us walk out
