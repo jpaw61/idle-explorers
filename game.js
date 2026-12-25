@@ -2048,6 +2048,7 @@ const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = t
 const PHRASES = ['Hi!', 'Hello!', 'Bye!', 'Thanks!', 'Good game!', 'Nice!', 'Wow!', 'Haha', 'Follow me!', 'Wait for me', 'Yes', 'No'];
 // Emotes: little pictures that pop up over your head (they come after the phrases, so their numbers start at 12)
 const EMOTES = ['\u2764\uFE0F', '\u26A1', '\uD83D\uDCA7', '\u274C', '\u2705', '\u2B50', '\uD83D\uDD25', '\uD83D\uDE02', '\uD83D\uDE2D', '\uD83D\uDE21', '\uD83D\uDE2E', '\uD83D\uDE0D', '\uD83D\uDE0E', '\uD83E\uDD14', '\uD83D\uDE34', '\uD83E\uDD73', '\uD83D\uDC4D', '\uD83D\uDC4E', '\uD83D\uDC4F', '\uD83D\uDE4F', '\uD83D\uDCAA', '\uD83D\uDC4B', '\uD83C\uDF89', '\uD83D\uDC80', '\uD83D\uDC7B', '\u2753', '\u2757', '\uD83D\uDCAF', '\uD83D\uDCA4', '\uD83C\uDFB5', '\u2600\uFE0F', '\uD83C\uDF08', '\uD83C\uDF40', '\uD83D\uDCB0', '\uD83C\uDF81', '\uD83D\uDC51', '\uD83D\uDC8E', '\uD83D\uDE80', '\uD83D\uDC31', '\uD83D\uDC36', '\uD83E\uDD84', '\uD83C\uDF1F', '\uD83D\uDCA5', '\u2728', '\uD83D\uDE05', '\uD83E\uDD29', '\uD83E\uDD7A', '\uD83D\uDE31', '\uD83E\uDD23', '\uD83D\uDE07', '\uD83D\uDE24', '\uD83E\uDD1D', '\uD83C\uDFC6', '\uD83D\uDEE1\uFE0F', '\u2694\uFE0F', '\uD83C\uDFC1', '\uD83D\uDC94', '\uD83D\uDCA9', '\uD83C\uDF55', '\uD83C\uDF69', '\uD83C\uDF0A'];
+const EMOTE_NAMES = ['Heart', 'Lightning bolt', 'Teardrop', 'Red X', 'Green check', 'Star', 'Fire', 'Laughing', 'Crying', 'Angry', 'Surprised', 'Heart eyes', 'Cool', 'Thinking', 'Sleepy', 'Party face', 'Thumbs up', 'Thumbs down', 'Clapping', 'Please', 'Strong arm', 'Wave', 'Party popper', 'Skull', 'Ghost', 'Question mark', 'Exclamation mark', 'One hundred', 'Zzz', 'Music note', 'Sunshine', 'Rainbow', 'Lucky clover', 'Money bag', 'Gift', 'Crown', 'Diamond', 'Rocket', 'Cat', 'Dog', 'Unicorn', 'Glowing star', 'Boom', 'Sparkles', 'Nervous laugh', 'Starstruck', 'Pleading', 'Scared', 'Rolling laughing', 'Angel', 'Determined', 'Handshake', 'Trophy', 'Shield', 'Swords', 'Finish flag', 'Broken heart', 'Poop', 'Pizza', 'Donut', 'Ocean wave'];
 const SAYS = PHRASES.concat(EMOTES);
 const me = { say: 0, sid: 0, text: '', t: 0 };
 // Secret codes (press quick chat buttons in a row): Wait for me x4 gives infinite points for testing (and turns it off again), Wait for me, Haha, Good game!, Hello! also puts your points back.
@@ -2484,12 +2485,14 @@ function botUpdate(dt) {
   }
 }
 const qc = $('#quickchat'); let qcTab = 'chat';
+const hintSet = t => { const h = document.getElementById('emHint'); if (h) h.textContent = t; };
 function qcRender() {
   qc.innerHTML = ''; qc.className = 'qc' + (qcTab === 'emote' ? ' qe' : '');
   const bar = document.createElement('div'); bar.style.cssText = 'grid-column:1/-1;display:flex;gap:6px';
   [['chat', 'Phrases'], ['emote', 'Emotes']].forEach(([k, label]) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'flex:1;' + (qcTab === k ? 'outline:2px solid #ffd23f' : 'opacity:.75'); b.addEventListener('click', () => { qcTab = k; qcRender(); }); bar.appendChild(b); });
   qc.appendChild(bar);
-  (qcTab === 'chat' ? PHRASES : EMOTES).forEach((t, n) => { const i = qcTab === 'chat' ? n : PHRASES.length + n; const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', () => { sayPhrase(i); document.querySelector('canvas').focus(); }); qc.appendChild(b); });
+  if (qcTab === 'emote') { const hint = document.createElement('div'); hint.id = 'emHint'; hint.style.cssText = 'grid-column:1/-1;text-align:center;font-weight:800;min-height:20px;color:#ffd23f'; hint.textContent = 'Hover over an emote to see its name'; qc.appendChild(hint); }
+  (qcTab === 'chat' ? PHRASES : EMOTES).forEach((t, n) => { const i = qcTab === 'chat' ? n : PHRASES.length + n; const b = document.createElement('button'); b.textContent = t; if (qcTab === 'emote') { b.title = EMOTE_NAMES[n]; b.setAttribute('aria-label', EMOTE_NAMES[n]); b.addEventListener('mouseenter', () => { hintSet(EMOTE_NAMES[n]); }); b.addEventListener('focus', () => { hintSet(EMOTE_NAMES[n]); }); } b.addEventListener('click', () => { sayPhrase(i); document.querySelector('canvas').focus(); }); qc.appendChild(b); });
 }
 qcRender();
 $('#botBtn').addEventListener('click', () => { spawnBot(); const c = $('#canvas') || document.querySelector('canvas'); c && c.focus(); });
