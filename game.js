@@ -349,6 +349,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyO' && !e.repeat && !game && !modal && !mapOpen) { if (S.owned.phone) phoneOpen(); else toast('Buy the Phone in the shop (Items) to shop online'); return; }
   if (e.code === 'KeyB' && !e.repeat && !game && !modal && !mapOpen) { toggleSleep(); return; }
   if (e.code === 'KeyX' && !e.repeat && !game && !modal && !mapOpen) { if (placing) cancelPlace(); else if (visiting) toast('Only the owner can move the furniture'); else if (scene === 'house' || scene === 'house2') openModal('place', false); else toast('Press X inside your house to place furniture'); return; }
+  if (e.code === 'Backquote' && !e.repeat && !game && !modal && !mapOpen) { if (superVision()) svOpen(); else toast('Wear the Electric Blue color for super vision (Wardrobe > Colors)'); return; }
   if (e.code === 'KeyK' && !e.repeat && !game && !modal && !mapOpen) { if (tpAllowed()) openTeleport(); else if (S.owned['col_#ff2bd6']) toast('Wear the Neon Pink color to teleport (Wardrobe > Colors)'); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   tap[e.code] = true;
@@ -1339,7 +1340,7 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { if (typeof phoneEl !== 'undefined') { phoneEl.style.display = 'none'; clearInterval(tikTimer); clearInterval(totiTimer); } window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+function martHide() { if (typeof svEl !== 'undefined') svEl.style.display = 'none'; if (typeof phoneEl !== 'undefined') { phoneEl.style.display = 'none'; clearInterval(tikTimer); clearInterval(totiTimer); } window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out) return; if (S.owned[i.id] || gadgetHeld(i.id)) { toast('You already have the ' + i.name + (S.owned[i.id] ? '' : ' (it is in a chest)')); return; } if (S.points < p) { toast('Not enough points'); return; } if (i.kind === 'gadget') { if (!addItem(i.id)) { toast(S.owned.backpack ? 'Your backpack is full! Put something in a chest first' : 'You need a Backpack to carry gadgets (shop > Items)'); return; } } else S.owned[i.id] = true; S.points -= p; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
@@ -1870,6 +1871,27 @@ function doScroll(dir) { const t = scrollTarget(); if (t) t.scrollTop += dir * 1
 setInterval(() => { scrollBtns.style.display = scrollTarget() ? 'flex' : 'none'; }, 300);
 scrollBtns.addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b) doScroll(b.dataset.sc === 'up' ? -1 : 1); });
 window.addEventListener('keydown', e => { if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && modal && !game && scrollTarget()) { e.preventDefault(); doScroll(e.code === 'ArrowUp' ? -1 : 1); } }, true);
+
+/* ---------------- Super vision: look at ANY place (the ` key, or the Look button) ---------------- */
+const SV_LIST = [['Plaza', 'hub'], ['Shop entrance', 'hub', 'Shop'], ['Forest', 'forest'], ['Beach', 'beach'], ['Arcade', 'arcade'], ['Stadium', 'stadium'], ['Neighborhood', 'neighborhood'], ['East houses', 'neighborhood2'], ['Far East houses', 'neighborhood3'], ['Park', 'park'], ['Fiexa & parking', 'parking'], ['Casino', 'casino']];
+const svEl = document.createElement('div');
+svEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(380px,94vw);max-height:86vh;overflow:auto;background:#06223af5;border:3px solid #00b3ff;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+document.body.appendChild(svEl);
+function svOpen() {
+  svEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:19px;flex:1">\u25C9 Super Vision: look where?</b><button data-svx="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div>'
+    + SV_LIST.map((x, i) => '<button data-sv="' + i + '" style="display:block;width:100%;margin:6px 0;padding:10px;border-radius:10px;border:0;background:#00b3ff;color:#022;font:800 15px sans-serif;cursor:pointer">' + x[0] + '</button>').join('');
+  svEl.style.display = 'block'; modal = 'sv'; keys = {};
+}
+svEl.addEventListener('click', e => {
+  if (e.target.closest('[data-svx]')) { closeModal(); return; }
+  const b = e.target.closest('[data-sv]'); if (!b) return; const x = SV_LIST[+b.dataset.sv]; closeModal(); openPeek('Backquote', x[1], x[2] || x[0]);
+});
+const svBtn = document.createElement('button');
+svBtn.textContent = '\uD83D\uDC41 Look'; svBtn.title = 'Super vision: look at any place (`)';
+svBtn.style.cssText = 'position:fixed;left:12px;top:64px;z-index:30;padding:8px 12px;border-radius:12px;border:2px solid #00b3ff;background:#06223aee;color:#7fd6ff;font:800 14px sans-serif;cursor:pointer;display:none';
+svBtn.addEventListener('click', () => { if (!game && !modal && !mapOpen && !paused && superVision()) svOpen(); });
+document.body.appendChild(svBtn);
+setInterval(() => { svBtn.style.display = superVision() && !game && !modal && !mapOpen && !peek ? 'block' : 'none'; }, 300);
 
 /* ---------------- Full inventory window (Space or Tab once you own the Backpack) ---------------- */
 const invEl = document.createElement('div');
@@ -2407,7 +2429,7 @@ function spawnBot() {
   for (const k in EQV) if (k !== 'color' && Math.random() < 0.5) eq[k] = pickRand(EQV[k]);
   bots.push({ good: Math.random() < 0.5, name: pickRand(free.length ? free : BOT_NAMES), scene, x, y, tx: x, ty: y, wait: Math.random() * 2, look: 1, moving: 0, t: Math.random() * 9, eq });
 }
-const SCENE_NAMES = { casino: 'Casino', parking: 'Parking lot', park: 'Park', neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
+const SCENE_NAMES = { neighborhood2: 'East houses', neighborhood3: 'Far East houses', casino: 'Casino', parking: 'Parking lot', park: 'Park', neighborhood: 'Neighborhood', hub: 'Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade', stadium: 'Stadium' };
 const BOT_EXITS = { // where a bot walks to leave an area, and where it shows up on the other side
   hub: [{ to: 'forest', x: 185, y: 566, sx: 480, sy: 70 }, { to: 'beach', x: 775, y: 566, sx: 480, sy: 70 }, { to: 'arcade', x: 950, y: 286, sx: 45, sy: 286 }, { to: 'stadium', x: 10, y: 286, sx: 915, sy: 286 }],
   forest: [{ to: 'hub', x: 480, y: 12, sx: 185, sy: 525 }], beach: [{ to: 'hub', x: 480, y: 12, sx: 775, sy: 525 }],
@@ -2483,15 +2505,15 @@ function drawBotScreen(dt) {
   } finally { ctx = mainCtx; }
 }
 /* ---- Neon Pink power: press K, scroll the whole world, click to teleport ---- */
-const TP_POS = { stadium: [0, 0], hub: [1, 0], arcade: [2, 0], forest: [0, 1], beach: [2, 1] }, TP_GAP = 30, TP_S = 0.6;
-const TP_WW = 3 * W + 2 * TP_GAP, TP_WH = 2 * H + TP_GAP, TP_VW = W / TP_S, TP_VH = H / TP_S;
+const TP_POS = { stadium: [0, 0], hub: [1, 0], arcade: [2, 0], forest: [0, 1], beach: [2, 1], neighborhood: [0, 2], neighborhood2: [1, 2], neighborhood3: [2, 2], park: [0, 3], parking: [1, 3], casino: [2, 3] }, TP_GAP = 30, TP_S = 0.6;
+const TP_WW = 3 * W + 2 * TP_GAP, TP_WH = 4 * H + 3 * TP_GAP, TP_VW = W / TP_S, TP_VH = H / TP_S;
 const tpc = $('#tpc'), tpx = tpc.getContext('2d'); let tpOpen = false, tpImgs = null, tpCam = { x: 0, y: 0 }, tpMouse = null, tpDrag = null;
 const tpAllowed = () => rainbowOn() || triOn() || (S.color === '#ff2bd6' && !!S.owned['col_#ff2bd6']);
 const tpTile = n => [TP_POS[n][0] * (W + TP_GAP), TP_POS[n][1] * (H + TP_GAP)];
 function openTeleport() {
   tpImgs = {};
-  for (const n in TP_POS) { const o = document.createElement('canvas'); o.width = W; o.height = H; ctx = o.getContext('2d'); try { SC[n].draw(); } finally { ctx = mainCtx; } tpImgs[n] = o; }
-  const [tx, ty] = tpTile(scene); tpCam.x = clamp(tx + P.x - TP_VW / 2, 0, TP_WW - TP_VW); tpCam.y = clamp(ty + P.y - TP_VH / 2, 0, TP_WH - TP_VH);
+  for (const n in TP_POS) { const o = document.createElement('canvas'); o.width = W; o.height = H; ctx = o.getContext('2d'); const s0 = scene; scene = n; try { SC[n].draw(); } finally { scene = s0; ctx = mainCtx; } tpImgs[n] = o; }
+  const known = !!TP_POS[scene], [tx, ty] = tpTile(known ? scene : 'hub'), px = known ? P.x : W / 2, py = known ? P.y : H / 2; tpCam.x = clamp(tx + px - TP_VW / 2, 0, TP_WW - TP_VW); tpCam.y = clamp(ty + py - TP_VH / 2, 0, TP_WH - TP_VH);
   keys = {}; tpOpen = true; $('#tp').classList.add('open');
 }
 function closeTeleport() { tpOpen = false; $('#tp').classList.remove('open'); keys = {}; cv.focus(); }
@@ -2514,7 +2536,7 @@ function tpTeleport(mx, my) {
     if (x >= 0 && x <= W && y >= 0 && y <= H) {
       const cx = clamp(x, P.r, W - P.r), cy = clamp(y, P.r, H - P.r);
       if ((SC[n].solids || []).some(sd => Math.hypot(cx - clamp(cx, sd[0], sd[0] + sd[2]), cy - clamp(cy, sd[1], sd[1] + sd[3])) < P.r * 0.8)) { toast('Can\u2019t teleport there \u2014 something is in the way'); return; }
-      closeTeleport(); goto(n, cx, cy); toast('Teleported to the ' + SCENE_NAMES[n] + '!'); return;
+      closeTeleport(); if (scene === 'lab' && typeof leaveLab === 'function') leaveLab(); visiting = null; goto(n, cx, cy); toast('Teleported to the ' + SCENE_NAMES[n] + '!'); return;
     } }
 }
 const tpPos = e => { const r = tpc.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
@@ -2674,19 +2696,20 @@ function gfxPost() {
 /* super vision: H forest, G beach, R stadium, T shop, Y arcade */
 const PEEK = { KeyH: ['forest', 'Forest'], KeyG: ['beach', 'Beach'], KeyR: ['stadium', 'Stadium'], KeyT: ['hub', 'Shop'], KeyY: ['arcade', 'Arcade'] };
 const pkc = $('#pkc'), pkx = pkc.getContext('2d'), pkoff = document.createElement('canvas'); pkoff.width = W; pkoff.height = H; let peek = null;
-function openPeek(code) { peek = { code, sc: PEEK[code][0], label: PEEK[code][1] }; $('#peek').classList.add('open'); keys = {}; }
+function openPeek(code, sc, label) { peek = { code, sc: sc || PEEK[code][0], label: label || PEEK[code][1] }; $('#peek').classList.add('open'); keys = {}; }
 function closePeek() { peek = null; $('#peek').classList.remove('open'); cv.focus(); }
 $('#pkClose').addEventListener('click', closePeek);
 function peekUpdate() {
   if (!peek) return; if (!superVision()) return closePeek();
   const n = peek.sc, shop = peek.label === 'Shop'; ctx = pkoff.getContext('2d');
+  const s0 = scene; scene = n;
   try {
     SC[n].draw();
     const here = bots.filter(b => b.scene === n && (!shop || b.y < 230)), ents = here.map(b => ({ y: b.y, f: () => { drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look }); shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2); } }));
-    if (n === scene && (!shop || P.y < 230)) ents.push({ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); shadowTxt(S.name || 'You', P.x, P.y - 42, 13, '#ffd23f'); } });
+    if (n === s0 && (!shop || P.y < 230)) ents.push({ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); shadowTxt(S.name || 'You', P.x, P.y - 42, 13, '#ffd23f'); } });
     ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
-    peek.who = here.map(b => b.name).concat(n === scene && (!shop || P.y < 230) ? ['You'] : []);
-  } finally { ctx = mainCtx; }
+    peek.who = here.map(b => b.name).concat(n === s0 && (!shop || P.y < 230) ? ['You'] : []);
+  } finally { scene = s0; ctx = mainCtx; }
   if (shop) pkx.drawImage(pkoff, 240, 0, 480, 300, 0, 0, W, H); else pkx.drawImage(pkoff, 0, 0);
   pkx.fillStyle = '#000c'; pkx.fillRect(14, 12, 640, 34); pkx.font = 'bold 15px "Trebuchet MS", sans-serif'; pkx.textAlign = 'left'; pkx.textBaseline = 'middle'; pkx.fillStyle = '#00b3ff'; pkx.fillText('\u25C9 SUPER VISION  ' + peek.label + (shop ? ' entrance' : '') + (peek.who.length ? '  \u00B7  here: ' + peek.who.join(', ') : '  \u00B7  nobody here right now'), 26, 29);
 }
