@@ -1829,6 +1829,7 @@ function phoneHome() {
     + '<button data-ph="shop" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:#ffd24a">\uD83D\uDECD\uFE0F Shop online</button>'
     + '<button data-ph="tok" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:linear-gradient(90deg,#25f4ee,#fe2c55)">\uD83C\uDFB5 FickFok</button>'
     + '<button data-ph="toti" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:linear-gradient(90deg,#7a5cff,#2ecc71)">\uD83C\uDFA7 Totitiy</button>'
+    + '<button data-ph="tapple" style="display:block;width:100%;padding:12px;margin:8px 0;border-radius:14px;border:0;font:700 16px sans-serif;cursor:pointer;background:linear-gradient(90deg,#ff5f6d,#ffc371)">\uD83C\uDF4E Tapple Fusic</button>'
     + '<button data-ph="close" style="padding:8px 16px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer;margin-top:6px">Close</button>';
 }
 function tikCard() {
@@ -1843,22 +1844,25 @@ function tikStat() { const el = phoneEl.querySelector('#tikStat'); if (el) el.in
 function tikStart() { phoneEl.dataset.v = 'tok'; tikN = Math.floor(Math.random() * 50); tikUntil = Date.now() + 30000; tikCard(); clearInterval(tikTimer); tikTimer = setInterval(() => { tikUntil = Date.now() + 30000; tikStat(); }, 500); }
 
 function totiNow() { const el = phoneEl.querySelector('#totiNow'); if (!el) return; const t = MUSIC.tune; el.innerHTML = (MUSIC.on ? '\u25B6 ' : '\u23F8 ') + '<b>' + t.title + '</b><br><small>' + t.artist + ' \u00B7 ' + t.style + '</small>'; const pb = phoneEl.querySelector('[data-ph="tpp"]'); if (pb) pb.textContent = MUSIC.on ? '\u23F8' : '\u25B6'; phoneEl.querySelectorAll('[data-tsel]').forEach(b => { b.style.background = +b.dataset.tsel === MUSIC.idx ? '#2b6b45' : '#1a1830'; }); }
-function totiOpen() {
+let totiKind = 'toti';
+function totiOpen(kind) {
+  if (kind) { totiKind = kind; totiStyle = 'All'; } const bad = totiKind === 'tapple', LIST = MUSIC.list.map((t, i) => [t, i]).filter(x => !!x[0].bad === bad);
   phoneEl.dataset.v = 'toti'; clearInterval(tikTimer);
-  const styles = ['All'].concat([...new Set(MUSIC.list.map(t => t.style))]);
-  phoneEl.innerHTML = '<div style="display:flex;align-items:center"><b style="flex:1;text-align:left;font-size:17px">\uD83C\uDFA7 Totitiy</b><button data-ph="back" style="padding:5px 10px;border-radius:9px;border:0;font:700 13px sans-serif;cursor:pointer">Back</button></div>'
+  const styles = ['All'].concat([...new Set(LIST.map(x => x[0].style))]);
+  phoneEl.innerHTML = '<div style="display:flex;align-items:center"><b style="flex:1;text-align:left;font-size:17px">' + (bad ? '\uD83C\uDF4E Tapple Fusic' : '\uD83C\uDFA7 Totitiy') + '</b><button data-ph="back" style="padding:5px 10px;border-radius:9px;border:0;font:700 13px sans-serif;cursor:pointer">Back</button></div>'
     + '<div id="totiNow" style="margin:8px 0;min-height:38px"></div>'
     + '<div style="display:flex;gap:6px;justify-content:center;margin-bottom:6px"><button data-ph="tprev" style="padding:6px 12px;border-radius:9px;border:0;font:700 16px sans-serif;cursor:pointer">\u23EE</button><button data-ph="tpp" style="padding:6px 16px;border-radius:9px;border:0;font:700 16px sans-serif;cursor:pointer;background:#2ecc71"></button><button data-ph="tnext" style="padding:6px 12px;border-radius:9px;border:0;font:700 16px sans-serif;cursor:pointer">\u23ED</button><button data-ph="tshuf" style="padding:6px 12px;border-radius:9px;border:0;font:700 16px sans-serif;cursor:pointer">\uD83D\uDD00</button></div>'
     + '<select data-ph="tstyle" style="width:100%;padding:5px;border-radius:8px;margin-bottom:6px">' + styles.map(x => '<option' + (x === totiStyle ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
-    + '<div style="max-height:190px;overflow:auto;text-align:left">' + MUSIC.list.map((t, i) => (totiStyle === 'All' || t.style === totiStyle) ? '<button data-tsel="' + i + '" style="display:block;width:100%;text-align:left;padding:5px 8px;margin:2px 0;border-radius:8px;border:0;background:#1a1830;color:#fff;font:600 12px sans-serif;cursor:pointer">' + (i + 1) + '. ' + t.title + '<br><small style="opacity:.7">' + t.artist + ' \u00B7 ' + t.style + '</small></button>' : '').join('') + '</div>'
-    + '<small style="opacity:.6">' + MUSIC.list.length + ' made-up songs. The music keeps playing when you close the phone.</small>';
+    + '<div style="max-height:190px;overflow:auto;text-align:left">' + LIST.map(([t, i], n) => (totiStyle === 'All' || t.style === totiStyle) ? '<button data-tsel="' + i + '" style="display:block;width:100%;text-align:left;padding:5px 8px;margin:2px 0;border-radius:8px;border:0;background:#1a1830;color:#fff;font:600 12px sans-serif;cursor:pointer">' + (n + 1) + '. ' + t.title + '<br><small style="opacity:.7">' + t.artist + ' \u00B7 ' + t.style + '</small></button>' : '').join('') + '</div>'
+    + '<small style="opacity:.6">' + LIST.length + (bad ? ' songs. Warning: they are very bad on purpose.' : ' made-up songs.') + ' The music keeps playing when you close the phone.</small>';
   totiNow(); clearInterval(totiTimer); totiTimer = setInterval(totiNow, 400);
 }
+function totiStep(d) { const bad = totiKind === 'tapple', n = MUSIC.list.length; let i = MUSIC.idx; for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!!MUSIC.list[i].bad === bad) return i; } return MUSIC.idx; }
 function totiPlay(i) { totiUsed = true; if (i == null) { MUSIC.toggle(); } else MUSIC.select(i); totiNow(); }
 phoneEl.addEventListener('click', e => {
   const t = e.target.closest('[data-tsel]'); if (t) { totiPlay(+t.dataset.tsel); return; } const b = e.target.closest('[data-ph]'); if (!b || b.tagName === 'SELECT') return; const a = b.dataset.ph;
-  if (a === 'close') closeModal(); else if (a === 'shop') { closeModal(); openModal('buy', true); } else if (a === 'tok') tikStart(); else if (a === 'toti') totiOpen();
-  else if (a === 'tpp') totiPlay(); else if (a === 'tnext') totiPlay(MUSIC.idx + 1); else if (a === 'tprev') totiPlay(MUSIC.idx - 1); else if (a === 'tshuf') totiPlay(Math.floor(Math.random() * MUSIC.list.length));
+  if (a === 'close') closeModal(); else if (a === 'shop') { closeModal(); openModal('buy', true); } else if (a === 'tok') tikStart(); else if (a === 'toti') totiOpen('toti'); else if (a === 'tapple') totiOpen('tapple');
+  else if (a === 'tpp') totiPlay(); else if (a === 'tnext') totiPlay(totiStep(1)); else if (a === 'tprev') totiPlay(totiStep(-1)); else if (a === 'tshuf') { const L = MUSIC.list.map((t, i) => i).filter(i => !!MUSIC.list[i].bad === (totiKind === 'tapple')); totiPlay(L[Math.floor(Math.random() * L.length)]); }
   else if (a === 'back') phoneHome(); else if (a === 'next') { tikN++; tikCard(); tikUntil = Date.now() + 30000; }
 });
 phoneEl.addEventListener('change', e => { const b = e.target.closest('[data-ph="tstyle"]'); if (b) { totiStyle = b.value; totiOpen(); } });
@@ -2613,6 +2617,23 @@ const MUSIC = (() => {
       { wave: 'square', vol: 0.22, len: 0.9, lp: 900, pat: bars('C2 . C2 . C2 . C2 . C2 . C2 . C2 . C2 .', 'A1 . A1 . A1 . A1 . A1 . A1 . A1 . A1 .', 'D2 . D2 . D2 . D2 . D2 . D2 . D2 . D2 .', 'G1 . G1 . G1 . G1 . G1 . G1 . G1 . G1 .') }],
       drums: { k: [0, 4, 8, 12], s: [4, 12], h: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], hv: 0.25 } }
   ];
+  /* Tapple Fusic: 40 terrible songs, on purpose */
+  (function composeBad() {
+    let seed = 666; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const pick = a => a[Math.floor(rnd() * a.length)], ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    const A = ['Buffering', 'Laggy', 'Glitchy', 'Off-Key', 'Skipping', 'Crunchy', 'Dial-Up', 'Broken', 'Scratched', 'Frozen', 'Static', 'Error 404', 'Low Battery', 'Out of Tune', 'Rusty', 'Wobbly', 'Soggy', 'Corrupted', 'Loading', 'Lost Signal'];
+    const B = ['Lullaby', 'Disco', 'Blues', 'Symphony', 'Banger', 'Anthem', 'Waltz', 'Jam', 'Remix', 'Ballad', 'Polka', 'Beat', 'Song', 'Opera', 'Funk', 'Rap', 'Concerto', 'Jingle', 'Ringtone', 'Lofi'];
+    const ART = ['DJ Buffering', 'The Skipping CDs', 'Lil Lag', 'MC Glitch', 'Tapple Orchestra', 'The Dropped Frames', 'Captain Crash', 'Wi-Fi Wanda', 'Sir Static', 'The Dead Pixels', 'Pat & the Packets', 'Buffer Bob'];
+    const used = new Set(TUNES.map(t => t.title));
+    for (let k = 0; k < 40; k++) {
+      let title; do { title = pick(A) + ' ' + pick(B); } while (used.has(title)); used.add(title);
+      const key = ri(0, 11), mk = (len, lo, hi, dens) => Array.from({ length: len }, () => rnd() < dens ? [ri(lo, hi) + key] : null);
+      TUNES.push({ title, artist: pick(ART), style: pick(['Laggy', 'Glitchy', 'Off-key', 'Buffering', 'Crunchy']), bad: true, bpm: ri(70, 190), tracks: [
+        { wave: pick(['square', 'sawtooth']), vol: 0.2, len: 1.5, lp: 0, pat: mk(64, 24, 48, 0.55) },
+        { wave: pick(['sawtooth', 'square', 'triangle']), vol: 0.13, len: pick([0.6, 1.2, 3]), pat: mk(64, 60, 90, 0.6) },
+        { wave: 'square', vol: 0.06, len: 2, pat: mk(64, 70, 100, 0.25) }], drums: { k: [0, ri(1, 7), 8 + ri(0, 4)], s: [ri(3, 6), 12], h: rnd() < 0.5 ? [1, 2, 5, 7, 9, 10, 13, 14, 15] : [], hv: 0.5, noisy: true } });
+    }
+  })();
   /* Totitiy: 48 more made-up songs, written by a little seeded composer (same songs every time) */
   (function composeMore() {
     let seed = 20240607;
@@ -2666,6 +2687,7 @@ const MUSIC = (() => {
         { wave: pick(st.mw), vol: 0.14, len: st.n === 'Chiptune' ? 0.9 : 2, lp: st.n === 'Chiptune' ? 0 : 3200, pat: mel }], drums: st.dr });
     }
   })();
+  let stutter = 0, stutterAt = 0;
   let ac = null, master = null, noise = null, on = false, idx = 0, step = 0, nextT = 0, timer = null, onchange = () => {};
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   function init() {
@@ -2673,8 +2695,8 @@ const MUSIC = (() => {
     const comp = ac.createDynamicsCompressor(); master = ac.createGain(); master.gain.value = 0.55; master.connect(comp); comp.connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  function note(t, m, dur, T) {
-    const o = ac.createOscillator(), g = ac.createGain(); o.type = T.wave; o.frequency.value = hz(m);
+  function note(t, m, dur, T, cents) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = T.wave; o.frequency.value = hz(m); if (cents) o.detune.value = cents;
     const att = T.att || 0.005; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(T.vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(att + 0.03, dur));
     let out = o; if (T.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = T.lp; o.connect(f); out = f; }
     out.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
@@ -2687,12 +2709,14 @@ const MUSIC = (() => {
     s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + 0.2);
   }
   function schedule() {
-    const T = TUNES[idx], sd = 60 / T.bpm / 4;
+    const T = TUNES[idx], sd = 60 / T.bpm / 4, bad = !!T.bad;
     while (nextT < ac.currentTime + 0.2) {
-      for (const tr of T.tracks) { const p = tr.pat[step % tr.pat.length]; if (p) for (const m of p) note(nextT, m, sd * tr.len, tr); }
+      let ps = step, wob = 1; // Tapple Fusic songs are LAGGY and GLITCHY: they stutter, drop notes, play wrong notes and speed up and slow down
+      if (bad) { if (stutter > 0) { ps = stutterAt; stutter--; } else if (Math.random() < 0.08) { stutter = 2 + Math.floor(Math.random() * 6); stutterAt = step; } wob = Math.random() < 0.12 ? 1 + Math.random() * 1.5 : 1 + (Math.random() - 0.5) * 0.3; if (Math.random() < 0.05) drum(nextT, Math.random() < 0.5 ? 's' : 'h', 0.7, { soft: false }); }
+      for (const tr of T.tracks) { const p = tr.pat[ps % tr.pat.length]; if (p) { if (bad && Math.random() < 0.12) continue; for (const m of p) note(nextT, bad && Math.random() < 0.14 ? m + Math.floor(Math.random() * 11) - 5 : m, sd * tr.len, tr, bad ? (Math.random() < 0.3 ? Math.floor(Math.random() * 120) - 60 : Math.floor(Math.random() * 40) - 20) : 0); } }
       const D = T.drums, st = step % 16, k = D.noisy ? 0.5 : 0.8;
       if (D.k && D.k.includes(st)) drum(nextT, 'k', k, D); if (D.s && D.s.includes(st)) drum(nextT, 's', D.soft ? 0.18 : 0.28, D); if (D.h && D.h.includes(st)) drum(nextT, 'h', D.hv || 0.3, D);
-      step++; nextT += sd;
+      step++; nextT += sd * wob;
     }
   }
   const stopTimer = () => { if (timer) { clearInterval(timer); timer = null; } };
@@ -2703,7 +2727,7 @@ const MUSIC = (() => {
     play() { init(); ac.resume(); if (on) return; on = true; step = 0; nextT = ac.currentTime + 0.08; timer = setInterval(schedule, 50); onchange(); },
     pause() { if (!on) return; on = false; stopTimer(); onchange(); },
     toggle() { on ? api.pause() : api.play(); },
-    next() { idx = (idx + 1) % TUNES.length; step = 0; if (ac) nextT = ac.currentTime + 0.08; if (!on) api.play(); else onchange(); },
+    next() { do { idx = (idx + 1) % TUNES.length; } while (TUNES[idx].bad); step = 0; if (ac) nextT = ac.currentTime + 0.08; if (!on) api.play(); else onchange(); },
     stop() { api.pause(); }
   };
   return api;
