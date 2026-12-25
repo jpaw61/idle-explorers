@@ -813,7 +813,6 @@ const SC = {
       { x: 98, y: 246, label: () => S.seen.stadium ? '← Stadium' : '← ???', act: () => goto('stadium', 915, 286) },
       { x: 185, y: 556, label: () => S.seen.forest ? '↓ Forest' : '↓ ???', act: () => goto('forest', 480, 70) },
       { x: 775, y: 556, label: () => S.seen.beach ? '↓ Beach' : '↓ ???', act: () => goto('beach', 480, 70) },
-      { x: 480, y: 590, label: () => '↓ Testing Grounds', act: () => enterLab() },
     ],
     solids: [[382, 300, 196, 60], [400, 268, 160, 124], [425, 248, 110, 164], [450, 234, 60, 192], [265, 435, 40, 40], [655, 435, 40, 40], [365, 195, 40, 40], [555, 195, 40, 40], [40, 70, 36, 40], [900, 70, 36, 40], [40, 470, 36, 40], [900, 470, 36, 40]].slice(0, 5).concat([[8, 388, 120, 84]], HUB_TREES.map(t => [t[0] - 8, t[1] + 6, 16, 26]), HUB_LAMPS.map(l => [l[0] - 6, l[1] - 5, 12, 8])),
     portals: [{ x: 440, y: 578, w: 80, h: 22, lab: true }, { x: 36, y: 500, w: 64, h: 50, fly: 'neighborhood' }, { x: 130, y: 575, w: 110, h: 25, to: 'forest', sx: 480, sy: 70 }, { x: 720, y: 575, w: 110, h: 25, to: 'beach', sx: 480, sy: 70 }],
@@ -834,10 +833,10 @@ const SC = {
     draw() {
       rect(0, 0, W, H, '#5bb450'); HUB_FLOWERS.forEach(f => flowers(f[0], f[1]));
       ctx.fillStyle = '#d8c08a';
-      [[450, 0, 60, 250], [450, 400, 60, 200], [0, 268, 320, 36], [640, 268, 320, 36], [140, 470, 200, 40], [140, 470, 80, 130], [620, 470, 200, 40], [740, 470, 80, 130]].forEach(p => ctx.fillRect(...p));
+      [[450, 0, 60, 250], [0, 268, 320, 36], [640, 268, 320, 36], [140, 470, 200, 40], [140, 470, 80, 130], [620, 470, 200, 40], [740, 470, 80, 130]].forEach(p => ctx.fillRect(...p));
       ctx.fillStyle = '#bfc3cc'; ctx.beginPath(); ctx.arc(480, 330, 170, 0, 7); ctx.fill();
       ctx.strokeStyle = '#9a9eaa'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(480, 330, 170, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(480, 330, 100, 0, 7); ctx.stroke();
-      drawFountain(); rr(412, 548, 136, 24, 8, '#222c', '#ffd23f'); txt('TESTING GROUNDS', 480, 561, 11, '#ffd23f');
+      drawFountain();
       cafeTable(285, 455); cafeTable(675, 455); cafeTable(385, 215); cafeTable(575, 215);
       HUB_LAMPS.forEach(l => lamp(l[0], l[1]));
       drawAirport();
