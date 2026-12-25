@@ -224,7 +224,7 @@ function renderModal() {
     if (modal === 'upgrades') for (const c of EXCL) if (!c[4] && !S.owned['col_' + c[1]]) rows.push(`<div class="row"><div class="nm">${c[0]} Upgrade<small>${c[3]}</small></div><button data-xbuy="${c[1]}" ${S.points < c[2] ? 'disabled' : ''}>${c[2].toLocaleString()} pts</button></div>`);
     h += rows.length ? rows.join('') : '<div class="empty">You own everything. Legend.</div>';
   } else if (modal === 'items') {
-    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + (S.owned.backpack ? '' : `<div class="row"><div class="nm">\uD83C\uDF92 Backpack<small>Carry 10 things instead of 3: gadgets like the iDad and speaker go in here.</small></div><button data-bpbuy="1" ${S.points < BACKPACK_COST ? 'disabled' : ''}>${BACKPACK_COST} pts</button></div>`) + (S.owned.phone ? '' : `<div class="row"><div class="nm">\uD83D\uDCF1 Phone<small>Online shopping! Press O anywhere to open the shop.</small></div><button data-phonebuy="1" ${S.points < PHONE_COST ? 'disabled' : ''}>${PHONE_COST.toLocaleString()} pts</button></div>`) + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + WEAPONS.map(w => `<div class="row"><div class="nm">${w[2]} ${w[1]}${S.weapon === w[0] && S.owned['w_' + w[0]] ? ' <span class="tag">in hand</span>' : ''}<small>Press Space to swing. A monster dies after ${w[4]} hits.</small></div>${S.owned['w_' + w[0]] ? `<button data-weq="${w[0]}" ${S.weapon === w[0] ? 'disabled' : ''}>${S.weapon === w[0] ? 'Equipped' : 'Equip'}</button>` : `<button data-wbuy="${w[0]}" ${S.points < w[3] ? 'disabled' : ''}>${w[3]} pts</button>`}</div>`).join('') + `<div class="row"><div class="nm">\uD83D\uDCA3 Landmine${S.landmines ? ' <span class="tag">you have ' + S.landmines + '</span>' : ''}<small>Press M to bury one where you stand. Monsters that step on it blow up. Careful: if YOU step on it later, it blows you up too!</small></div><button data-minebuy="1" ${S.points < MINE_COST ? 'disabled' : ''}>${MINE_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.cleaner ? ' <span class="tag">' + (S.brushDirty ? 'dirty - wash it!' : 'owned') + '</span>' : ''}<small>Scrubs the dye out of the fountain, back to clear blue. It only works once, then it is dirty: wash it in the washing machine (house) to use it again.</small></div><button data-cleanbuy="1" ${S.owned.cleaner || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.cleaner ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
+    h += '<div class="empty" style="padding-bottom:6px">Dyes are used up when you pour them. Stand next to the Plaza fountain and press Q to change the water color.</div>' + DYES.map(d => `<div class="row"><div class="nm"><span class="dyedot" style="background:${d[2]}"></span>${d[1]} Dye${S.dyes[d[0]] ? ' <span class="tag">you have ' + S.dyes[d[0]] + '</span>' : ''}<small>Turns the fountain water ${d[1].toLowerCase()}.</small></div><button data-dyebuy="${d[0]}" ${S.points < DYE_COST ? 'disabled' : ''}>${DYE_COST} pts</button></div>`).join('') + (S.owned.backpack ? '' : `<div class="row"><div class="nm">\uD83C\uDF92 Backpack<small>Carry 10 things instead of 3: gadgets like the iDad and speaker go in here.</small></div><button data-bpbuy="1" ${S.points < BACKPACK_COST ? 'disabled' : ''}>${BACKPACK_COST} pts</button></div>`) + (S.owned.phone ? '' : `<div class="row"><div class="nm">\uD83D\uDCF1 Phone<small>Online shopping! Press O anywhere to open the shop.</small></div><button data-phonebuy="1" ${S.points < PHONE_COST ? 'disabled' : ''}>${PHONE_COST.toLocaleString()} pts</button></div>`) + `<div class="row"><div class="nm">\uD83D\uDE80 Missile Launcher${S.owned.mlauncher ? ' <span class="tag">owned</span>' : ''}<small>Buy a missile, press Q (with nothing else near) to load it, then press U to launch. Everyone in the area sees the big boom!</small></div><button data-mlbuy="1" ${S.owned.mlauncher || S.points < ML_COST ? 'disabled' : ''}>${ML_COST.toLocaleString()} pts</button></div><div class="row"><div class="nm">\uD83D\uDCA3 Giant Missile${S.missiles || S.mLoaded ? ' <span class="tag">you have ' + (S.missiles + (S.mLoaded ? 1 : 0)) + '</span>' : ''}<small>One huge missile for the launcher. One use only. ${S.owned.mlauncher ? '' : 'Buy the Missile Launcher first.'}</small></div><button data-msbuy="1" ${!S.owned.mlauncher || S.points < MISSILE_COST ? 'disabled' : ''}>${MISSILE_COST.toLocaleString()} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDE93 Axe${S.owned.axe ? ' <span class="tag">owned</span>' : ''}<small>Chop trees in any area (press Q beside a tree). Chopping is free. Chop 2 or more close together and you can build a house in the space.</small></div><button data-axebuy="1" ${S.owned.axe || S.points < AXE_COST ? 'disabled' : ''}>${S.owned.axe ? 'Owned' : AXE_COST + ' pts'}</button></div>` + `<div class="row"><div class="nm">\uD83C\uDF31 Sapling${S.saplings ? ' <span class="tag">you have ' + S.saplings + '</span>' : ''}<small>Regrows a chopped tree where it used to be (press Q at the stump). Trees never grow back on their own.</small></div><button data-sapbuy="1" ${S.points < SAPLING_COST ? 'disabled' : ''}>${SAPLING_COST} pts</button></div>` + WEAPONS.map(w => `<div class="row"><div class="nm">${w[2]} ${w[1]}${S.weapon === w[0] && S.owned['w_' + w[0]] ? ' <span class="tag">in hand</span>' : ''}<small>Press Space to swing. A monster dies after ${w[4]} hits.</small></div>${S.owned['w_' + w[0]] ? `<button data-weq="${w[0]}" ${S.weapon === w[0] ? 'disabled' : ''}>${S.weapon === w[0] ? 'Equipped' : 'Equip'}</button>` : `<button data-wbuy="${w[0]}" ${S.points < w[3] ? 'disabled' : ''}>${w[3]} pts</button>`}</div>`).join('') + `<div class="row"><div class="nm">\uD83D\uDCA3 Landmine${S.landmines ? ' <span class="tag">you have ' + S.landmines + '</span>' : ''}<small>Press M to bury one where you stand. Monsters that step on it blow up. Careful: if YOU step on it later, it blows you up too!</small></div><button data-minebuy="1" ${S.points < MINE_COST ? 'disabled' : ''}>${MINE_COST} pts</button></div>` + `<div class="row"><div class="nm">\uD83E\uDDF9 Cleaning Brush${S.owned.cleaner ? ' <span class="tag">' + (S.brushDirty ? 'dirty - wash it!' : 'owned') + '</span>' : ''}<small>Scrubs the dye out of the fountain, back to clear blue. It only works once, then it is dirty: wash it in the washing machine (house) to use it again.</small></div><button data-cleanbuy="1" ${S.owned.cleaner || S.points < CLEAN_COST ? 'disabled' : ''}>${S.owned.cleaner ? 'Owned' : CLEAN_COST + ' pts'}</button></div>`;
     h += '<div class="empty" style="padding:12px 0 6px"><b style="color:var(--acc)">Sleeping</b> \u2014 press B anywhere to climb into your sleeping bag (needs a stuffed animal)</div>' + SLEEP.map(x => {
       const own = !!S.owned[x[0]], sel = S.plush === x[0];
       const btn = own ? (x[2] ? `<button data-plush="${x[0]}" ${sel ? 'disabled' : ''}>${sel ? 'Cuddling' : 'Cuddle this'}</button>` : '<button disabled>Owned</button>') : `<button data-sbuy="${x[0]}" ${S.points < x[3] ? 'disabled' : ''}>${x[3]} pts</button>`;
@@ -271,6 +271,8 @@ $('#modal').addEventListener('click', e => {
     else { S.fountain = dy[2]; S.fountainN = 1; toast('The fountain water turned ' + dy[1].toLowerCase() + '!'); } } }
   if (d.bpbuy && !S.owned.backpack && S.points >= BACKPACK_COST) { S.points -= BACKPACK_COST; S.owned.backpack = true; renderInv(); toast('Bought the Backpack! You can carry 10 things now'); }
   if (d.phonebuy && !S.owned.phone && S.points >= PHONE_COST) { S.points -= PHONE_COST; S.owned.phone = true; renderInv(); toast('Bought the Phone! Tap it by your items (or press O) to shop online'); }
+  if (d.mlbuy && !S.owned.mlauncher && S.points >= ML_COST) { S.points -= ML_COST; S.owned.mlauncher = true; toast('Bought the Missile Launcher! Now buy a Giant Missile'); }
+  if (d.msbuy && S.owned.mlauncher && S.points >= MISSILE_COST) { S.points -= MISSILE_COST; S.missiles++; toast('Bought a Giant Missile! Press Q to load it, then U to launch'); }
   if (d.axebuy && !S.owned.axe && S.points >= AXE_COST) { S.points -= AXE_COST; S.owned.axe = true; toast('Bought the Axe! Chop trees (press Q next to one)'); }
   if (d.wbuy) { const w = WEAPONS.find(x => x[0] === d.wbuy); if (w && !S.owned['w_' + w[0]] && S.points >= w[3]) { S.points -= w[3]; S.owned['w_' + w[0]] = true; S.weapon = w[0]; toast('Bought the ' + w[1] + '! Press Space to swing'); } }
   if (d.weq && S.owned['w_' + d.weq]) { S.weapon = d.weq; toast('Equipped'); }
@@ -364,7 +366,7 @@ addEventListener('keydown', e => {
     else if (modal) closeModal();
     else if (game) game.q && game.q();
     else if (placing) tryPlace();
-    else interact();
+    else if (!missileLoadQ()) interact();
   }
   if (game && game.key) game.key(e.code);
 });
@@ -1224,8 +1226,71 @@ function drawAnimal(a) {
   c.save(); c.translate(a.x, a.y - d.sz * 0.35 - bob - lift); c.scale(-a.look, 1); if (d.flutter) c.rotate(Math.sin(a.t * 14) * 0.25); txt(d.e, 0, 0, d.sz, '#fff'); c.restore();
   if (a.love > 0) shadowTxt('\u2764\uFE0F', a.x, a.y - d.sz - 12 - lift - (3 - a.love) * 6, 16, '#fff');
 }
+/* ---------------- Missile Launcher: buy it, buy a missile, load it with Q, launch it with U ---------------- */
+const ML_COST = 3000, MISSILE_COST = 1500, MISSILE_SAY = 126;
+S.missiles = Math.max(0, +S.missiles || 0); S.mLoaded = !!S.mLoaded;
+let ms = null, mzBack = null; const mz = {};
+function missileLoadQ() { // Q with nothing else to interact with: put the missile in the launcher
+  if (!S.owned.mlauncher || S.missiles < 1 || S.mLoaded) return false; const nr = nearest(); if (nr && !/^Pet the /.test(nr.label)) return false;
+  S.missiles--; S.mLoaded = true; save(); toast('Missile loaded into the launcher! Press U to launch it'); return true;
+}
+function missileStart(mine) {
+  if (ms || cop || flight || game || scene === 'jail' || scene === 'lab') return false;
+  keys = {}; closeModal && closeModal(); mapOpen = false; if (drive) exitDrive(true);
+  ms = { t: 0, mine, neigh: isNH(scene), prev: { scene, x: P.x, y: P.y, visiting }, ph: 0 };
+  if (mine) { S.mLoaded = false; me.say = MISSILE_SAY; me.sid++; save(); } else toast('INCOMING MISSILE!');
+  return true;
+}
+function msTick(dt) {
+  ms.t += dt;
+  if (ms.t >= 8.6) { const pv = ms.prev; ms = null; respawnInBed(); mzBack = { prev: pv, t: 60, hold: 0 }; mzHintShow(); toast('You got blown up by a missile!'); }
+}
+function drawMs() {
+  const c = ctx, t = ms.t, FLY = 3.2, BOOM = 7.0;
+  if (ms.neigh) { const g = c.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, '#7cc8ff'); g.addColorStop(1, '#e4f6ff'); c.fillStyle = g; c.fillRect(0, 0, W, H); rect(0, 360, W, 240, '#5cba4a'); for (let x = 0; x < W; x += 44) rect(x, 360 + (x * 7 % 60), 20, 4, '#4aa63b'); }
+  else { drawWorld(); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 0, W, H); }
+  const tx = 480, ty = ms.neigh ? 440 : 430;
+  c.save(); if (t > FLY && t < BOOM) c.translate((Math.random() - 0.5) * 16 * Math.max(0, 1 - (t - FLY) / 3.5), (Math.random() - 0.5) * 16 * Math.max(0, 1 - (t - FLY) / 3.5));
+  if (t < FLY) {
+    const u = t / FLY, e = u * u, x0 = 140, y0 = -90, x = x0 + (tx - x0) * e, y = y0 + (ty - y0) * e, ang = Math.atan2(ty - y0, tx - x0);
+    for (let i = 1; i < 16; i++) { const uu = Math.max(0, u - i * 0.012), ee = uu * uu, px = x0 + (tx - x0) * ee, py = y0 + (ty - y0) * ee; c.fillStyle = 'rgba(230,230,230,' + (0.55 - i * 0.032) + ')'; c.beginPath(); c.arc(px, py, 5 + i * 1.4, 0, 7); c.fill(); }
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(1.5 + u, 1.5 + u);
+    c.fillStyle = '#ff9d1a'; c.beginPath(); c.moveTo(-36, 0); c.lineTo(-62 - Math.random() * 14, -6); c.lineTo(-62 - Math.random() * 14, 6); c.closePath(); c.fill();
+    rr(-36, -9, 62, 18, 6, '#cfd3da', '#444'); c.fillStyle = '#e63946'; c.beginPath(); c.moveTo(26, -9); c.quadraticCurveTo(48, 0, 26, 9); c.closePath(); c.fill();
+    c.fillStyle = '#e63946'; c.beginPath(); c.moveTo(-30, -9); c.lineTo(-42, -22); c.lineTo(-18, -9); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-30, 9); c.lineTo(-42, 22); c.lineTo(-18, 9); c.closePath(); c.fill(); c.restore();
+    shadowTxt(ms.mine ? '\uD83D\uDE80 MISSILE LAUNCHED!' : '\u26A0 INCOMING MISSILE! \u26A0', 480, 50, 34, '#ffd23f');
+  } else {
+    const b = t - FLY, r = Math.min(900, b * 340);
+    const g = c.createRadialGradient(tx, ty, 0, tx, ty, Math.max(1, r)); g.addColorStop(0, '#fff7c2'); g.addColorStop(0.25, '#ffb21a'); g.addColorStop(0.6, '#e8431a'); g.addColorStop(1, 'rgba(60,10,0,0.85)'); c.fillStyle = g; c.beginPath(); c.arc(tx, ty, r, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 8; c.beginPath(); c.arc(tx, ty, b * 520, 0, 7); c.stroke();
+    for (let i = 0; i < 46; i++) { const a = i * 2.399, sp = 120 + (i * 53 % 260), dx = Math.cos(a) * sp * b, dy = Math.sin(a) * sp * b + 140 * b * b - 60 * b; c.fillStyle = i % 3 ? '#3b2a1a' : '#ffcc33'; c.fillRect(tx + dx, ty + dy, 7, 7); }
+    if (t < BOOM) { txt('\uD83D\uDCA5', tx, ty - 40 - b * 30, Math.min(260, 60 + b * 150), '#fff'); shadowTxt('BOOM!!!', 480, 70, 60, '#fff'); }
+    if (b < 0.35) { c.fillStyle = 'rgba(255,255,255,' + (1 - b / 0.35) + ')'; c.fillRect(-20, -20, W + 40, H + 40); }
+  }
+  c.restore();
+  if (t > BOOM) { c.fillStyle = 'rgba(0,0,0,' + Math.min(1, (t - BOOM) / 1.4) + ')'; c.fillRect(0, 0, W, H); }
+}
+/* the little pop-up at the bottom: hold M and Z together to go back to what you were doing */
+const mzEl = document.createElement('div'); mzEl.id = 'mzHint';
+mzEl.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;background:#000d;color:#fff;border:2px solid #ffd23f;border-radius:14px;padding:8px 16px;font:700 15px sans-serif;text-align:center;pointer-events:none;display:none';
+mzEl.innerHTML = 'You got blown up by a missile! <span style="color:#ffd23f">Hold M + Z together</span> to go back to what you were doing<div style="height:6px;background:#444;border-radius:4px;margin-top:6px"><div id="mzBar" style="height:6px;width:0;background:#4be37a;border-radius:4px"></div></div>';
+document.body.appendChild(mzEl);
+function mzHintShow() { mzEl.style.display = ''; }
+function mzTick(dt) {
+  if (!mzBack) { if (mzEl.style.display !== 'none') mzEl.style.display = 'none'; return; }
+  mzBack.t -= dt;
+  if (mz.KeyM && mz.KeyZ) mzBack.hold += dt; else mzBack.hold = Math.max(0, mzBack.hold - dt * 2);
+  const bar = document.getElementById('mzBar'); if (bar) bar.style.width = Math.min(100, mzBack.hold / 0.6 * 100) + '%';
+  if (mzBack.hold >= 0.6) { const pv = mzBack.prev; mzBack = null; mzEl.style.display = 'none'; P.sleep = false; visiting = pv.visiting; goto(pv.scene, pv.x, pv.y); P.x = pv.x; P.y = pv.y; toast('Welcome back!'); }
+  else if (mzBack.t <= 0) { mzBack = null; mzEl.style.display = 'none'; }
+}
+window.addEventListener('keydown', e => {
+  if (mzBack && (e.code === 'KeyM' || e.code === 'KeyZ')) { e.preventDefault(); e.stopImmediatePropagation(); mz[e.code] = true; return; }
+  if (e.code === 'KeyU' && S.mLoaded && !e.repeat && !modal && !game && !paused && !P.dead && !typing(e) && !cop && !ms && !flight && scene !== 'jail' && scene !== 'lab') { e.preventDefault(); e.stopImmediatePropagation(); missileStart(true); }
+}, true);
+window.addEventListener('keyup', e => { mz[e.code] = false; }); window.addEventListener('blur', () => { mz.KeyM = mz.KeyZ = false; });
 function updateWorld(dt) {
-  jailTick(dt);
+  jailTick(dt); mzTick(dt);
   if (!game && !paused && !labBackup && OUT.includes(scene)) animalsTick(dt);
   if (lastNight && !isNight) newDay(); lastNight = isNight;
   if (!game && !paused) updateMonsters(dt);
@@ -2284,7 +2349,7 @@ function sayPhrase(i) {
 function applySay(r, say, sid, isNew) { // show a bubble when a remote player's counter changes
   if (!Number.isInteger(sid)) return;
   if (isNew) { r.sid = sid; return; }
-  if (sid !== r.sid) { r.sid = sid; if (Number.isInteger(say) && SAYS[say]) { r.text = SAYS[say]; r.t2 = say >= PHRASES.length ? 4.5 : 3.5; } }
+  if (sid !== r.sid) { r.sid = sid; if (say === MISSILE_SAY) { missileStart(false); return; } if (Number.isInteger(say) && SAYS[say]) { r.text = SAYS[say]; r.t2 = say >= PHRASES.length ? 4.5 : 3.5; } }
 }
 function drawBubble(text, x, y, t) {
   if (!text || t <= 0) return;
@@ -3333,7 +3398,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   netUpdate(dt); botUpdate(dt); drawBotScreen(dt); tpUpdate(dt); peekUpdate(); if (me.t > 0) me.t -= dt;
-  if (cop) { copTick(dt); if (cop) drawCop(); } else if (flight) { flight.t += dt; drawFlight(); if (flight && flight.t >= flight.dur) finishFlight(); } else if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
+  if (cop) { copTick(dt); if (cop) drawCop(); } else if (ms) { msTick(dt); if (ms) drawMs(); } else if (flight) { flight.t += dt; drawFlight(); if (flight && flight.t >= flight.dur) finishFlight(); } else if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
   gfxPost();
   tap = {};
   requestAnimationFrame(frame);
