@@ -1035,43 +1035,70 @@ function swing() {
     remotes.forEach(r => { if (!victim && near(r)) victim = r.name || 'a player'; });
     bots.forEach(b => { if (!victim && b.scene === scene && near(b)) victim = b.name || 'a blob'; });
     if (!victim && isNH(scene)) NPCS.forEach(n => { if (!victim && npcArea(n) === scene && near(n)) victim = n.name; });
-    if (victim) arrest(victim);
+    let fine = JAIL_FINE; if (!victim) animals.forEach(a => { if (!victim && a.s === scene && near(a)) { victim = 'the ' + ANIMALS[a.k].n; fine = JAIL_FINE_ANIMAL; } });
+    if (victim) arrest(victim, fine);
   }
 }
-/* ---------------- Jail: swing a weapon at a blob and you go to jail ---------------- */
-const JAIL_FINE = 500, JAIL_TIME = 30, JAIL_PAY = 10;
+/* ---------------- Jail: hit a blob or an animal with a weapon and you go to jail ---------------- */
+const JAIL_FINE = 500, JAIL_FINE_ANIMAL = 10000, JAIL_PAY = 10, JAIL_ROUND = 20, JAIL_KEYS = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyM'], JAIL_LET = 'ZXCVBM';
 const inJail = () => scene === 'jail';
-S.jailLeft = Math.max(0, Math.min(120, +S.jailLeft || 0)); S.fineOwed = Math.max(0, Math.min(1e6, +S.fineOwed || 0));
-function arrest(victim) {
-  if (drive) exitDrive(true); if (idad) { idad = null; P.sit = false; }
-  S.jailLeft = JAIL_TIME;
-  if (S.points >= JAIL_FINE) { S.points -= JAIL_FINE; toast('You hit ' + victim + ' with your weapon! You are going to JAIL. Fine paid: ' + JAIL_FINE + ' points'); }
-  else { S.fineOwed += JAIL_FINE; toast('You hit ' + victim + ' with your weapon! JAIL! You cannot pay the ' + JAIL_FINE + ' point fine yet, so you will pay ' + JAIL_PAY + ' points every second until it is paid'); }
-  save(); closeModal && closeModal(); mapOpen = false; goto('jail', 480, 360);
+S.jailOn = !!(S.jailOn || S.jailLeft > 0); delete S.jailLeft; S.fineOwed = Math.max(0, Math.min(1e6, +S.fineOwed || 0));
+const J = { code: [], buf: [], hist: [], t: JAIL_ROUND, esc: null, base: 0 };
+function jailNew(msg) { J.code = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6)); J.buf = []; J.hist = []; J.t = JAIL_ROUND; if (msg) toast(msg); }
+function arrest(victim, fine) {
+  fine = fine || JAIL_FINE; if (drive) exitDrive(true); if (idad) { idad = null; P.sit = false; }
+  S.jailOn = true; J.esc = null; jailNew();
+  if (S.points >= fine) { S.points -= fine; toast('You hit ' + victim + ' with your weapon! You are going to JAIL. Fine paid: ' + fine + ' points'); }
+  else { S.fineOwed += fine; S.fineRate = Math.max(S.fineRate || 0, JAIL_PAY, Math.ceil(fine / 50)); toast('You hit ' + victim + ' with your weapon! JAIL! You cannot pay the ' + fine + ' point fine yet, so you will pay ' + S.fineRate + ' points every second until it is paid'); }
+  save(); closeModal && closeModal(); mapOpen = false; goto('jail', 480, 360); J.base = S.points;
 }
 let jailPayT = 0;
 function jailTick(dt) {
-  if (S.fineOwed > 0 && !labBackup) { jailPayT += dt; if (jailPayT >= 1) { jailPayT = 0; const pay = Math.min(S.fineOwed, JAIL_PAY, Math.floor(S.points)); if (pay > 0) { S.points -= pay; S.fineOwed -= pay; if (S.fineOwed <= 0) { S.fineOwed = 0; toast('Your fine is all paid off!'); } save(); } } }
+  if (S.fineOwed > 0 && !labBackup) { jailPayT += dt; if (jailPayT >= 1) { jailPayT = 0; const pay = Math.min(S.fineOwed, S.fineRate || JAIL_PAY, Math.floor(S.points)); if (pay > 0) { S.points -= pay; S.fineOwed -= pay; if (S.fineOwed <= 0) { S.fineOwed = 0; S.fineRate = 0; toast('Your fine is all paid off!'); } save(); } } }
   if (!inJail()) return;
-  S.jailLeft -= dt;
-  if (S.jailLeft <= 0) { S.jailLeft = 0; save(); goto('hub', 480, 470); toast('You served your time. You are free! Be nice to the other blobs.'); }
+  if (!J.code.length) { jailNew(); J.base = S.points; }
+  if (S.points > J.base) S.points = J.base; else J.base = S.points; // no earning money in jail
+  if (J.esc) { J.esc.t += dt; if (J.esc.t >= 4.6) { J.esc = null; S.jailOn = false; J.code = []; save(); goto('hub', 480, 470); toast('You ESCAPED FROM PRISON! Stay out of trouble!'); } return; }
+  J.t -= dt; if (J.t <= 0) jailNew('The guards changed the lock! New secret code. You have ' + JAIL_ROUND + ' seconds');
 }
+function jailKey(code) {
+  const k = JAIL_KEYS.indexOf(code); if (k < 0) return; J.buf.push(k);
+  if (J.buf.length < J.code.length) return;
+  const g = J.buf.slice(); J.buf = []; let exact = 0; const cc = Array(6).fill(0), gc = Array(6).fill(0);
+  g.forEach((v, i) => { if (v === J.code[i]) exact++; else { cc[J.code[i]]++; gc[v]++; } });
+  let wrongSpot = 0; for (let i = 0; i < 6; i++) wrongSpot += Math.min(cc[i], gc[i]);
+  if (exact === J.code.length) { J.esc = { t: 0 }; J.hist = []; toast('CLICK! The lock opened!'); return; }
+  J.hist.unshift({ g, exact, wrongSpot }); if (J.hist.length > 4) J.hist.pop();
+}
+window.addEventListener('keydown', e => { if (scene !== 'jail' || !S.jailOn || J.esc || e.ctrlKey || e.metaKey || e.altKey) return; if (JAIL_KEYS.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) jailKey(e.code); } }, true);
 SC.jail = {
   arrows: [], edges: {}, portals: [], solids: [[50, 300, 210, 90], [700, 268, 60, 70]], inter: [],
   draw() {
-    const c = ctx; rect(0, 0, W, H, '#2b2d36');
+    const c = ctx, e = J.esc, et = e ? e.t : 0;
+    if (e) { // ESCAPE CUTSCENE: the bars bend, the blob climbs out the window
+      c.save(); if (et < 1.6) c.translate((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5);
+      if (et > 1.6) { const u = Math.min(1, (et - 1.6) / 2.2); P.x = 480; P.y = 360 - 250 * u; P.look = 1; } else { P.x = 480; P.y = 360; }
+    }
+    rect(0, 0, W, H, '#2b2d36');
     for (let y = 0; y < 270; y += 24) for (let x = (y / 24) % 2 ? 0 : -30; x < W; x += 60) { rect(x + 1, y + 1, 58, 22, '#4a4d5c'); }
     rect(0, 262, W, 12, '#1d1f26'); rect(0, 274, W, 326, '#6f717c'); for (let x = 0; x < W; x += 80) rect(x, 274, 2, 326, '#5a5c66');
-    rect(370, 40, 220, 150, '#9fd0ff'); c.strokeStyle = '#222'; c.lineWidth = 6; c.strokeRect(370, 40, 220, 150); for (let x = 405; x < 590; x += 38) rect(x, 40, 8, 150, '#222');
-    for (let x = 30; x < W; x += 48) rect(x, 230, 8, 44, '#1b1b1b'); rect(0, 226, W, 8, '#1b1b1b');
+    rect(370, 40, 220, 150, e && et > 1.6 ? '#fff6c8' : '#9fd0ff'); c.strokeStyle = '#222'; c.lineWidth = 6; c.strokeRect(370, 40, 220, 150);
+    const bend = e ? Math.min(1, et / 1.5) : 0; c.lineWidth = 8; for (let x = 405; x < 590; x += 38) { c.beginPath(); c.moveTo(x, 40); c.quadraticCurveTo(x + (x < 480 ? -1 : 1) * 46 * bend, 115, x, 190); c.stroke(); }
+    c.lineWidth = 1; for (let x = 30; x < W; x += 48) rect(x, 230, 8, 44, '#1b1b1b'); rect(0, 226, W, 8, '#1b1b1b');
     rect(50, 300, 210, 90, '#8a6a45'); rect(56, 306, 198, 36, '#dfe9ff'); rect(56, 342, 198, 44, '#9a5a5a'); // bunk bed
     rect(700, 268, 60, 70, '#c9ccd6'); rect(708, 276, 44, 22, '#e8ebf2'); rect(716, 306, 28, 26, '#9aa0b0'); // toilet
     rr(380, 6, 200, 30, 8, '#000c', '#ffd23f'); txt('\uD83D\uDD12 JAIL', 480, 21, 20, '#ffd23f');
-    rr(280, 536, 400, 48, 12, '#000c', '#fff'); txt('Time left: ' + Math.ceil(S.jailLeft) + ' seconds', 480, 553, 17, '#fff');
-    txt(S.fineOwed > 0 ? 'Fine owed: ' + Math.ceil(S.fineOwed) + ' points (paying ' + JAIL_PAY + ' every second)' : 'Fine paid', 480, 572, 13, '#ffd2a8');
+    if (e) { c.restore(); if (Math.sin(et * 14) > 0) { c.fillStyle = '#ff000030'; c.fillRect(0, 0, W, H); } txt('ESCAPING FROM PRISON!', 480, 90, 30, '#fff'); if (et > 3.7) { c.fillStyle = 'rgba(255,255,255,' + Math.min(1, (et - 3.7) / 0.8) + ')'; c.fillRect(0, 0, W, H); } return; }
+    // secret code panel
+    rr(200, 446, 560, 148, 14, '#000d', '#ffd23f');
+    txt('Find the secret escape code! Press Z X C V B M', 480, 462, 15, '#ffd23f');
+    for (let i = 0; i < J.code.length; i++) { const x = 400 + (i - 1.5) * 44; rr(x - 18, 474, 36, 36, 8, '#222', '#fff'); if (J.buf[i] != null) txt(JAIL_LET[J.buf[i]], x, 492, 22, '#fff'); }
+    const left = Math.max(0, J.t); rect(220, 516, 520, 8, '#333'); rect(220, 516, 520 * left / JAIL_ROUND, 8, left < 6 ? '#ff5d6c' : '#4be37a'); txt(Math.ceil(left) + ' seconds until the guards change the lock', 480, 535, 12, '#fff');
+    J.hist.slice(0, 2).forEach((h, i) => txt(h.g.map(v => JAIL_LET[v]).join(' ') + '  \u2192  ' + h.exact + ' in the right spot, ' + h.wrongSpot + ' right key wrong spot', 480, 553 + i * 15, 12, '#bfe9ff'));
+    txt(S.fineOwed > 0 ? 'Fine owed: ' + Math.ceil(S.fineOwed) + ' points (paying ' + (S.fineRate || JAIL_PAY) + ' every second). No earning money in jail!' : 'No earning money in jail!', 480, 584, 12, '#ffd2a8');
   }
 };
-setTimeout(() => { if (S.jailLeft > 0 && scene !== 'jail') goto('jail', 480, 360); }, 400);
+setTimeout(() => { if (S.jailOn && scene !== 'jail') goto('jail', 480, 360); }, 400);
 let lastNight = false;
 function newDay() {
   if (Date.now() - (newDay.t || 0) < 60000) return; newDay.t = Date.now(); // a clock jump is not a new day
@@ -1081,8 +1108,71 @@ function newDay() {
   worn.forEach(sl => { const id = S.eq[sl]; if (S.dirty[id]) return; const days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
   save(); if (dirtied) toast('A new day! Your clothes got dirty and turned brown. Wash them in the washing machine'); else if (left < 99) toast('A new day! Your clothes are still clean for ' + left + ' more day' + (left === 1 ? '' : 's')); }
 const restWasher = () => { S.washerUsed = false; };
+/* ---------------- Animals: harmless wandering critters (press Q to pet) ---------------- */
+const OUT = ['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'neighborhood2', 'neighborhood3', 'park', 'parking'];
+const NHS = ['neighborhood', 'neighborhood2', 'neighborhood3'];
+const mkAt = (list, n, o) => { const r = o || {}; list.forEach(k => { r[k] = n; }); return r; };
+const ANIMALS = {
+  dog:       { e: '\uD83D\uDC15', n: 'dog', sz: 30, sp: 62, at: mkAt(OUT, 2, { neighborhood: 3, park: 3 }), says: 'Woof!' },
+  cat:       { e: '\uD83D\uDC08', n: 'cat', sz: 28, sp: 48, at: mkAt(NHS, 2, { park: 2, parking: 1 }), says: 'Meow!' },
+  bunny:     { e: '\uD83D\uDC07', n: 'bunny', sz: 26, sp: 80, at: { forest: 5, park: 2 }, says: '*wiggles nose*' },
+  crab:      { e: '\uD83E\uDD80', n: 'crab', sz: 24, sp: 55, at: { beach: 6 }, says: '*snip snip*' },
+  bird:      { e: '\uD83D\uDC26', n: 'bird', sz: 22, sp: 90, at: { hub: 3, park: 3, forest: 3, stadium: 2, neighborhood2: 2, beach: 3 }, fly: true, shy: true, says: 'Tweet!' },
+  duck:      { e: '\uD83E\uDD86', n: 'duck', sz: 26, sp: 40, at: { park: 4, hub: 1 }, says: 'Quack!' },
+  squirrel:  { e: '\uD83D\uDC3F\uFE0F', n: 'squirrel', sz: 24, sp: 100, at: { forest: 3, park: 3, neighborhood3: 2 }, shy: true, says: '*chitter*' },
+  fox:       { e: '\uD83E\uDD8A', n: 'fox', sz: 28, sp: 70, at: { forest: 2 }, says: 'Ring-ding-ding!' },
+  deer:      { e: '\uD83E\uDD8C', n: 'deer', sz: 36, sp: 55, at: { forest: 2, park: 1 }, says: '*gentle snort*' },
+  frog:      { e: '\uD83D\uDC38', n: 'frog', sz: 22, sp: 50, at: { forest: 3, park: 3 }, says: 'Ribbit!' },
+  turtle:    { e: '\uD83D\uDC22', n: 'turtle', sz: 26, sp: 16, at: { beach: 3, park: 2 }, says: '*slow blink*' },
+  butterfly: { e: '\uD83E\uDD8B', n: 'butterfly', sz: 20, sp: 50, at: { park: 5, forest: 4, hub: 3, neighborhood3: 2 }, fly: true, flutter: true },
+  snail:     { e: '\uD83D\uDC0C', n: 'snail', sz: 20, sp: 8, at: { forest: 3, neighborhood: 2, park: 2 }, says: '...' },
+  hedgehog:  { e: '\uD83E\uDD94', n: 'hedgehog', sz: 24, sp: 30, at: { forest: 2, neighborhood: 1, neighborhood2: 1, neighborhood3: 1 }, says: '*curls up*' },
+  chicken:   { e: '\uD83D\uDC14', n: 'chicken', sz: 28, sp: 45, at: { neighborhood2: 3, neighborhood3: 3 }, says: 'Bok bok!' },
+  sheep:     { e: '\uD83D\uDC11', n: 'sheep', sz: 32, sp: 30, at: { park: 4 }, says: 'Baaa!' },
+  horse:     { e: '\uD83D\uDC0E', n: 'horse', sz: 42, sp: 60, at: { park: 1 }, says: 'Neigh!' },
+  flamingo:  { e: '\uD83E\uDDA9', n: 'flamingo', sz: 34, sp: 25, at: { beach: 2 }, says: '*stands on one leg*' },
+  penguin:   { e: '\uD83D\uDC27', n: 'penguin', sz: 28, sp: 40, at: { stadium: 3, arcade: 1 }, says: 'Noot noot!' },
+  rat:       { e: '\uD83D\uDC00', n: 'rat', sz: 20, sp: 95, at: { parking: 3, arcade: 2 }, shy: true, says: '*squeak*' },
+  raccoon:   { e: '\uD83E\uDD9D', n: 'raccoon', sz: 28, sp: 55, at: { parking: 2, neighborhood: 1, neighborhood2: 1 }, says: '*steals a snack*' },
+};
+const animals = []; let animalsInit = false, petCd = 0;
+const animBlock = (sc, x, y) => (SC[sc].solids || []).some(sd => Math.hypot(x - clamp(x, sd[0], sd[0] + sd[2]), y - clamp(y, sd[1], sd[1] + sd[3])) < 22);
+function animalsSpawn() {
+  animalsInit = true;
+  for (const [id, d] of Object.entries(ANIMALS)) for (const [sc, n] of Object.entries(d.at)) {
+    if (!SC[sc]) continue; const w = SC[sc].ww || W, h = SC[sc].wh || H;
+    for (let i = 0; i < n; i++) { for (let t = 0; t < 60; t++) { const x = 60 + Math.random() * (w - 120), y = 150 + Math.random() * (h - 210); if (d.fly || !animBlock(sc, x, y)) { animals.push({ k: id, s: sc, x, y, tx: x, ty: y, wait: Math.random() * 3, look: Math.random() < 0.5 ? 1 : -1, t: Math.random() * 9, love: 0, cd: 0, moving: false }); break; } } }
+  }
+}
+function animalsTick(dt) {
+  if (!animalsInit) animalsSpawn(); if (petCd > 0) petCd -= dt;
+  const sc = SC[scene], w = sc.ww || W, h = sc.wh || H;
+  for (const a of animals) {
+    if (a.s !== scene) continue; const d = ANIMALS[a.k]; a.t += dt; if (a.love > 0) a.love -= dt; if (a.cd > 0) a.cd -= dt;
+    const pd = Math.hypot(a.x - P.x, a.y - P.y);
+    if (d.shy && pd < 90 && !P.sleep) { const ang = Math.atan2(a.y - P.y, a.x - P.x) + (Math.random() - 0.5) * 0.8; a.tx = clamp(a.x + Math.cos(ang) * 140, 40, w - 40); a.ty = clamp(a.y + Math.sin(ang) * 140, 140, h - 40); a.wait = 0; a.run = 1.2; }
+    if (a.wait > 0) { a.wait -= dt; a.moving = false; if (a.wait <= 0 || a.love > 0) { /* new target */ } if (a.wait > 0) { if (a.love > 0) a.look = P.x < a.x ? -1 : 1; continue; } const ang = Math.random() * 6.283, r = 40 + Math.random() * 140; a.tx = clamp(a.x + Math.cos(ang) * r, 40, w - 40); a.ty = clamp(a.y + Math.sin(ang) * r, 150, h - 40); }
+    const dx = a.tx - a.x, dy = a.ty - a.y, l = Math.hypot(dx, dy);
+    if (l < 4) { a.wait = (d.fly ? 0.4 : 1.2) + Math.random() * 3.5; a.moving = false; a.run = 0; continue; }
+    const sp = d.sp * (a.run > 0 ? 1.8 : 1) * (d.flutter ? 0.6 + 0.8 * Math.abs(Math.sin(a.t * 3)) : 1); if (a.run > 0) a.run -= dt;
+    const nx = a.x + dx / l * sp * dt, ny = a.y + dy / l * sp * dt;
+    if (d.fly || !animBlock(scene, nx, ny)) { a.x = nx; a.y = ny; a.moving = true; if (Math.abs(dx) > 3) a.look = dx < 0 ? -1 : 1; } else { a.wait = 0.5; a.moving = false; a.tx = a.x; a.ty = a.y; }
+  }
+}
+function petAnimal(a) {
+  const d = ANIMALS[a.k]; a.love = 3; a.wait = Math.max(a.wait, 2.5); a.moving = false; a.look = P.x < a.x ? -1 : 1;
+  if (a.cd > 0 || petCd > 0) { toast('You pet the ' + d.n + '. ' + (d.says || '')); return; }
+  a.cd = 25; petCd = 1.5; S.points += 3; save(); toast('You pet the ' + d.n + '! ' + (d.says || '') + ' +3 points');
+}
+function drawAnimal(a) {
+  const d = ANIMALS[a.k], c = ctx, bob = a.moving ? Math.abs(Math.sin(a.t * 10)) * 3 : 0, lift = d.fly ? 24 + Math.sin(a.t * 2 + a.x) * 4 : 0;
+  c.save(); c.fillStyle = '#0003'; c.beginPath(); c.ellipse(a.x, a.y + 4, d.sz * 0.34, d.sz * 0.11, 0, 0, 7); c.fill(); c.restore();
+  c.save(); c.translate(a.x, a.y - d.sz * 0.35 - bob - lift); c.scale(-a.look, 1); if (d.flutter) c.rotate(Math.sin(a.t * 14) * 0.25); txt(d.e, 0, 0, d.sz, '#fff'); c.restore();
+  if (a.love > 0) shadowTxt('\u2764\uFE0F', a.x, a.y - d.sz - 12 - lift - (3 - a.love) * 6, 16, '#fff');
+}
 function updateWorld(dt) {
   jailTick(dt);
+  if (!game && !paused && !labBackup && OUT.includes(scene)) animalsTick(dt);
   if (lastNight && !isNight) newDay(); lastNight = isNight;
   if (!game && !paused) updateMonsters(dt);
   npcTick(dt);
@@ -1135,6 +1225,7 @@ function nearest(ref) {
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
   allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); const gate = knGate(x, v); if (gate) { toast(gate); return; } visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   (CARS[scene] || []).forEach(q => list.push({ x: q.x, y: q.y, r: 70, label: 'Take the car (H)', act() { startDrive(q); } }));
+  animals.forEach(a => { const d = ANIMALS[a.k]; if (a.s === scene && !d.fly) list.push({ x: a.x, y: a.y, r: 52, label: 'Pet the ' + d.n, act() { petAnimal(a); } }); });
   if (isNH(scene)) {
     if (isNH(scene)) NPCS.filter(n => npcArea(n) === scene).forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
     NH_LOTS.forEach(l => { if (l.a !== scene || l.npc != null || allHouses(scene).some(x => x.h.x === l.x && x.h.y === l.y)) return; list.push({ x: l.x, y: l.y + 81, r: 70, label: 'Buy this furnished house (' + SALE_PRICE + ' pts)', act() { buyLotHouse(l); } }); });
@@ -2064,6 +2155,7 @@ function drawWorld() {
   if (bubOn && S.owned.bubbles) ents.push({ y: P.y + 3, f: () => { const c = ctx; c.save(); c.lineWidth = 1.5; for (let i = 0; i < 7; i++) { const ph = (tNow * 0.5 + i / 7) % 1, bx = P.x + Math.sin(i * 2.4 + tNow) * 32, by = P.y + 6 - ph * 70, r = 4 + (i % 3) * 3; c.globalAlpha = 1 - ph; c.strokeStyle = '#bff'; c.fillStyle = '#ffffff33'; c.beginPath(); c.arc(bx, by, r, 0, 7); c.fill(); c.stroke(); } c.restore(); } });
   if (fanOn) ents.push({ y: P.y + 2, f: () => shadowTxt('\uD83C\uDF00', P.x + 26, P.y - 40 + Math.sin(tNow * 8) * 2, 16, '#fff') });
   if (idad) ents.push({ y: P.y + 2, f: () => shadowTxt(idad.pong ? '\uD83E\uDD64 cup pong' : idad.ps ? '\uD83C\uDFAE +4/sec' : idad.run ? '\uD83D\uDCF1 uncontrollable!' : '\uD83D\uDCF1 +10/sec', P.x, P.y - 48, 13, '#9fe') });
+  animals.forEach(a => { if (a.s === scene) ents.push({ y: a.y, f: () => drawAnimal(a) }); });
   monsters.forEach(mo => { if (mo.s === scene) ents.push({ y: mo.y, f: () => { drawMonster(mo); if (mo.burn > 0) shadowTxt('\uD83D\uDD25', mo.x, mo.y - 10 + Math.sin(tNow * 12) * 3, 26, '#fff'); if (mo.hp != null && mo.hp < 1) { const c = ctx; c.fillStyle = '#000a'; c.fillRect(mo.x - 14, mo.y - 36, 28, 5); c.fillStyle = '#ff4040'; c.fillRect(mo.x - 13, mo.y - 35, 26 * Math.max(0, mo.hp), 3); } if (mo.hurt > 0) { const c = ctx; c.save(); c.globalAlpha = 0.45; c.fillStyle = '#ff2020'; c.beginPath(); c.arc(mo.x, mo.y, 18, 0, 7); c.fill(); c.restore(); } } }); });
   { const w = WEAPONS.find(x => x[0] === S.weapon && S.owned['w_' + x[0]]); if (w && !P.dead && !P.sleep && MON_SCENES.includes(scene)) ents.push({ y: P.y + 1, f: () => { const c = ctx, l = P.look || 1, a = swingFx ? (swingFx.t / 0.25) : 0; c.save(); c.translate(P.x + l * 22, P.y - 2); c.rotate(l * (-0.5 + a * 1.6)); c.font = '22px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[2], 0, 0); c.restore(); if (swingFx) { c.save(); c.globalAlpha = 0.7 * (1 - a); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(P.x, P.y, 44, l > 0 ? -1.0 : Math.PI - 0.6, l > 0 ? 0.6 : Math.PI + 1.0); c.stroke(); c.restore(); } } }); } 
   if (rchair && rchair.s === scene) ents.push({ y: rchair.y + 20, f: () => { const a = Math.sin(performance.now() / 380) * 0.16; ctx.save(); ctx.translate(rchair.x, rchair.y + 22); ctx.rotate(a); ctx.font = '44px serif'; ctx.textAlign = 'center'; ctx.fillText('\uD83E\uDE91', 0, 0); ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -22, 26, 0.35, Math.PI - 0.35); ctx.stroke(); ctx.restore(); } });
@@ -2084,8 +2176,8 @@ function drawWorld() {
   if (!mapOpen && !modal) drawArrows(sc);
   if (mapOpen) drawMap();
   else if (o && !modal) { const s = 'Q  ' + o.label; ctx.font = 'bold 16px sans-serif'; const w = ctx.measureText(s).width + 28; rr(480 - w / 2, 540, w, 34, 17, '#000c', '#ffd23f'); txt(s, 480, 557, 16, '#fff'); }
-  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ jail: 'JAIL', hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium', house: 'Your House', house2: 'Your House (upstairs)', lab: 'Testing Grounds  (4 = leave  /spawn)' }[scene]) + '  ·  Q interact', 160, 23, 12, '#fff');
-  if (S.fineOwed > 0 && scene !== 'jail') { rr(10, 42, 300, 24, 8, '#000a'); txt('Fine owed: ' + Math.ceil(S.fineOwed) + ' pts (paying ' + JAIL_PAY + '/sec)', 160, 54, 13, '#ffb4a2'); }
+  rr(10, 10, 300, 26, 8, '#0008'); txt('F map  ·  ' + ({ jail: 'JAIL', hub: 'Central Plaza', forest: 'Forest', beach: 'Beach', arcade: 'Arcade Hub', stadium: 'Sports Stadium', house: 'Your House', house2: 'Your House (upstairs)', lab: 'Testing Grounds  (4 = leave  /spawn)' }[scene] || (typeof SCENE_NAMES !== 'undefined' && SCENE_NAMES[scene]) || (scene === 'park' ? 'The Park' : scene === 'neighborhood' ? 'The Neighborhood' : scene)) + '  ·  Q interact', 160, 23, 12, '#fff');
+  if (S.fineOwed > 0 && scene !== 'jail') { rr(10, 42, 300, 24, 8, '#000a'); txt('Fine owed: ' + Math.ceil(S.fineOwed) + ' pts (paying ' + (S.fineRate || JAIL_PAY) + '/sec)', 160, 54, 13, '#ffb4a2'); }
 }
 
 /* ---------------- Multiplayer ---------------- */
