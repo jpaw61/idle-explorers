@@ -1562,7 +1562,7 @@ function tvShow2(c, ch, t) { // channels 10-21 (drawn inside the clipped 110x60 
 }
 function tvOwnsCh(i) { return i === 0 || !!(S.tvOwn && S.tvOwn[i]); }
 const tvEl = document.createElement('div');
-tvEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(460px,94vw);background:#10182ef5;border:3px solid #4dabf7;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
+tvEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;max-height:86vh;overflow:auto;width:min(460px,94vw);background:#10182ef5;border:3px solid #4dabf7;border-radius:16px;padding:14px;color:#fff;font:600 15px sans-serif;display:none;box-shadow:0 8px 30px #000a';
 document.body.appendChild(tvEl);
 function tvMenuRender() {
   const tb = 'padding:9px 14px;border-radius:10px;border:0;font:800 14px sans-serif;cursor:pointer;margin:8px 6px 4px 0;';
@@ -1855,6 +1855,21 @@ phoneEl.addEventListener('click', e => {
 });
 phoneEl.addEventListener('change', e => { const b = e.target.closest('[data-ph="tstyle"]'); if (b) { totiStyle = b.value; totiOpen(); } });
 phoneEl.addEventListener('wheel', e => { if (phoneEl.dataset.v === 'tok') { e.preventDefault(); tikN += e.deltaY < 0 ? -1 : 1; tikCard(); tikUntil = Date.now() + 30000; } }, { passive: false });
+
+/* ---------------- Scroll buttons (and the Up/Down arrow keys) for any open menu ---------------- */
+const scrollBtns = document.createElement('div');
+scrollBtns.style.cssText = 'position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:80;display:none;flex-direction:column;gap:10px';
+scrollBtns.innerHTML = ['up|\u25B2', 'down|\u25BC'].map(x => { const [d, g] = x.split('|'); return '<button data-sc="' + d + '" style="width:54px;height:54px;border-radius:14px;border:3px solid #fff;background:#4338ca;color:#fff;font:800 24px sans-serif;cursor:pointer;box-shadow:0 4px 12px #000a">' + g + '</button>'; }).join('');
+document.body.appendChild(scrollBtns);
+function scrollTarget() {
+  const cands = [tvEl, chestEl, invEl, flyEl, phoneEl, $('#modal.open .box')];
+  const vis = cands.filter(e => e && e.getClientRects().length);
+  return vis.find(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 4) || null;
+}
+function doScroll(dir) { const t = scrollTarget(); if (t) t.scrollTop += dir * 140; }
+setInterval(() => { scrollBtns.style.display = scrollTarget() ? 'flex' : 'none'; }, 300);
+scrollBtns.addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b) doScroll(b.dataset.sc === 'up' ? -1 : 1); });
+window.addEventListener('keydown', e => { if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && modal && !game && scrollTarget()) { e.preventDefault(); doScroll(e.code === 'ArrowUp' ? -1 : 1); } }, true);
 
 /* ---------------- Full inventory window (Space or Tab once you own the Backpack) ---------------- */
 const invEl = document.createElement('div');
