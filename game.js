@@ -2034,11 +2034,21 @@ function drawWorld() {
 
 /* ---------------- Multiplayer ---------------- */
 S.name = typeof S.name === 'string' ? S.name : '';
+const farPlayers = new Map(); // players in OTHER places (only filled while you have super vision)
+function farSet(id, scn, x, y, name, look, moving, eq0) {
+  if (typeof scn !== 'string' || scn === '_game' || !SC[scn] || scn.includes(':')) { farPlayers.delete(id); return; }
+  const eq = {}; if (eq0 && typeof eq0 === 'object') { for (const k in EQV) if (EQV[k].includes(eq0[k])) eq[k] = eq0[k]; if (Number.isInteger(eq0.dirty)) eq.dirty = eq0.dirty & 31; }
+  let f = farPlayers.get(id); if (!f) { f = { t: Math.random() * 9 }; farPlayers.set(id, f); }
+  Object.assign(f, { id, sc: scn, x: clamp(+x || 0, 0, W), y: clamp(+y || 0, 0, H), name: typeof name === 'string' ? name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '', look: look === -1 ? -1 : 1, moving: moving ? 1 : 0, eq, seen: Date.now() });
+}
 const remotes = new Map(); // id -> { x, y, tx, ty, name, look, moving, eq, t }
 let ws = null, retry = 1000, online = 0;
 const setNet = (txt, ok) => { const el = $('#net'); if (el) { el.textContent = txt; el.style.color = ok ? 'var(--good)' : 'var(--dim)'; } };
 /* ---- Quick chat: preset phrases only (no free typing), shown as speech bubbles ---- */
 const PHRASES = ['Hi!', 'Hello!', 'Bye!', 'Thanks!', 'Good game!', 'Nice!', 'Wow!', 'Haha', 'Follow me!', 'Wait for me', 'Yes', 'No'];
+// Emotes: little pictures that pop up over your head (they come after the phrases, so their numbers start at 12)
+const EMOTES = ['\u2764\uFE0F', '\u26A1', '\uD83D\uDCA7', '\u274C', '\u2705', '\u2B50', '\uD83D\uDD25', '\uD83D\uDE02', '\uD83D\uDE2D', '\uD83D\uDE21', '\uD83D\uDE2E', '\uD83D\uDE0D', '\uD83D\uDE0E', '\uD83E\uDD14', '\uD83D\uDE34', '\uD83E\uDD73', '\uD83D\uDC4D', '\uD83D\uDC4E', '\uD83D\uDC4F', '\uD83D\uDE4F', '\uD83D\uDCAA', '\uD83D\uDC4B', '\uD83C\uDF89', '\uD83D\uDC80', '\uD83D\uDC7B', '\u2753', '\u2757', '\uD83D\uDCAF', '\uD83D\uDCA4', '\uD83C\uDFB5', '\u2600\uFE0F', '\uD83C\uDF08', '\uD83C\uDF40', '\uD83D\uDCB0', '\uD83C\uDF81', '\uD83D\uDC51', '\uD83D\uDC8E', '\uD83D\uDE80', '\uD83D\uDC31', '\uD83D\uDC36', '\uD83E\uDD84', '\uD83C\uDF1F', '\uD83D\uDCA5', '\u2728', '\uD83D\uDE05', '\uD83E\uDD29', '\uD83E\uDD7A', '\uD83D\uDE31', '\uD83E\uDD23', '\uD83D\uDE07', '\uD83D\uDE24', '\uD83E\uDD1D', '\uD83C\uDFC6', '\uD83D\uDEE1\uFE0F', '\u2694\uFE0F', '\uD83C\uDFC1', '\uD83D\uDC94', '\uD83D\uDCA9', '\uD83C\uDF55', '\uD83C\uDF69', '\uD83C\uDF0A'];
+const SAYS = PHRASES.concat(EMOTES);
 const me = { say: 0, sid: 0, text: '', t: 0 };
 // Secret codes (press quick chat buttons in a row): Wait for me x4 gives infinite points for testing (and turns it off again), Wait for me, Haha, Good game!, Hello! also puts your points back.
 const TM_ON = [9, 9, 9, 9], TM_OFF = [9, 7, 4, 1]; // Wait for me four times (looks like one to onlookers) toggles test mode; Wait for me, Haha, Good game!, Hello! turns it off
@@ -2063,7 +2073,7 @@ let kHits = [];
 function secretTapK() { const t = performance.now(); kHits = kHits.filter(x => t - x < 3000); kHits.push(t); if (kHits.length >= 5) { kHits = []; if (!paused && !game && !modal && !mapOpen && !tpOpen) setPause(true); $('#secret').style.display = ''; secretRender(); } }
 function secretKey(code) { secSeq.push(code); secSeq = secSeq.slice(-SECRET.length); if (secSeq.join() === SECRET.join()) { secSeq = []; const c = $('#secret'); c.style.display = c.style.display === 'none' ? '' : 'none'; secretRender(); } }
 function sayPhrase(i) {
-  me.say = i; me.sid++; me.text = PHRASES[i]; me.t = 3.5;
+  me.say = i; me.sid++; me.text = SAYS[i]; me.t = i >= PHRASES.length ? 4.5 : 3.5;
   tmSeq.push(i); tmSeq = tmSeq.slice(-8);
   if (tmEnds(TM_ON)) { tmSeq = []; toggleInfinity(); }
   else if (tmEnds(TM_OFF)) { tmSeq = []; if (S.tmBackup != null) { S.points = S.tmBackup; S.tmBackup = null; save(); toast('Test mode off: your points are back'); } }
@@ -2071,11 +2081,13 @@ function sayPhrase(i) {
 function applySay(r, say, sid, isNew) { // show a bubble when a remote player's counter changes
   if (!Number.isInteger(sid)) return;
   if (isNew) { r.sid = sid; return; }
-  if (sid !== r.sid) { r.sid = sid; if (Number.isInteger(say) && PHRASES[say]) { r.text = PHRASES[say]; r.t2 = 3.5; } }
+  if (sid !== r.sid) { r.sid = sid; if (Number.isInteger(say) && SAYS[say]) { r.text = SAYS[say]; r.t2 = say >= PHRASES.length ? 4.5 : 3.5; } }
 }
 function drawBubble(text, x, y, t) {
   if (!text || t <= 0) return;
-  const w = Math.max(40, text.length * 8 + 22), a = Math.min(1, t * 2);
+  const a = Math.min(1, t * 2), em = EMOTES.includes(text);
+  if (em) { const bob = Math.sin(tNow * 6) * 2; ctx.save(); ctx.globalAlpha = a; rr(x - 24, y - 24 + bob, 48, 44, 18, '#fff', '#222'); ctx.beginPath(); ctx.moveTo(x - 6, y + 19 + bob); ctx.lineTo(x, y + 28 + bob); ctx.lineTo(x + 6, y + 19 + bob); ctx.fillStyle = '#fff'; ctx.fill(); txt(text, x, y - 1 + bob, 28, '#222'); ctx.restore(); return; }
+  const w = Math.max(40, text.length * 8 + 22);
   ctx.save(); ctx.globalAlpha = a; rr(x - w / 2, y - 14, w, 26, 13, '#fff', '#222'); txt(text, x, y, 14, '#222'); ctx.restore();
 }
 /* ---- Relay mode: no game server needed (this is how the public website works). Players swap positions through a
@@ -2152,7 +2164,7 @@ function relayPublish(o) {
 }
 function relayPeer(o) { // everything arriving from the relay is untrusted: validate and clamp it
   if (!o || typeof o.id !== 'string' || o.id === myId || o.id.length > 12 || !/^[a-z0-9]+$/.test(o.id)) return;
-  if (o.gone) { peers.delete(o.id); remotes.delete(o.id); relayInfo.delete(o.id); return; }
+  if (o.gone) { peers.delete(o.id); remotes.delete(o.id); farPlayers.delete(o.id); relayInfo.delete(o.id); return; }
   if (!peers.has(o.id) && peers.size >= 60) return;
   peers.set(o.id, Date.now());
   relayInfo.set(o.id, { zz: o.zz ? 1 : 0, off: Array.isArray(o.clk) && isFinite(+o.clk[0]) ? clamp(+o.clk[0], 0, 360000) : 0, ts: Array.isArray(o.clk) && isFinite(+o.clk[1]) ? clamp(Math.floor(+o.clk[1]), 0, 4e12) : 0, sh: cleanSh(o.sh), gv: cleanGv(o.gv), kn: cleanKn(o.kn), t: Date.now() });
@@ -2163,6 +2175,7 @@ function relayPeer(o) { // everything arriving from the relay is untrusted: vali
     v.name = nm; v.h = hh; v.t = Date.now(); v.id = String(o.id); if (Array.isArray(o.hf)) { v.fl = decodeFl(o.hf); if (visiting && visiting.pid === o.pid) visiting.fl = v.fl; }
   }
   const mine = netScene();
+  if (o.scene !== mine || mine === '_game') farSet(o.id, o.scene, o.x, o.y, o.name, o.look, o.moving, o.eq); else farPlayers.delete(o.id);
   if (mine === '_game' || o.scene !== mine || typeof o.scene !== 'string' || !/^[a-z0-9]+(:[a-z0-9]{8})?$/.test(o.scene) || !SC[o.scene.split(':')[0]]) { remotes.delete(o.id); return; }
   const eq = {}; if (o.eq && typeof o.eq === 'object') { for (const k in EQV) if (EQV[k].includes(o.eq[k])) eq[k] = o.eq[k]; if (Number.isInteger(o.eq.dirty)) eq.dirty = o.eq.dirty & 31; }
   const x = clamp(+o.x || 0, 0, W), y = clamp(+o.y || 0, 0, H), name = typeof o.name === 'string' ? o.name.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '';
@@ -2190,6 +2203,7 @@ function netConnect() {
     if (Array.isArray(d.h)) for (const [pid, nm, hs, hx, hy, hid] of d.h) { if (typeof pid !== 'string' || pid === S.pid) continue; let v = housesSeen.get(pid); if (!v) { v = { pid, fl: [] }; housesSeen.set(pid, v); } v.name = String(nm || '').slice(0, 16); v.h = { s: hs, x: clamp(+hx || 0, 0, W), y: clamp(+hy || 0, 0, H) }; v.t = Date.now(); if (hid) v.id = String(hid); }
     if (Array.isArray(d.w)) { srvW = d.w.slice(0, 100).map(a => [a && a[0] ? 1 : 0, +(a && a[1]) || 0, +(a && a[2]) || 0, String((a && a[3]) || ''), cleanSh(a && a[4]), cleanGv(a && a[5]), cleanKn(a && a[6])]); srvWt = Date.now(); }
     if (d.hf && visiting && d.hf.pid === visiting.pid) visiting.fl = decodeFl(d.hf.fl);
+    if (Array.isArray(d.f)) { const keep = new Set(); for (const a of d.f.slice(0, 60)) { if (!Array.isArray(a)) continue; keep.add(String(a[0])); farSet(String(a[0]), a[2], a[3], a[4], a[1], a[5], a[6], a[7]); } for (const k of [...farPlayers.keys()]) if (!keep.has(k)) farPlayers.delete(k); } else if (farPlayers.size) farPlayers.clear();
     online = d.n; setNet('Online \u00b7 ' + online + (online === 1 ? ' explorer' : ' explorers'), true);
     const seen = new Set();
     for (const [id, name, x, y, look, moving, eq, say, sid, rv, rp] of d.o) {
@@ -2203,7 +2217,7 @@ function netConnect() {
   ws.onclose = () => { remotes.clear(); online = 0; setNet('Offline \u00b7 retrying...'); setTimeout(netConnect, retry); retry = Math.min(15000, retry * 2); };
   ws.onerror = () => {};
 }
-const posMsg = () => Object.assign(shareOut(), { zz: iSleep() ? 1 : 0, clk: [Math.round(clkOff * 1000), clkTs], rps: rpsOut(), say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
+const posMsg = () => Object.assign(shareOut(), { sv: superVision() ? 1 : 0, zz: iSleep() ? 1 : 0, clk: [Math.round(clkOff * 1000), clkTs], rps: rpsOut(), say: me.say, sid: me.sid, t: 'pos', scene: netScene(), x: Math.round(P.x), y: Math.round(P.y), look: P.look, moving: P.moving ? 1 : 0, eq: Object.assign({}, S.eq, { feet: isOn('boots') ? 'boots' : null, color: S.color, dirty: dirtyBits() }), name: S.name, pid: S.pid, house: S.house ? { s: S.house.s, x: Math.round(S.house.x), y: Math.round(S.house.y) } : null, hf: (useRelay || Date.now() >= hfAt) && S.house ? (hfAt = Date.now() + 2000, compactFl()) : undefined, room: roomCode, rv: Date.now() < reviveUntil ? reviveTarget : '' });
 let reviveTarget = '', reviveUntil = 0, hfAt = 0;
 setInterval(() => {
   if (useRelay) { if (++relayTick % 3 === 0) relayPublish(posMsg()); return; } // ~3 updates a second through the relay
@@ -2469,7 +2483,15 @@ function botUpdate(dt) {
     b.x = nx; b.y = ny; b.moving = 1; if (Math.abs(dx) > 2) b.look = Math.sign(dx);
   }
 }
-const qc = $('#quickchat'); PHRASES.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', () => { sayPhrase(i); document.querySelector('canvas').focus(); }); qc.appendChild(b); });
+const qc = $('#quickchat'); let qcTab = 'chat';
+function qcRender() {
+  qc.innerHTML = ''; qc.className = 'qc' + (qcTab === 'emote' ? ' qe' : '');
+  const bar = document.createElement('div'); bar.style.cssText = 'grid-column:1/-1;display:flex;gap:6px';
+  [['chat', 'Phrases'], ['emote', 'Emotes']].forEach(([k, label]) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'flex:1;' + (qcTab === k ? 'outline:2px solid #ffd23f' : 'opacity:.75'); b.addEventListener('click', () => { qcTab = k; qcRender(); }); bar.appendChild(b); });
+  qc.appendChild(bar);
+  (qcTab === 'chat' ? PHRASES : EMOTES).forEach((t, n) => { const i = qcTab === 'chat' ? n : PHRASES.length + n; const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', () => { sayPhrase(i); document.querySelector('canvas').focus(); }); qc.appendChild(b); });
+}
+qcRender();
 $('#botBtn').addEventListener('click', () => { spawnBot(); const c = $('#canvas') || document.querySelector('canvas'); c && c.focus(); });
 $('#botClr').addEventListener('click', () => { bots.length = 0; });
 
@@ -2709,8 +2731,13 @@ function peekUpdate() {
     SC[n].draw();
     const here = bots.filter(b => b.scene === n && (!shop || b.y < 230)), ents = here.map(b => ({ y: b.y, f: () => { drawBlob(ctx, b.x, b.y, P.r, { skin: b.eq.skin, hat: b.eq.hat, glasses: b.eq.glasses, shirt: b.eq.shirt, feet: b.eq.feet, col: b.eq.color, t: b.t, moving: b.moving, look: b.look }); shadowTxt(b.name, b.x, b.y - 42, 13, '#fff'); drawBubble(b.text, b.x, b.y - 66, b.t2); } }));
     if (n === s0 && (!shop || P.y < 230)) ents.push({ y: P.y, f: () => { drawBlob(ctx, P.x, P.y, P.r, Object.assign(meLook(), { t: P.t, moving: P.moving, look: P.look })); shadowTxt(S.name || 'You', P.x, P.y - 42, 13, '#ffd23f'); } });
+    const lk = (e, x, y, t, mv, look) => ({ dirty: dirtyOf(e.dirty | 0), skin: e.skin, hat: e.hat, glasses: e.glasses, shirt: e.shirt, feet: e.feet, col: e.color, t, moving: mv, look });
+    const others = [];
+    if (n === s0) remotes.forEach(r => others.push({ name: r.name, x: r.x, y: r.y, t: r.t, moving: r.moving, look: r.look, eq: r.eq || {} }));
+    farPlayers.forEach(f => { if (f.sc === n && Date.now() - f.seen < 4000) others.push(f); });
+    for (const f of others) if (!shop || f.y < 230) ents.push({ y: f.y, f: () => { drawBlob(ctx, f.x, f.y, P.r, lk(f.eq, f.x, f.y, f.t || tNow, f.moving, f.look)); shadowTxt(f.name || 'Player', f.x, f.y - 42, 13, '#7dff9a'); } });
     ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
-    peek.who = here.map(b => b.name).concat(n === s0 && (!shop || P.y < 230) ? ['You'] : []);
+    peek.who = here.map(b => b.name).concat(others.filter(f => !shop || f.y < 230).map(f => (f.name || 'A player') + ' \uD83D\uDFE2')).concat(n === s0 && (!shop || P.y < 230) ? ['You'] : []);
   } finally { scene = s0; ctx = mainCtx; }
   if (shop) pkx.drawImage(pkoff, 240, 0, 480, 300, 0, 0, W, H); else pkx.drawImage(pkoff, 0, 0);
   pkx.fillStyle = '#000c'; pkx.fillRect(14, 12, 640, 34); pkx.font = 'bold 15px "Trebuchet MS", sans-serif'; pkx.textAlign = 'left'; pkx.textBaseline = 'middle'; pkx.fillStyle = '#00b3ff'; pkx.fillText('\u25C9 SUPER VISION  ' + peek.label + (shop ? ' entrance' : '') + (peek.who.length ? '  \u00B7  here: ' + peek.who.join(', ') : '  \u00B7  nobody here right now'), 26, 29);

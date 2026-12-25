@@ -49,8 +49,9 @@ wss.on('connection', ws => {
     if (SCENES.has(m.scene) || (typeof m.scene === 'string' && /^house2?:[a-z0-9]{8}$/.test(m.scene))) p.scene = m.scene;
     p.x = num(m.x, 0, 960, p.x); p.y = num(m.y, 0, 600, p.y);
     p.look = m.look === -1 ? -1 : 1; p.moving = m.moving ? 1 : 0;
-    p.say = Math.floor(num(m.say, 0, 11, 0)); p.sid = Math.floor(num(m.sid, 0, 1e9, 0)); // quick chat: phrase index + counter, never free text
+    p.say = Math.floor(num(m.say, 0, 127, 0)); p.sid = Math.floor(num(m.sid, 0, 1e9, 0)); // quick chat: phrase index + counter, never free text
     p.name = cleanName(m.name); // empty = no name tag
+    p.sv = m.sv ? 1 : 0; // has super vision: also gets told where players in other places are
     const eq = {};
     if (m.eq && typeof m.eq === 'object') for (const slot in EQ) if (EQ[slot].includes(m.eq[slot])) eq[slot] = m.eq[slot];
     if (Number.isInteger(m.eq && m.eq.dirty)) eq.dirty = m.eq.dirty & 31; // bits: hat, glasses, shirt, skin look brown; 16 = knocked down
@@ -81,7 +82,8 @@ setInterval(() => {
     const h = same.filter(p => p.pid && p.house && p.house.s === me.scene).map(p => [p.pid, p.name, p.house.s, p.house.x, p.house.y, String(p.id)]); // houses standing in my area
     const vm = /^house2?:([a-z0-9]{8})$/.exec(me.scene), owner = vm && same.find(p => p.pid === vm[1]);
     const w = same.map(p => [p.zz | 0, Math.round((p.clk || [0, 0])[0]), Math.round((p.clk || [0, 0])[1]), String(p.id), p.sh || 0, p.gv || 0, (p.kn && p.kn.length) ? p.kn : 0]); // everyone else in the lobby: asleep? and their clock
-    ws.send(JSON.stringify({ t: 's', n: list.length, o, h, w, hf: owner ? { pid: owner.pid, fl: owner.hf || [] } : undefined }));
+    const f = me.sv ? same.filter(p => p.scene !== me.scene && p.scene !== '_game' && !/^house/.test(p.scene)).slice(0, 60).map(p => [p.id, p.name, p.scene, Math.round(p.x), Math.round(p.y), p.look, p.moving, p.eq]) : undefined; // super vision: players elsewhere
+    ws.send(JSON.stringify({ t: 's', n: list.length, o, h, w, f, hf: owner ? { pid: owner.pid, fl: owner.hf || [] } : undefined }));
   }
 }, 100);
 
