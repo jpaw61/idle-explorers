@@ -336,6 +336,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit5' && gOk) { if (!S.owned.flashlight) toast('Buy the Flashlight at Mexicamart'); else { flashOn = !flashOn; toast(flashOn ? 'Flashlight on: nights are much brighter' : 'Flashlight off'); } return; }
   if (e.code === 'Digit6' && gOk) { if (!S.owned.bubbles) toast('Buy the Bubble Wand at Mexicamart'); else { bubOn = !bubOn; toast(bubOn ? 'Bubbles! +1 point every second' : 'Bubble wand away'); } return; }
   if (e.code === 'KeyN' && gOk) { if (!S.owned.hover) toast('Buy the Hoverboard at Mexicamart'); else { hoverOn = !hoverOn; toast(hoverOn ? 'Hoverboard on: you glide 60% faster' : 'Hoverboard off'); } return; }
+  if (e.code === 'KeyE' && gOk && !game && !modal && !paused && typeof nearAnimal === 'function' && nearAnimal()) { petAnimal(nearAnimal()); return; }
   if (e.code === 'KeyE' && gOk) { if (!S.owned.drone) toast('Buy the Drone at Mexicamart'); else { droneOn = !droneOn; toast(droneOn ? 'Drone launched! +3 points every second' : 'Drone landed'); } return; }
   if (e.code === 'Digit7' && gOk && (PAPER_ITEMS.some(hasInv) || hasInv('crayons'))) { drawOpen(); return; }
   if (e.code === 'Digit7' && gOk) { if (!S.owned.fan) toast('Buy the Fan at Mexicamart'); else { fanOn = !fanOn; toast(fanOn ? 'Fan on! Better sleep, and it takes 5 hits to knock you down' : 'Fan off'); fanHits = 0; } return; }
@@ -1190,7 +1191,7 @@ function newDay() {
   worn.forEach(sl => { const id = S.eq[sl]; if (S.dirty[id]) return; const days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
   save(); if (dirtied) toast('A new day! Your clothes got dirty and turned brown. Wash them in the washing machine'); else if (left < 99) toast('A new day! Your clothes are still clean for ' + left + ' more day' + (left === 1 ? '' : 's')); }
 const restWasher = () => { S.washerUsed = false; };
-/* ---------------- Animals: harmless wandering critters (press Q to pet) ---------------- */
+/* ---------------- Animals: harmless wandering critters (press E to pat) ---------------- */
 const OUT = ['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'neighborhood2', 'neighborhood3', 'park', 'parking'];
 const NHS = ['neighborhood', 'neighborhood2', 'neighborhood3'];
 const mkAt = (list, n, o) => { const r = o || {}; list.forEach(k => { r[k] = n; }); return r; };
@@ -1241,12 +1242,14 @@ function animalsTick(dt) {
     if (d.fly || !animBlock(scene, nx, ny)) { a.x = nx; a.y = ny; a.moving = true; if (Math.abs(dx) > 3) a.look = dx < 0 ? -1 : 1; } else { a.wait = 0.5; a.moving = false; a.tx = a.x; a.ty = a.y; }
   }
 }
+const nearAnimal = () => { let b = null, bd = 80; animals.forEach(a => { if (a.s !== scene) return; const d = Math.hypot(a.x - P.x, a.y - P.y); if (d < bd) { bd = d; b = a; } }); return b; };
 function petAnimal(a) {
   const d = ANIMALS[a.k]; a.love = 3; a.wait = Math.max(a.wait, 2.5); a.moving = false; a.look = P.x < a.x ? -1 : 1;
-  if (a.cd > 0 || petCd > 0) { toast('You pet the ' + d.n + '. ' + (d.says || '')); return; }
-  a.cd = 25; petCd = 1.5; S.points += 3; save(); toast('You pet the ' + d.n + '! ' + (d.says || '') + ' +3 points');
+  if (a.cd > 0) { toast('You pet the ' + d.n + '. ' + (d.says || '')); return; }
+  a.cd = 25; S.points += 3; save(); toast('You pet the ' + d.n + '! ' + (d.says || '') + ' +3 points');
 }
 function drawAnimal(a) {
+  if (nearAnimal() === a) shadowTxt('E: Pat', a.x, a.y - ANIMALS[a.k].sz - 14 - (ANIMALS[a.k].fly ? 28 : 0), 12, '#fff');
   const d = ANIMALS[a.k], c = ctx, bob = a.moving ? Math.abs(Math.sin(a.t * 10)) * 3 : 0, lift = d.fly ? 24 + Math.sin(a.t * 2 + a.x) * 4 : 0;
   c.save(); c.fillStyle = '#0003'; c.beginPath(); c.ellipse(a.x, a.y + 4, d.sz * 0.34, d.sz * 0.11, 0, 0, 7); c.fill(); c.restore();
   c.save(); c.translate(a.x, a.y - d.sz * 0.35 - bob - lift); c.scale(-a.look, 1); if (d.flutter) c.rotate(Math.sin(a.t * 14) * 0.25); txt(d.e, 0, 0, d.sz, '#fff'); c.restore();
@@ -1811,7 +1814,6 @@ function nearest(ref) {
   S.pets.forEach(p => { if (p.x != null && scene !== 'jail') list.push({ x: p.x, y: p.y, r: 46, label: (p.run ? '' : 'Pat ' + p.n + ' (' + petStatus(p) + ')'), act() { const fi = S.inv.findIndex(e => e && e.id === 'petfood'); if (p.run) return; if (fi >= 0 && petStatus(p) !== 'full') feedPet(p, fi); else if (p.cd > 0) toast(p.n + ' is happy already!'); else { p.cd = 20; S.points += 1; toast(p.n + ' loves it! +1 point'); } } }); });
   S.kids.forEach((k, i) => { if (k.x != null && scene !== 'jail') list.push({ x: k.x, y: k.y, r: 52, label: 'Play with ' + k.name, act() { kidMenu(i); } }); });
   if (wildKid && wildKid.scene === scene) list.push({ x: wildKid.x, y: wildKid.y, r: 62, label: S.best.length ? (S.kids.length ? 'Meet ' + wildKid.name + ' (you already have a kid)' : 'Adopt ' + wildKid.name + ' (+1 point)') : 'Talk to the lost kid', act() { kidTalkWild(); } });
-  animals.forEach(a => { const d = ANIMALS[a.k]; if (a.s === scene && !d.fly) list.push({ x: a.x, y: a.y, r: 52, label: 'Pet the ' + d.n, act() { petAnimal(a); } }); });
   if (isNH(scene)) {
     if (isNH(scene)) NPCS.filter(n => npcArea(n) === scene).forEach(n => { const g = npcGeo(n); list.push({ x: n.x, y: n.y, r: 60, label: 'Talk to ' + n.name, act() { openTalk(n); } }); list.push({ x: g.cx, y: g.doorY, r: 56, label: 'Enter ' + n.name + "'s house (knock first: M)", act() { enterNpcHouse(n); } }); });
     NH_LOTS.forEach(l => { if (l.a !== scene || l.npc != null || allHouses(scene).some(x => x.h.x === l.x && x.h.y === l.y)) return; list.push({ x: l.x, y: l.y + 81, r: 70, label: 'Buy this furnished house (' + SALE_PRICE + ' pts)', act() { buyLotHouse(l); } }); });
