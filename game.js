@@ -1095,7 +1095,7 @@ function drawCop() {
   // you
   if (!(ph === 'lose' && t > 2.6)) drawBlob(c, meX, 450, P.r, Object.assign(meLook(), { t: tNow * 3, moving: ph === 'lose' && t > 1.4 && t < 2.6, look: lk }));
   shadowTxt(S.name || 'You', meX, 408, 13, '#ffd23f');
-  if (ph === 'arrive' && t > 2) { rr(300, 330, 190, 40, 14, '#fff', '#222'); txt('Come with me!', 395, 351, 20, '#222'); }
+  if (ph === 'arrive' && t > 2) { rr(270, 330, 250, 40, 14, '#fff', '#222'); txt(copAddress(), 395, 351, 20, '#222'); }
   if (ph === 'arrive') { shadowTxt('\uD83D\uDEA8 POLICE! \uD83D\uDEA8', 480, 60, 34, '#ff6b7a'); txt('You hit ' + k.victim + ' with your weapon!', 480, 100, 18, '#fff'); }
   if (ph === 'fight') {
     const left = Math.max(0, COP_FIGHT - t), tot = Math.max(1, k.me + k.ai), frac = k.me / tot;
@@ -1404,6 +1404,22 @@ window.addEventListener('keydown', e => { // while drawing: Q = next color, hold
   else if (e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); drSpace = true; }
 }, true);
 window.addEventListener('keyup', e => { if (e.code === 'Space') { drSpace = false; drSpaceOn = false; } });
+/* ---------------- Pick your gender at the start of every new game (every save slot asks once) ---------------- */
+S.gender = ['boy', 'girl', 'other'].includes(S.gender) ? S.gender : '';
+const genderEl = document.createElement('div');
+genderEl.style.cssText = 'position:fixed;inset:0;z-index:120;background:radial-gradient(circle at 50% 30%,#2a2f6b,#0b0b1a);display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;font:700 18px sans-serif;text-align:center;padding:20px';
+genderEl.innerHTML = '<div style="font-size:clamp(26px,5vw,44px);color:#ffd23f;margin-bottom:6px">IDLE EXPLORERS</div><div style="font-size:clamp(18px,3vw,26px);margin-bottom:22px">Welcome, explorer! Are you a...</div>'
+  + '<div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center">'
+  + '<button data-gd="boy" style="width:150px;padding:18px 10px;border-radius:20px;border:4px solid #4fa3ff;background:#1d3b7a;color:#fff;font:800 22px sans-serif;cursor:pointer">\uD83D\uDC66<br>Boy</button>'
+  + '<button data-gd="girl" style="width:150px;padding:18px 10px;border-radius:20px;border:4px solid #ff7ac8;background:#7a1d55;color:#fff;font:800 22px sans-serif;cursor:pointer">\uD83D\uDC67<br>Girl</button>'
+  + '<button data-gd="other" style="width:150px;padding:18px 10px;border-radius:20px;border:4px solid #7ed957;background:#1d5a2a;color:#fff;font:800 22px sans-serif;cursor:pointer">\uD83C\uDF08<br>Rather not say</button></div>'
+  + '<div style="margin-top:20px;font-size:13px;opacity:.7;font-weight:600">You only pick once for this save file.</div>';
+document.body.appendChild(genderEl);
+function genderShow() { if (S.gender || labBackup) return; modal = 'gender'; keys = {}; genderEl.style.display = 'flex'; }
+genderEl.addEventListener('click', e => { const b = e.target.closest('[data-gd]'); if (!b) return; S.gender = b.dataset.gd; save(); genderEl.style.display = 'none'; if (modal === 'gender') modal = null; toast(S.gender === 'boy' ? 'Welcome, young man! Have fun exploring!' : S.gender === 'girl' ? 'Welcome, young lady! Have fun exploring!' : 'Welcome, explorer! Have fun exploring!'); });
+window.addEventListener('keydown', e => { if (genderEl.style.display === 'flex') { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // the game waits until you choose
+const copAddress = () => S.gender === 'boy' ? 'Come with me, sir!' : S.gender === 'girl' ? "Come with me, ma'am!" : 'Come with me!';
+setTimeout(genderShow, 350);
 function updateWorld(dt) {
   jailTick(dt); mzTick(dt);
   if (!game && !paused && !labBackup && OUT.includes(scene)) animalsTick(dt);
