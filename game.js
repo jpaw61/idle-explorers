@@ -3856,12 +3856,16 @@ function Baseball() {
 
 /* ---------------- Main loop ---------------- */
 let last = performance.now();
+let perfEma = 5, perfHalf = false, perfFlip = false;
 function frame(now) {
+  if (perfHalf && (perfFlip = !perfFlip)) { requestAnimationFrame(frame); return; } // slow device: draw every other frame (30 fps) so the game stays smooth
+  const pt0 = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   netUpdate(dt); botUpdate(dt); drawBotScreen(dt); tpUpdate(dt); peekUpdate(); if (me.t > 0) me.t -= dt;
   if (cop) { copTick(dt); if (cop) drawCop(); } else if (ms) { msTick(dt); if (ms) drawMs(); } else if (flight) { flight.t += dt; drawFlight(); if (flight && flight.t >= flight.dur) finishFlight(); } else if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
   gfxPost();
   tap = {};
+  perfEma = perfEma * 0.95 + (performance.now() - pt0) * 0.05; if (!perfHalf && perfEma > 11) perfHalf = true; else if (perfHalf && perfEma < 5) perfHalf = false;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
