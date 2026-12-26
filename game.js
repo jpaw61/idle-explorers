@@ -165,7 +165,7 @@ const MAX_STACK = 1; // one item per slot (older saved stacks still cash in fine
 // gadgets (iDad, speaker...) live in your backpack: carry them to use them, or keep them in a chest
 const GADGET = { idad: ['\uD83D\uDCF1', 'KeyI', 'iDad'], ps: ['\uD83C\uDFAE', 'KeyL', 'PlayStation Controller'], pong: ['\uD83E\uDD64', 'KeyU', 'Mini Cup Pong'], massage: ['\uD83D\uDC86', 'KeyJ', 'Massage Gun'], speaker: ['\uD83D\uDD0A', 'Music', 'Smart Speaker'], fan: ['\uD83C\uDF00', 'Digit7', 'Fan'], flashlight: ['\uD83D\uDD26', 'Digit5', 'Flashlight'], bubbles: ['\uD83E\uDEE7', 'Digit6', 'Bubble Wand'], hover: ['\uD83D\uDEF9', 'KeyN', 'Hoverboard'], drone: ['\uD83D\uDE81', 'KeyE', 'Drone'], solar: ['\u2600\uFE0F', null, 'Solar Panel'], mlauncher: ['\uD83D\uDE80', 'KeyU', 'Missile Launcher'] };
 const gadgetName = id => GADGET[id][2];
-const lootById = id => LOOT.find(l => l.id === id) || (id === 'petfood' ? { id, name: 'Pet Food', icon: '\uD83E\uDD6B', value: 0 } : null) || (typeof mallInfo === 'function' && mallInfo(id) ? (x => ({ id, name: x.name, icon: x.icon, value: 0 }))(mallInfo(id)) : null) || (typeof KID_ITEMS !== 'undefined' && KID_ITEMS.find(x => x[0] === id) ? (x => ({ id, name: x[1], icon: x[2], value: 0 }))(KID_ITEMS.find(x => x[0] === id)) : null) || (id === 'cpaper' ? { id, name: 'Colored Paper Set', icon: '\uD83D\uDFE6', value: 0 } : id === 'gpaper' ? { id, name: 'Gold Paper', icon: '\uD83D\uDFE8', value: 0 } : id === 'paper' ? { id, name: 'Stack of Paper', icon: '\uD83D\uDCC4', value: 0 } : id === 'crayons' ? { id, name: 'Crayon Set', icon: '\uD83D\uDD8D\uFE0F', value: 0 } : null) || (id === 'missile' ? { id, name: 'Nuke', icon: '\uD83D\uDCA3', value: 0 } : null) || (GADGET[id] ? { id, name: gadgetName(id), icon: GADGET[id][0], value: 0, gadget: true } : null);
+const lootById = id => LOOT.find(l => l.id === id) || (id === 'sledge' ? { id, name: 'Sledgehammer', icon: '\uD83D\uDD28', value: 0 } : null) || (id === 'petfood' ? { id, name: 'Pet Food', icon: '\uD83E\uDD6B', value: 0 } : null) || (typeof mallInfo === 'function' && mallInfo(id) ? (x => ({ id, name: x.name, icon: x.icon, value: 0 }))(mallInfo(id)) : null) || (typeof KID_ITEMS !== 'undefined' && KID_ITEMS.find(x => x[0] === id) ? (x => ({ id, name: x[1], icon: x[2], value: 0 }))(KID_ITEMS.find(x => x[0] === id)) : null) || (id === 'cpaper' ? { id, name: 'Colored Paper Set', icon: '\uD83D\uDFE6', value: 0 } : id === 'gpaper' ? { id, name: 'Gold Paper', icon: '\uD83D\uDFE8', value: 0 } : id === 'paper' ? { id, name: 'Stack of Paper', icon: '\uD83D\uDCC4', value: 0 } : id === 'crayons' ? { id, name: 'Crayon Set', icon: '\uD83D\uDD8D\uFE0F', value: 0 } : null) || (id === 'missile' ? { id, name: 'Nuke', icon: '\uD83D\uDCA3', value: 0 } : null) || (GADGET[id] ? { id, name: gadgetName(id), icon: GADGET[id][0], value: 0, gadget: true } : null);
 function syncGadgets() { if (labBackup) return; for (const id in GADGET) S.owned[id] = S.inv.some(e => e && e.id === id); } // you can only use the gadgets you are carrying
 const gadgetHeld = id => S.inv.some(e => e && e.id === id) || S.fl.some(f => f.st && f.st.some(e => e && e.id === id));
 const BACKPACK_COST = 400, invSize = () => S.owned.backpack ? Math.max(10, S.inv.length) : 3; // you start with 3 slots; the Backpack (shop > Items) gives you 10
@@ -178,6 +178,7 @@ function renderInv() {
 function useSlot(i) {
   const e = S.inv[i], l = e && lootById(e.id); if (!l) return;
   if (l.id === 'missile' || l.id === 'mlauncher') { missileUse(l.id); return; }
+  if (l.id === 'sledge') { toast('Stand next to a building you built (house, Mall, Storage Depot, Pet Shop) and press Q to smash it'); return; }
   if (l.id === 'petfood') { feedUse(i); return; }
   if (typeof mallInfo === 'function' && mallInfo(l.id)) { mallUse(i); return; }
   if (typeof KID_ITEMS !== 'undefined' && KID_ITEMS.some(x => x[0] === l.id)) { kidItemUse(l.id); return; }
@@ -283,6 +284,7 @@ $('#modal').addEventListener('click', e => {
   if (d.cpbuy && cpSel.length === 3 && S.points >= CPAPER_COST && (hasInv('cpaper') || canAdd('cpaper'))) { S.points -= CPAPER_COST; if (!hasInv('cpaper')) addItem('cpaper'); cpSel.forEach(k => { S.cpap[k] = (+S.cpap[k] || 0) + 10; }); toast('Bought colored paper: 10 sheets of each of your 3 colors!'); cpSel = []; }
   if (d.gpbuy && S.points >= GPAPER_COST && (hasInv('gpaper') || canAdd('gpaper'))) { S.points -= GPAPER_COST; if (!hasInv('gpaper')) addItem('gpaper'); S.cpap.gold = (+S.cpap.gold || 0) + 10; toast('Bought 10 sheets of gold paper!'); }
   if (d.bluebuy && !S.owned.blueprint && S.points >= BLUEPRINT_COST) { S.points -= BLUEPRINT_COST; S.owned.blueprint = true; toast('Bought the Construction Blueprint! Chop the two bottom-right trees to build a Mall'); }
+  if (d.slbuy && S.points >= SLEDGE_COST && canAdd('sledge')) { S.points -= SLEDGE_COST; addItem('sledge'); toast('Bought the Sledgehammer! Use Q next to a building you built'); }
   if (d.pfbuy && S.points >= PETFOOD_COST && canAdd('petfood')) { S.points -= PETFOOD_COST; addItem('petfood'); toast('Bought Pet Food! Use it to feed your pets'); }
   if (d.kbuy) { const t = kidItemInfo(d.kbuy); if (t && S.points >= t[3] && canAdd(t[0])) { S.points -= t[3]; addItem(t[0]); toast('Bought ' + t[1] + '! It is in your backpack'); } else if (t && !canAdd(t[0])) toast('Your inventory is full! Make room first'); }
   if (d.crbuy && !hasInv('crayons') && S.points >= CRAYON_COST && canAdd('crayons')) { S.points -= CRAYON_COST; addItem('crayons'); toast('Bought a crayon set! With paper too, press 7 to draw'); }
@@ -1520,7 +1522,8 @@ function kidDo(a) {
 kidEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) kidDo(b.dataset.k); });
 function kidRowsHtml() {
   const row = (t, kind) => '<div class="row"><div class="nm">' + t[2] + ' ' + t[1] + (S.inv.some(e => e && e.id === t[0]) ? ' <span class="tag">you have it</span>' : '') + '<small>' + t[4] + '</small></div><button data-kbuy="' + t[0] + '" ' + (S.points < t[3] || !canAdd(t[0]) ? 'disabled' : '') + '>' + t[3] + ' pts</button></div>';
-  const pf = '<div class="row"><div class="nm">\uD83E\uDD6B Pet Food<small>Feed your pet: click it in your backpack, or press Q next to a hungry pet. Pets that are not fed for about 45 minutes run away forever! +2 points each time.</small></div><button data-pfbuy="1" ' + (S.points < PETFOOD_COST || !canAdd("petfood") ? 'disabled' : '') + '>' + PETFOOD_COST + ' pts</button></div>';
+  const sl = '<div class="row"><div class="nm">\uD83D\uDD28 Sledgehammer' + (S.inv.some(e => e && e.id === 'sledge') ? ' <span class="tag">you have it</span>' : '') + '<small>Smash a building you built (house, Mall, Storage Depot or Pet Shop): stand next to it and press Q. The trees you chopped to build it grow back!</small></div><button data-slbuy="1" ' + (S.points < SLEDGE_COST || !canAdd('sledge') ? 'disabled' : '') + '>' + SLEDGE_COST + ' pts</button></div>';
+  const pf = sl + '<div class="row"><div class="nm">\uD83E\uDD6B Pet Food<small>Feed your pet: click it in your backpack, or press Q next to a hungry pet. Pets that are not fed for about 45 minutes run away forever! +2 points each time.</small></div><button data-pfbuy="1" ' + (S.points < PETFOOD_COST || !canAdd("petfood") ? 'disabled' : '') + '>' + PETFOOD_COST + ' pts</button></div>';
   const bp = pf + '<div class="row"><div class="nm">\uD83D\uDCD0 Construction Blueprint' + (S.owned.blueprint ? ' <span class="tag">you have it</span>' : '') + '<small>Lets you build a Mall! Chop two trees in the bottom right of an area for a Mall, two of the three in the top right for a Storage Depot, or two of the three in the top left for a Pet Shop. Costs a lot!</small></div><button data-bluebuy="1" ' + (S.owned.blueprint || S.points < BLUEPRINT_COST ? 'disabled' : '') + '>' + BLUEPRINT_COST + ' pts</button></div>';
   return bp + '<div class="empty" style="padding:8px 0 2px">\uD83D\uDC6B Friends and kids: give gifts to neighbors to become best friends, then adopt a lost kid on the streets!</div>' + GIFTS.map(row).join('') + TOYS.map(row).join('');
 }
@@ -1618,6 +1621,18 @@ SC.mall = {
     rect(400, 530, 160, 70, '#c9bfa8'); txt('EXIT', 480, 575, 18, '#555');
   } };
 function mallSiteHint() {}
+/* ---- Sledgehammer: smash buildings you built; the chopped trees grow back ---- */
+const SLEDGE_COST = 800, BUILT = { house: 'House', mall: 'Mall', depot: 'Storage Depot', petshop: 'Pet Shop' };
+function smashBuilding(k) {
+  const b = S[k]; if (!b) return; const T = TREES[b.s], cut = cutOf(b.s); let n = 0;
+  if (T) T.list.forEach((t, i) => { if (cut[i] && Math.hypot(t[0] - b.x, t[1] - b.y) < 230) { delete cut[i]; n++; } });
+  if (k === 'house') S.fl.forEach(o => { o.pos = null; });
+  S[k] = null; save(); toast('CRASH! The ' + BUILT[k] + ' was smashed to bits.' + (n ? ' ' + n + ' trees grew back!' : '')); renderBoosts();
+}
+function sledgeEntries(list) {
+  if (!S.inv.some(e => e && e.id === 'sledge')) return;
+  Object.keys(BUILT).forEach(k => { const b = S[k]; if (b && b.s === scene) list.push({ x: b.x - 100, y: b.y + 80, r: 60, label: '\uD83D\uDD28 Smash the ' + BUILT[k] + ' with the Sledgehammer', act() { smashBuilding(k); } }); });
+}
 /* ---------------- Pet Shop (top-left trees): buy an emoji pet and name it ---------------- */
 const PETSHOP_COST = 2000, PET_MAX = 6;
 S.petshop = S.petshop && typeof S.petshop === 'object' && SC[S.petshop.s] ? S.petshop : null; S.pets = Array.isArray(S.pets) ? S.pets.filter(p => p && p.e).slice(0, PET_MAX).map(p => ({ e: String(p.e), n: String(p.n || 'Pet').slice(0, 14), price: +p.price || 0, fed: +p.fed || Date.now() })) : [];
@@ -1812,6 +1827,7 @@ function nearest(ref) {
     if (S.mall && S.mall.s === scene) list.push({ x: S.mall.x, y: S.mall.y + 80, r: 70, label: 'Enter the Mall', act() { goto('mall', 480, 520); } });
     if (S.depot && S.depot.s === scene) list.push({ x: S.depot.x, y: S.depot.y + 70, r: 70, label: 'Enter the Storage Depot', act() { goto('depot', 480, 500); } });
     const ds0 = depotSite(scene); if (ds0) list.push({ x: ds0.x, y: ds0.y, r: 120, label: 'Build the Storage Depot (' + DEPOT_COST + ' pts)', act() { depotOffer = { s: scene, x: ds0.x, y: ds0.y }; mallOffer = null; houseOffer = null; openModal('house', false); } });
+    sledgeEntries(list);
     if (S.petshop && S.petshop.s === scene) list.push({ x: S.petshop.x, y: S.petshop.y + 70, r: 70, label: 'Enter the Pet Shop', act() { goto('petshop', 480, 500); toast('The pet seller says: Hey! Come buy a pet if you want!'); } });
     const ps0 = petshopSite(scene); if (ps0) list.push({ x: ps0.x, y: ps0.y, r: 120, label: 'Build the Pet Shop (' + PETSHOP_COST + ' pts)', act() { petshopOffer = { s: scene, x: ps0.x, y: ps0.y }; depotOffer = null; mallOffer = null; houseOffer = null; openModal('house', false); } });
     const ms0 = mallSite(scene); if (ms0) list.push({ x: ms0.x, y: ms0.y, r: 120, label: 'Build the Mall (' + MALL_COST + ' pts)', act() { mallOffer = { s: scene, x: ms0.x, y: ms0.y }; houseOffer = null; openModal('house', false); } });
