@@ -336,7 +336,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit5' && gOk) { if (!S.owned.flashlight) toast('Buy the Flashlight at Mexicamart'); else { flashOn = !flashOn; toast(flashOn ? 'Flashlight on: nights are much brighter' : 'Flashlight off'); } return; }
   if (e.code === 'Digit6' && gOk) { if (!S.owned.bubbles) toast('Buy the Bubble Wand at Mexicamart'); else { bubOn = !bubOn; toast(bubOn ? 'Bubbles! +1 point every second' : 'Bubble wand away'); } return; }
   if (e.code === 'KeyN' && gOk) { if (!S.owned.hover) toast('Buy the Hoverboard at Mexicamart'); else { hoverOn = !hoverOn; toast(hoverOn ? 'Hoverboard on: you glide 60% faster' : 'Hoverboard off'); } return; }
-  if (e.code === 'KeyE' && gOk && !game && !modal && !paused && typeof nearAnimal === 'function' && nearAnimal()) { petAnimal(nearAnimal()); return; }
+  if (e.code === 'KeyY' && gOk && !game && !modal && !paused && typeof nearAnimal === 'function' && nearAnimal()) { petAnimal(nearAnimal()); return; }
+  if (e.code === 'KeyE' && gOk && !game && !modal && !paused && typeof nearMyPet === 'function' && nearMyPet()) { patMyPet(nearMyPet()); return; }
   if (e.code === 'KeyE' && gOk) { if (!S.owned.drone) toast('Buy the Drone at Mexicamart'); else { droneOn = !droneOn; toast(droneOn ? 'Drone launched! +3 points every second' : 'Drone landed'); } return; }
   if (e.code === 'Digit7' && gOk && (PAPER_ITEMS.some(hasInv) || hasInv('crayons'))) { drawOpen(); return; }
   if (e.code === 'Digit7' && gOk) { if (!S.owned.fan) toast('Buy the Fan at Mexicamart'); else { fanOn = !fanOn; toast(fanOn ? 'Fan on! Better sleep, and it takes 5 hits to knock you down' : 'Fan off'); fanHits = 0; } return; }
@@ -1191,7 +1192,7 @@ function newDay() {
   worn.forEach(sl => { const id = S.eq[sl]; if (S.dirty[id]) return; const days = (S.cleanDays[id] == null ? 1 : S.cleanDays[id]) - 1; if (days <= 0) { S.dirty[id] = true; delete S.cleanDays[id]; dirtied++; } else { S.cleanDays[id] = days; left = Math.min(left, days); } });
   save(); if (dirtied) toast('A new day! Your clothes got dirty and turned brown. Wash them in the washing machine'); else if (left < 99) toast('A new day! Your clothes are still clean for ' + left + ' more day' + (left === 1 ? '' : 's')); }
 const restWasher = () => { S.washerUsed = false; };
-/* ---------------- Animals: harmless wandering critters (press E to pat) ---------------- */
+/* ---------------- Animals: harmless wandering critters (press Y to pat) ---------------- */
 const OUT = ['hub', 'forest', 'beach', 'arcade', 'stadium', 'neighborhood', 'neighborhood2', 'neighborhood3', 'park', 'parking'];
 const NHS = ['neighborhood', 'neighborhood2', 'neighborhood3'];
 const mkAt = (list, n, o) => { const r = o || {}; list.forEach(k => { r[k] = n; }); return r; };
@@ -1249,7 +1250,7 @@ function petAnimal(a) {
   a.cd = 25; S.points += 3; save(); toast('You pet the ' + d.n + '! ' + (d.says || '') + ' +3 points');
 }
 function drawAnimal(a) {
-  if (nearAnimal() === a) shadowTxt('E: Pat', a.x, a.y - ANIMALS[a.k].sz - 14 - (ANIMALS[a.k].fly ? 28 : 0), 12, '#fff');
+  if (nearAnimal() === a) shadowTxt('Y: Pat', a.x, a.y - ANIMALS[a.k].sz - 14 - (ANIMALS[a.k].fly ? 28 : 0), 12, '#fff');
   const d = ANIMALS[a.k], c = ctx, bob = a.moving ? Math.abs(Math.sin(a.t * 10)) * 3 : 0, lift = d.fly ? 24 + Math.sin(a.t * 2 + a.x) * 4 : 0;
   c.save(); c.fillStyle = '#0003'; c.beginPath(); c.ellipse(a.x, a.y + 4, d.sz * 0.34, d.sz * 0.11, 0, 0, 7); c.fill(); c.restore();
   c.save(); c.translate(a.x, a.y - d.sz * 0.35 - bob - lift); c.scale(-a.look, 1); if (d.flutter) c.rotate(Math.sin(a.t * 14) * 0.25); txt(d.e, 0, 0, d.sz, '#fff'); c.restore();
@@ -1703,6 +1704,8 @@ setInterval(() => {
   S.pets.forEach(p => { const a = now - p.fed; if (a > PET_GONE * 0.66 && !p.warn) { p.warn = true; toast(p.n + ' is very hungry! Feed it pet food soon or it will run away!'); } if (a > PET_GONE && !p.run) { p.run = 1; toast(p.n + ' ran away because nobody fed it...'); } });
   if (S.pets.some(p => p.run && (p.x == null || p.x < -40 || p.x > W + 40 || p.run > 7))) { S.pets = S.pets.filter(p => !(p.run && (p.x == null || p.x < -40 || p.x > W + 40 || p.run > 7))); save(); }
 }, 2000);
+const nearMyPet = () => { let b = null, bd = 80; S.pets.forEach(p => { if (p.run || p.x == null) return; const d = Math.hypot(p.x - P.x, p.y - P.y); if (d < bd) { bd = d; b = p; } }); return b; };
+function patMyPet(p) { const fi = S.inv.findIndex(e => e && e.id === 'petfood'); if (fi >= 0 && petStatus(p) !== 'full') { feedPet(p, fi); return; } p.love = 1; if (p.cd > 0) toast('You pat ' + p.n + '. ' + p.e); else { p.cd = 20; S.points += 1; toast(p.n + ' loves it! +1 point'); } }
 function petsTick(dt) {
   let prev = S.kids.length && S.kids[0].x != null ? { x: S.kids[0].x, y: S.kids[0].y } : { x: P.x, y: P.y };
   S.pets.forEach((p, i) => {
@@ -1712,7 +1715,7 @@ function petsTick(dt) {
     if (p.run) { p.run += dt; p.rx = p.rx || (p.x < P.x ? -1 : 1); p.x += p.rx * 260 * dt; } p.t = (p.t || 0) + dt; if (p.cd > 0) p.cd -= dt; if (!p.run) prev = { x: p.x, y: p.y };
   });
 }
-function drawPet(p) { const bob = Math.abs(Math.sin((p.t || 0) * 6)) * 3; txt(p.e, p.x, p.y - bob, 24, '#000'); shadowTxt(p.n + (petStatus(p) !== 'full' ? ' \uD83C\uDF56?' : ''), p.x, p.y - 22, 11, '#ffd9ee'); }
+function drawPet(p) { if (nearMyPet() === p) shadowTxt('E: Pat', p.x, p.y - 38, 12, '#fff'); const bob = Math.abs(Math.sin((p.t || 0) * 6)) * 3; txt(p.e, p.x, p.y - bob, 24, '#000'); shadowTxt(p.n + (petStatus(p) !== 'full' ? ' \uD83C\uDF56?' : ''), p.x, p.y - 22, 11, '#ffd9ee'); }
 /* ---------------- Storage Depot (top-right trees): rent a small (50) or large (150) storage container ---------------- */
 const DEPOT_COST = 2500, STORE_SMALL = [50, 800], STORE_LARGE = [150, 2000];
 S.depot = S.depot && typeof S.depot === 'object' && SC[S.depot.s] ? S.depot : null; S.store = S.store && Array.isArray(S.store.items) ? { cap: Math.max(0, +S.store.cap | 0), items: S.store.items.filter(e => e && e.id).slice(0, 150) } : { cap: 0, items: [] };
@@ -1812,7 +1815,6 @@ function nearest(ref) {
   remotes.forEach(r => { if (((r.eq && r.eq.dirty) | 0) & 16) list.push({ x: r.x, y: r.y, r: 70, label: 'Revive ' + (r.name || 'this player'), act() { reviveTarget = String(r.id); reviveUntil = Date.now() + 2500; toast('You are reviving ' + (r.name || 'them') + '...'); } }); });
   allHouses(scene).forEach(x => list.push({ x: x.h.x, y: x.h.y + 81, r: 56, label: x.own ? 'Enter the house' : "Enter " + x.name + "'s house", act() { if (x.own) { visiting = null; goto('house', 480, 510); } else { const v = housesSeen.get(x.pid); const gate = knGate(x, v); if (gate) { toast(gate); return; } visiting = { pid: x.pid, name: x.name, h: Object.assign({}, x.h), fl: v && v.fl ? v.fl : [] }; goto('house', 480, 510); toast("You are visiting " + x.name + "'s house"); } } }));
   (CARS[scene] || []).forEach(q => list.push({ x: q.x, y: q.y, r: 70, label: 'Take the car (H)', act() { startDrive(q); } }));
-  S.pets.forEach(p => { if (p.x != null && scene !== 'jail') list.push({ x: p.x, y: p.y, r: 46, label: (p.run ? '' : 'Pat ' + p.n + ' (' + petStatus(p) + ')'), act() { const fi = S.inv.findIndex(e => e && e.id === 'petfood'); if (p.run) return; if (fi >= 0 && petStatus(p) !== 'full') feedPet(p, fi); else if (p.cd > 0) toast(p.n + ' is happy already!'); else { p.cd = 20; S.points += 1; toast(p.n + ' loves it! +1 point'); } } }); });
   S.kids.forEach((k, i) => { if (k.x != null && scene !== 'jail') list.push({ x: k.x, y: k.y, r: 52, label: 'Play with ' + k.name, act() { kidMenu(i); } }); });
   if (wildKid && wildKid.scene === scene) list.push({ x: wildKid.x, y: wildKid.y, r: 62, label: S.best.length ? (S.kids.length ? 'Meet ' + wildKid.name + ' (you already have a kid)' : 'Adopt ' + wildKid.name + ' (+1 point)') : 'Talk to the lost kid', act() { kidTalkWild(); } });
   if (isNH(scene)) {
