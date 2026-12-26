@@ -1566,14 +1566,15 @@ const MALL_STORES = [
   { n: 'Dollar Tre', ic: '\uD83D\uDCB2', col: '#2e9e4f', kind: 'gift', tag: 'Cheap and cheerful', price: [3, 40], nouns: ['Keychain', 'Sticker Pack', 'Bouncy Ball', 'Magnet', 'Pencil Set', 'Eraser', 'Whistle', 'Party Hat', 'Balloon Pack', 'Notebook', 'Fidget Spinner', 'Pin Badge', 'Card Game', 'Sunglasses'] },
   { n: 'Toy Barn', ic: '\uD83E\uDE80', col: '#e53935', kind: 'toy', tag: 'Toys', price: [10, 260], nouns: ['Action Figure', 'Building Blocks', 'Toy Train', 'Doll', 'RC Car', 'Rocket Ship', 'Puzzle', 'Board Game', 'Water Blaster', 'Slime Kit', 'Marble Run', 'Play Tent', 'Toy Robot', 'Spinning Top'] }];
 const MALL_ADJ = ['Shiny', 'Giant', 'Tiny', 'Rainbow', 'Sparkly', 'Turbo', 'Super', 'Cozy', 'Mega', 'Magic', 'Golden', 'Silver', 'Neon', 'Fuzzy', 'Jumbo', 'Cosmic', 'Lucky', 'Epic', 'Royal', 'Ninja', 'Pirate', 'Dino', 'Robot', 'Space', 'Jungle', 'Ocean', 'Frosty', 'Sunny', 'Mystic', 'Funky', 'Groovy', 'Bouncy', 'Zippy', 'Dazzling', 'Wild', 'Happy', 'Silly', 'Brave', 'Speedy', 'Crystal'];
-const MALL_TIER = [['Basic', 1], ['Plus', 1.3], ['Pro', 1.7], ['Deluxe', 2.2], ['Ultra', 3], ['Limited', 4]], MALL_SERIES = 50;
+MALL_ADJ.length = 8; // fewer items keeps the game fast: about 200 per store
+const MALL_TIER = [['Basic', 1], ['Plus', 1.4]], MALL_SERIES = 1;
 const mallCount = st => MALL_ADJ.length * st.nouns.length * MALL_TIER.length * MALL_SERIES;
 const mallHash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 function mallItem(si, idx) {
   const st = MALL_STORES[si], T = MALL_TIER.length, N = st.nouns.length, A = MALL_ADJ.length;
   const tier = idx % T, r1 = Math.floor(idx / T), noun = r1 % N, r2 = Math.floor(r1 / N), adj = r2 % A, series = Math.floor(r2 / A) + 1;
   const base = st.price[0] + (st.price[1] - st.price[0]) * mallHash(si * 7 + 3, idx), price = Math.max(2, Math.round(base * MALL_TIER[tier][1] / 5) * 5 || 2);
-  const name = MALL_ADJ[adj] + ' ' + st.nouns[noun] + (tier ? ' ' + MALL_TIER[tier][0] : '') + ' #' + series;
+  const name = MALL_ADJ[adj] + ' ' + st.nouns[noun] + (tier ? ' ' + MALL_TIER[tier][0] : '');
   const hearts = price >= 300 ? 2 : 1, happy = price >= 200 ? 35 : 25, cash = Math.max(1, Math.round(price * 0.6)), love = Math.max(2, Math.round(price / 25));
   const desc = st.kind === 'toy' ? 'A toy for your adopted kid! Press Q next to them and play, or click it in your backpack when they are close: +' + happy + ' happy, +5 points. Used up when you play.'
     : st.kind === 'gift' ? 'A gift for a neighbor. Talk to them (Q), choose Give a gift: +' + hearts + ' heart' + (hearts > 1 ? 's' : '') + ' of friendship. Used up when given.'
@@ -1592,14 +1593,14 @@ function mallUse(i) {
 }
 const mallEl = document.createElement('div');
 mallEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:47;background:#14181f;border:4px solid #b23a48;border-radius:18px;padding:12px;color:#fff;font:600 13px sans-serif;display:none;width:min(430px,94vw);max-height:92vh;overflow:auto;box-shadow:0 8px 30px #000b';
-document.body.appendChild(mallEl); let mallSi = 0, mallPage = 0; const MALL_PER = 6;
+document.body.appendChild(mallEl); let mallSi = 0, mallPage = 0; const MALL_PER = 8;
 function mallOpenStore(si) { mallSi = si; mallPage = 0; modal = 'mallstore'; keys = {}; mallRender(); mallEl.style.display = 'block'; }
 function mallRender() {
   const st = MALL_STORES[mallSi], total = mallCount(st), pages = Math.ceil(total / MALL_PER); mallPage = clamp(mallPage, 0, pages - 1);
   const bs = 'padding:5px 10px;margin:2px;border-radius:8px;border:0;font:700 13px sans-serif;cursor:pointer;background:#ffd24a;color:#222';
   let h = '<div style="display:flex;align-items:center;gap:8px"><div style="font-size:22px">' + st.ic + '</div><div style="flex:1"><b style="font-size:18px;color:#ffd23f">' + st.n + '</b><br><small style="opacity:.8">' + st.tag + ' \u00B7 ' + total.toLocaleString() + ' different items!</small></div><button data-ml="x" style="' + bs + '">Close</button></div>';
   for (let j = 0; j < MALL_PER; j++) { const idx = mallPage * MALL_PER + j; if (idx >= total) break; const it = mallItem(mallSi, idx);
-    h += '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2"><div style="flex:1;text-align:left"><b>' + it.icon + ' ' + it.name + '</b><br><small style="opacity:.8">' + it.desc + '</small></div><button data-ml="b' + idx + '" style="' + bs + '" ' + (S.points < it.price || !canAdd(it.id) ? 'disabled' : '') + '>' + it.price + ' pts</button></div>'; }
+    h += '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2"><div style="flex:1;text-align:left"><b>' + it.icon + ' ' + it.name + '</b><br><small style="opacity:.8">' + it.desc + '</small></div><button data-ml="b' + idx + '" style="' + bs + '" ' + (S.points < it.price ? 'disabled' : '') + '>' + it.price + ' pts</button></div>'; }
   h += '<div style="margin-top:8px;text-align:center"><button data-ml="first" style="' + bs + '">\u23EE</button><button data-ml="prev" style="' + bs + '">\u25C0</button> <span>Page <input id="mlPg" type="number" min="1" max="' + pages + '" value="' + (mallPage + 1) + '" style="width:70px;padding:3px;border-radius:6px"> of ' + pages.toLocaleString() + '</span> <button data-ml="go" style="' + bs + '">Go</button><button data-ml="next" style="' + bs + '">\u25B6</button><button data-ml="rand" style="' + bs + '">\uD83C\uDFB2 Random</button></div>';
   mallEl.innerHTML = h;
 }
@@ -1608,7 +1609,7 @@ mallEl.addEventListener('click', e => {
   if (a === 'x') return closeModal();
   if (a === 'next') mallPage = (mallPage + 1) % pages; else if (a === 'prev') mallPage = (mallPage + pages - 1) % pages; else if (a === 'first') mallPage = 0; else if (a === 'rand') mallPage = Math.floor(Math.random() * pages);
   else if (a === 'go') { const v = +(mallEl.querySelector('#mlPg').value || 1); mallPage = clamp(Math.round(v) - 1, 0, pages - 1); }
-  else if (a[0] === 'b') { const it = mallItem(mallSi, +a.slice(1)); if (S.points >= it.price && canAdd(it.id)) { S.points -= it.price; addItem(it.id); save(); toast('Bought ' + it.name + '! It is in your backpack'); } else toast(canAdd(it.id) ? 'Not enough points' : 'Your inventory is full!'); }
+  else if (a[0] === 'b') { const it = mallItem(mallSi, +a.slice(1)); if (S.points < it.price) toast('Not enough points'); else if (canAdd(it.id)) { S.points -= it.price; addItem(it.id); save(); toast('Bought ' + it.name + '! It is in your backpack'); } else if (S.store.cap && S.store.items.length < S.store.cap) { S.points -= it.price; S.store.items.push({ id: it.id, n: 1 }); save(); toast('Bought ' + it.name + '! Your backpack was full, so it went to your Storage Depot container'); } else toast('Your backpack is full! Use or sell something, or rent a container at the Storage Depot'); }
   mallRender();
 });
 function mallExit() { const m = S.mall; closeModal(); if (m) goto(m.s, m.x, m.y + 92); else goto('hub', 480, 470); }
