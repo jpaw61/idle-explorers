@@ -165,7 +165,7 @@ const MAX_STACK = 1; // one item per slot (older saved stacks still cash in fine
 // gadgets (iDad, speaker...) live in your backpack: carry them to use them, or keep them in a chest
 const GADGET = { idad: ['\uD83D\uDCF1', 'KeyI', 'iDad'], ps: ['\uD83C\uDFAE', 'KeyL', 'PlayStation Controller'], pong: ['\uD83E\uDD64', 'KeyU', 'Mini Cup Pong'], massage: ['\uD83D\uDC86', 'KeyJ', 'Massage Gun'], speaker: ['\uD83D\uDD0A', 'Music', 'Smart Speaker'], fan: ['\uD83C\uDF00', 'Digit7', 'Fan'], flashlight: ['\uD83D\uDD26', 'Digit5', 'Flashlight'], bubbles: ['\uD83E\uDEE7', 'Digit6', 'Bubble Wand'], hover: ['\uD83D\uDEF9', 'KeyN', 'Hoverboard'], drone: ['\uD83D\uDE81', 'KeyE', 'Drone'], solar: ['\u2600\uFE0F', null, 'Solar Panel'], mlauncher: ['\uD83D\uDE80', 'KeyU', 'Missile Launcher'] };
 const gadgetName = id => GADGET[id][2];
-const lootById = id => LOOT.find(l => l.id === id) || (id === 'sledge' ? { id, name: 'Sledgehammer', icon: '\uD83D\uDD28', value: 0 } : null) || (id === 'petfood' ? { id, name: 'Pet Food', icon: '\uD83E\uDD6B', value: 0 } : null) || (typeof mallInfo === 'function' && mallInfo(id) ? (x => ({ id, name: x.name, icon: x.icon, value: 0 }))(mallInfo(id)) : null) || (typeof KID_ITEMS !== 'undefined' && KID_ITEMS.find(x => x[0] === id) ? (x => ({ id, name: x[1], icon: x[2], value: 0 }))(KID_ITEMS.find(x => x[0] === id)) : null) || (id === 'cpaper' ? { id, name: 'Colored Paper Set', icon: '\uD83D\uDFE6', value: 0 } : id === 'gpaper' ? { id, name: 'Gold Paper', icon: '\uD83D\uDFE8', value: 0 } : id === 'paper' ? { id, name: 'Stack of Paper', icon: '\uD83D\uDCC4', value: 0 } : id === 'crayons' ? { id, name: 'Crayon Set', icon: '\uD83D\uDD8D\uFE0F', value: 0 } : null) || (id === 'missile' ? { id, name: 'Nuke', icon: '\uD83D\uDCA3', value: 0 } : null) || (GADGET[id] ? { id, name: gadgetName(id), icon: GADGET[id][0], value: 0, gadget: true } : null);
+const lootById = id => LOOT.find(l => l.id === id) || (petItemInfo(id) ? (x => ({ id, name: x[2], icon: x[1], value: 0 }))(petItemInfo(id)) : null) || (id === 'sledge' ? { id, name: 'Sledgehammer', icon: '\uD83D\uDD28', value: 0 } : null) || (id === 'petfood' ? { id, name: 'Pet Food', icon: '\uD83E\uDD6B', value: 0 } : null) || (typeof mallInfo === 'function' && mallInfo(id) ? (x => ({ id, name: x.name, icon: x.icon, value: 0 }))(mallInfo(id)) : null) || (typeof KID_ITEMS !== 'undefined' && KID_ITEMS.find(x => x[0] === id) ? (x => ({ id, name: x[1], icon: x[2], value: 0 }))(KID_ITEMS.find(x => x[0] === id)) : null) || (id === 'cpaper' ? { id, name: 'Colored Paper Set', icon: '\uD83D\uDFE6', value: 0 } : id === 'gpaper' ? { id, name: 'Gold Paper', icon: '\uD83D\uDFE8', value: 0 } : id === 'paper' ? { id, name: 'Stack of Paper', icon: '\uD83D\uDCC4', value: 0 } : id === 'crayons' ? { id, name: 'Crayon Set', icon: '\uD83D\uDD8D\uFE0F', value: 0 } : null) || (id === 'missile' ? { id, name: 'Nuke', icon: '\uD83D\uDCA3', value: 0 } : null) || (GADGET[id] ? { id, name: gadgetName(id), icon: GADGET[id][0], value: 0, gadget: true } : null);
 function syncGadgets() { if (labBackup) return; for (const id in GADGET) S.owned[id] = S.inv.some(e => e && e.id === id); } // you can only use the gadgets you are carrying
 const gadgetHeld = id => S.inv.some(e => e && e.id === id) || S.fl.some(f => f.st && f.st.some(e => e && e.id === id));
 const BACKPACK_COST = 400, invSize = () => S.owned.backpack ? Math.max(10, S.inv.length) : 3; // you start with 3 slots; the Backpack (shop > Items) gives you 10
@@ -178,6 +178,7 @@ function renderInv() {
 function useSlot(i) {
   const e = S.inv[i], l = e && lootById(e.id); if (!l) return;
   if (l.id === 'missile' || l.id === 'mlauncher') { missileUse(l.id); return; }
+  if (petItemInfo(l.id)) { petItemUse(i); return; }
   if (l.id === 'sledge') { toast('Stand next to a building you built (house, Mall, Storage Depot, Pet Shop) and press Q to smash it'); return; }
   if (l.id === 'petfood') { feedUse(i); return; }
   if (typeof mallInfo === 'function' && mallInfo(l.id)) { mallUse(i); return; }
@@ -763,6 +764,39 @@ function bedSleep(cx, cy) {
   P.x = cx; P.y = cy + 14; P.sit = false; P.moving = false; P.sleep = true; P.zz = true; sleepToast();
 }
 const HOUSE_STAIRS = [790, 100, 140, 150];
+/* ---------------- Shelves: hang on the wall of your house and display collectibles ---------------- */
+FURN.push(['shelf', 'Shelf', '\uD83D\uDCDA', 100, 'A small wall shelf. Place it on the wall of your house (press X), then press Q to display up to 3 collectibles on it.']);
+FURN.push(['lshelf', 'Large Shelf', '\uD83D\uDDC4\uFE0F', 200, 'A large wall shelf. Place it on the wall of your house (press X), then press Q to display up to 5 collectibles on it.']);
+const SHELF_CAP = { shelf: 3, lshelf: 5 };
+let fdrawK = -1;
+const shelfIcon = id => { const l = typeof lootById === 'function' ? lootById(id) : null; return l ? l.icon : '\uD83C\uDFC6'; };
+function shelfDraw(c, id, w) {
+  rect(0, 28, w, 10, '#8a5a2b'); rect(0, 38, w, 4, '#5a3a1a'); rect(10, 40, 8, 12, '#5a3a1a'); rect(w - 18, 40, 8, 12, '#5a3a1a');
+  const o = fdrawK >= 0 ? curFl()[fdrawK] : null, cap = SHELF_CAP[id], items = o && Array.isArray(o.shelf) ? o.shelf : [];
+  for (let i = 0; i < cap; i++) { const cx = (w / (cap + 1)) * (i + 1); if (items[i]) txt(shelfIcon(items[i]), cx, 14, 26, '#fff'); }
+  fdrawK = -1;
+}
+const isDisplayable = id => { if (!id) return false; if (typeof mallInfo === 'function' && mallInfo(id)) return true; if (/^pi:|^(missile|mlauncher|sledge|petfood|paper|cpaper|gpaper|crayons)$/.test(id)) return false; const l = lootById(id); return !!(l && !l.gadget && (l.value > 0 || id === 'shell' || id === 'rareshell')); };
+const shelfEl = document.createElement('div');
+shelfEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:47;background:#2a1d10;border:4px solid #c8923f;border-radius:18px;padding:12px;color:#fff;font:600 13px sans-serif;display:none;width:min(460px,94vw);max-height:90vh;overflow:auto;box-shadow:0 8px 30px #000b;text-align:center';
+document.body.appendChild(shelfEl); let shelfK = -1;
+function shelfOf() { const f = S.fl[shelfK]; if (!f || !SHELF_CAP[f.id]) return null; if (!Array.isArray(f.shelf)) f.shelf = []; f.shelf.length = Math.min(f.shelf.length, SHELF_CAP[f.id]); return f; }
+function shelfOpen(k) { shelfK = k; if (!shelfOf()) return; modal = 'shelf'; keys = {}; shelfRender(); shelfEl.style.display = 'block'; }
+function shelfRender() {
+  const f = shelfOf(); if (!f) return closeModal(); const cap = SHELF_CAP[f.id], bs = 'padding:5px 10px;border-radius:8px;border:0;font:700 13px sans-serif;cursor:pointer;background:#ffd24a;color:#222';
+  let h = '<div style="display:flex;align-items:center"><b style="font-size:19px;flex:1;color:#ffd23f">' + (f.id === 'shelf' ? 'Shelf' : 'Large Shelf') + ' (' + f.shelf.length + '/' + cap + ')</b><button data-sh="x" style="' + bs + '">Close</button></div><div style="margin:6px 0;opacity:.85">Click a collectible in your backpack to put it on the shelf. Click one on the shelf to take it back.</div><div style="display:flex;justify-content:center;gap:6px;margin:8px 0;padding:10px;background:#5a3a1a;border-radius:10px">';
+  for (let i = 0; i < cap; i++) { const id = f.shelf[i], l = id && lootById(id); h += '<button data-sh="t' + i + '" title="' + (l ? l.name : 'Empty') + '" style="width:60px;height:60px;border-radius:10px;border:2px solid #fff4;background:#3a2813;font-size:30px;cursor:pointer;color:#fff">' + (l ? l.icon : '') + '</button>'; }
+  h += '</div><div style="text-align:left"><b>\uD83C\uDF92 Your collectibles</b></div><div>' + (S.inv.map((e, i) => { if (!e || !isDisplayable(e.id)) return ''; const l = lootById(e.id); return '<button data-sh="p' + i + '" title="' + l.name + '" style="width:52px;height:52px;margin:2px;border-radius:8px;border:2px solid #fff4;background:#3a2813;font-size:26px;cursor:pointer;color:#fff">' + l.icon + '</button>'; }).join('') || '<small style="opacity:.7">No collectibles in your backpack. Buy some at the Mall, or find gems and shells!</small>') + '</div>';
+  shelfEl.innerHTML = h;
+}
+shelfEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-sh]'); if (!b) return; const a = b.dataset.sh, f = shelfOf(); if (!f) return;
+  if (a === 'x') return closeModal();
+  if (a[0] === 'p') { const i = +a.slice(1), it = S.inv[i]; if (it && isDisplayable(it.id)) { if (f.shelf.length >= SHELF_CAP[f.id]) toast('The shelf is full!'); else { f.shelf.push(it.id); if (it.n > 1) it.n--; else S.inv[i] = null; renderInv(); } } }
+  else if (a[0] === 't') { const i = +a.slice(1), id = f.shelf[i]; if (id) { if (addItem(id)) f.shelf.splice(i, 1); else toast('Your backpack is full!'); } }
+  save(); shelfRender();
+});
+
 // each piece of furniture: size of its footprint and how to draw it (local coordinates, top-left of the footprint = 0,0)
 const FDEF = {
   couch: { w: 268, h: 92, draw(c) { rect(14, 0, 240, 34, '#5a3a8c'); rect(14, 30, 240, 62, '#6f4aa8'); rect(0, 16, 30, 76, '#5a3a8c'); rect(238, 16, 30, 76, '#5a3a8c'); c.strokeStyle = '#3d2763'; c.lineWidth = 2; c.strokeRect(14, 30, 240, 62); c.beginPath(); c.moveTo(94, 34); c.lineTo(94, 90); c.moveTo(174, 34); c.lineTo(174, 90); c.stroke(); } },
@@ -776,15 +810,19 @@ const FDEF = {
   lchest: { w: 140, h: 92, draw(c) { rect(3, 86, 134, 5, '#0003'); rect(6, 30, 128, 56, '#7a4a22'); rect(6, 10, 128, 24, '#9a5f2c'); c.fillStyle = '#5a3516'; c.fillRect(6, 32, 128, 5); c.fillStyle = '#3a3a44'; c.fillRect(20, 10, 10, 76); c.fillRect(110, 10, 10, 76); c.fillStyle = '#ffd23f'; c.fillRect(63, 32, 16, 20); c.fillStyle = '#7a5a10'; c.fillRect(68, 38, 6, 8); c.fillStyle = '#ffd23f88'; for (let k = 0; k < 3; k++) c.fillRect(40 + k * 28, 16, 12, 3); } },
   decor: { w: 70, h: 112, draw(c) { c.strokeStyle = '#7a5a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(12, 70); c.lineTo(4, 110); c.moveTo(58, 70); c.lineTo(66, 110); c.moveTo(35, 70); c.lineTo(35, 100); c.stroke(); rect(5, 0, 60, 72, '#7a5a3a'); const g = c.createLinearGradient(10, 5, 60, 65); g.addColorStop(0, '#ff8fb1'); g.addColorStop(0.5, '#ffd86b'); g.addColorStop(1, '#6bc4ff'); c.fillStyle = g; c.fillRect(10, 5, 50, 62); c.fillStyle = '#fff8'; c.beginPath(); c.arc(35, 36, 12 + Math.sin(tNow * 2) * 2, 0, 7); c.fill(); for (let i = 0; i < 5; i++) { c.fillStyle = 'hsl(' + ((i * 70 + tNow * 80) % 360) + ',90%,65%)'; c.beginPath(); c.arc(12 + i * 12.5, 76, 4, 0, 7); c.fill(); } } },
 };
+FDEF.shelf = { w: 130, h: 54, draw(c) { shelfDraw(c, 'shelf', 130); } };
+FDEF.lshelf = { w: 210, h: 54, draw(c) { shelfDraw(c, 'lshelf', 210); } };
 const fdim = (id, rot) => rot & 1 ? [FDEF[id].h, FDEF[id].w] : [FDEF[id].w, FDEF[id].h];
 function drawFurn(c, id, rot) { const b = FDEF[id], d = fdim(id, rot); c.save(); c.translate(d[0] / 2, d[1] / 2); c.rotate(rot * Math.PI / 2); c.translate(-b.w / 2, -b.h / 2); b.draw(c); c.restore(); } // c is at the top-left corner of the rotated footprint
-const placedIn = (fl, list) => (list || curFl()).map((o, k) => [o, k]).filter(([o]) => o.pos && o.pos[2] === fl && FDEF[o.id]).map(([o, k]) => { const id = o.id, pos = o.pos, rot = (pos[3] | 0) & 3, dm = fdim(id, rot); return { k, id, d: { w: dm[0], h: dm[1], draw: c => drawFurn(c, id, rot) }, cx: pos[0], cy: pos[1], x: pos[0] - dm[0] / 2, y: pos[1] - dm[1] / 2 }; });
+const placedIn = (fl, list) => (list || curFl()).map((o, k) => [o, k]).filter(([o]) => o.pos && o.pos[2] === fl && FDEF[o.id]).map(([o, k]) => { const id = o.id, pos = o.pos, rot = (pos[3] | 0) & 3, dm = fdim(id, rot); return { k, id, d: { w: dm[0], h: dm[1], draw: c => { fdrawK = k; drawFurn(c, id, rot); } }, cx: pos[0], cy: pos[1], x: pos[0] - dm[0] / 2, y: pos[1] - dm[1] / 2 }; });
 const furnRect = (id, x, y, rot) => { const d = fdim(id, rot | 0); return [x - d[0] / 2, y - d[1] / 2, d[0], d[1]]; };
 const hit2 = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 function furnValid(k, x, y, rot, sc) {
   sc = sc || scene;
   const id = S.fl[k].id;
-  const r = furnRect(id, x, y, rot); if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > W || r[1] + r[3] > H || r[1] + r[3] < 204) return false;
+  const r = furnRect(id, x, y, rot);
+  if (SHELF_CAP[id]) { if (r[0] < 0 || r[0] + r[2] > W || r[1] < 14 || r[1] + r[3] > 190 || hit2(r, [786, 86, 148, 168])) return false; return !placedIn(sc).some(o => o.k !== k && SHELF_CAP[o.id] && hit2(r, [o.x, o.y, o.d.w, o.d.h])); }
+  if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > W || r[1] + r[3] > H || r[1] + r[3] < 204) return false;
   if (hit2(r, [786, 86, 148, 168]) || hit2(r, [800, 254, 120, 50])) return false; // the stairs and the spot you arrive on
   if (sc === 'house' && hit2(r, [420, 540, 120, 60])) return false; // the exit door
   return !placedIn(sc).some(o => o.k !== k && hit2(r, [o.x, o.y, o.d.w, o.d.h]));
@@ -824,6 +862,7 @@ function houseInter(up) {
         save(); toast(msg.join(' '));
       } }));
     else if (o.id === 'bath') a.push(Object.assign(base, { label: S.kids.length ? 'Give your kid a bath' : 'A bathtub (adopt a kid first)', act() { if (visiting) toast('Not your house!'); else if (!S.kids.length) toast('Adopt a lost kid to use the bathtub'); else kidMenu(0); } }));
+    else if (SHELF_CAP[o.id]) a.push(Object.assign(base, { y: o.cy + 60, r: Math.max(o.d.w, 100) / 2 + 40, label: visiting ? 'Look at the shelf' : 'Display collectibles on the shelf', act() { if (visiting) { toast('Nice shelf!'); } else shelfOpen(o.k); } }));
     else if (o.id === 'chest' || o.id === 'lchest') a.push(Object.assign(base, { label: visiting ? 'This chest is locked' : 'Open the chest', act() { if (visiting) toast('It is locked!'); else chestOpen(o.k); } }));
     else if (o.id === 'piggy') a.push(Object.assign(base, { label: 'Shake the piggy bank', act() { toast('Clink clink! The piggy bank rattles'); } }));
     else if (o.id === 'bed') a.push(Object.assign(base, { label: P.sleep ? 'Get out of bed' : 'Sleep in the bed', act() { bedSleep(o.cx, o.cy); } }));
@@ -1626,6 +1665,53 @@ SC.mall = {
     rect(400, 530, 160, 70, '#c9bfa8'); txt('EXIT', 480, 575, 18, '#555');
   } };
 function mallSiteHint() {}
+/* ---------------- Boxing arena (East houses, bottom middle): mash 5 to out-punch the boxer ---------------- */
+const BOX_LV = [{ n: 'Easy', rate: 2.2, col: '#7ed957', win: 200 }, { n: 'Medium', rate: 3.6, col: '#ffd23f', win: 600 }, { n: 'Hard', rate: 5.0, col: '#ff9f43', win: 1500 }, { n: 'Master', rate: 6.4, col: '#d62839', win: 5000 }], BOX_TIME = 30;
+let box = null; S.boxWins = S.boxWins && typeof S.boxWins === 'object' ? S.boxWins : {};
+const boxEl = document.createElement('div');
+boxEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:47;background:#2a1010;border:4px solid #d62839;border-radius:18px;padding:14px;color:#fff;font:700 14px sans-serif;display:none;width:min(360px,92vw);text-align:center;box-shadow:0 8px 30px #000b';
+document.body.appendChild(boxEl);
+function boxMenu() { modal = 'boxmenu'; keys = {}; boxEl.innerHTML = '<div style="font-size:20px">\uD83E\uDD4A Boxing Match</div><div style="margin:6px 0;font-size:12px;opacity:.85">Press 5 more times than the boxer in 30 seconds to win! (phone: tap the screen)</div>' + BOX_LV.map((l, i) => '<button data-bx="' + i + '" style="display:block;width:100%;margin:6px 0 0;padding:10px;border-radius:10px;border:2px solid ' + l.col + ';background:#401818;color:#fff;font:700 15px sans-serif;cursor:pointer;text-align:left">' + l.n + ' <small style="opacity:.8">(win ' + l.win + ' pts' + (S.boxWins[i] ? ' \u00B7 won ' + S.boxWins[i] + 'x' : '') + ')</small></button>').join('') + '<button data-bx="x" style="display:block;width:100%;margin:8px 0 0;padding:8px;border-radius:10px;border:2px solid #888;background:#333;color:#fff;font:700 14px sans-serif;cursor:pointer">Not now</button>'; boxEl.style.display = 'block'; }
+boxEl.addEventListener('click', e => { const b = e.target.closest('[data-bx]'); if (!b) return; if (b.dataset.bx === 'x') return closeModal(); const lv = +b.dataset.bx; closeModal(); boxStart(lv); });
+function boxStart(lv) { keys = {}; closeModal && closeModal(); mapOpen = false; box = { lv, ph: 'ready', t: 0, me: 0, ai: 0, aiF: 0, hit: 0 }; }
+function boxPress() { if (box && box.ph === 'fight') { box.me++; box.hit = 0.12; } }
+window.addEventListener('keydown', e => { if (!box) return; e.stopImmediatePropagation(); e.preventDefault(); if ((e.code === 'Digit5' || e.code === 'Numpad5') && !e.repeat) boxPress(); }, true);
+cv.addEventListener('pointerdown', () => { if (box) boxPress(); });
+function boxTick(dt) {
+  const k = box, L = BOX_LV[k.lv]; k.t += dt; if (k.hit > 0) k.hit -= dt;
+  if (k.ph === 'ready' && k.t >= 3) { k.ph = 'fight'; k.t = 0; }
+  else if (k.ph === 'fight') { const rate = L.rate + 0.7 * Math.sin(k.t * 1.3) + 0.5 * Math.sin(k.t * 3.7 + 1); k.aiF += Math.max(0.8, rate) * dt; k.ai = Math.floor(k.aiF); if (k.t >= BOX_TIME) { k.ph = k.me > k.ai ? 'win' : 'lose'; k.t = 0; if (k.ph === 'win') { S.points += L.win; S.boxWins[k.lv] = (S.boxWins[k.lv] || 0) + 1; save(); } } }
+  else if ((k.ph === 'win' || k.ph === 'lose') && k.t >= 3.6) { const w = k.ph === 'win', L2 = L; box = null; toast(w ? 'You won the ' + L2.n + ' match! +' + L2.win + ' points' : 'You lost the ' + L2.n + ' match. Try again!'); }
+}
+function drawBox() {
+  const c = ctx, k = box, L = BOX_LV[k.lv], t = k.t, ph = k.ph; tNow += 0.016;
+  rect(0, 0, W, H, '#1c1230'); for (let x = 0; x < W; x += 60) rect(x, 0, 30, 220, '#241a40'); c.fillStyle = '#ffffff10'; for (let i = 0; i < 30; i++) { c.beginPath(); c.arc((i * 97) % W, 40 + (i * 53) % 150, 14, 0, 7); c.fill(); }
+  rect(110, 300, 740, 190, '#c9a46a'); rect(110, 480, 740, 24, '#7a1f2b'); c.strokeStyle = '#ddd'; c.lineWidth = 6; for (let r = 0; r < 3; r++) { c.strokeStyle = ['#e63946', '#fff', '#3a86ff'][r]; c.beginPath(); c.moveTo(110, 300 - 6 + r * 0); c.lineTo(110, 300); c.stroke(); }
+  [110, 850].forEach(x => { rect(x - 6, 190, 12, 310, '#555'); [0, 1, 2].forEach(r => rect(x < 400 ? 110 : 110, 215 + r * 36, 740, 5, ['#e63946', '#fff', '#3a86ff'][r])); });
+  const mePunch = k.hit > 0 ? 40 : 0, aiPunch = ph === 'fight' && Math.sin(t * (6 + k.lv * 2)) > 0.6 ? 36 : 0, ko = ph === 'win' ? 1 : ph === 'lose' ? -1 : 0;
+  c.save(); c.translate(320 + mePunch - (ko === -1 ? Math.min(t, 1) * 60 : 0), 410); if (ko === -1) c.rotate(Math.min(t, 1) * 1.2); drawBlob(c, 0, 0, 36, Object.assign(meLook(), { t: tNow * 3, moving: false, look: 1 })); txt('\uD83E\uDD4A', 46, 6, 34, '#fff'); c.restore();
+  c.save(); c.translate(640 - aiPunch + (ko === 1 ? Math.min(t, 1) * 60 : 0), 410); if (ko === 1) c.rotate(-Math.min(t, 1) * 1.2); drawBlob(c, 0, 0, 36 + k.lv * 3, { col: L.col, t: tNow * 3, moving: false, look: -1 }); txt('\uD83E\uDD4A', -48, 6, 34, '#fff'); c.restore();
+  shadowTxt(S.name || 'You', 320, 360, 14, '#ffd23f'); shadowTxt(L.n + ' boxer', 640, 360, 14, '#fff');
+  if (ph === 'ready') { shadowTxt(t < 1 ? '3' : t < 2 ? '2' : '1', 480, 120, 90, '#ffd23f'); txt(L.n + ' match: get ready to mash the 5 key!', 480, 40, 22, '#fff'); }
+  if (ph === 'fight') {
+    const left = Math.max(0, BOX_TIME - t), tot = Math.max(1, k.me + k.ai), frac = k.me / tot;
+    shadowTxt('MASH THE 5 KEY!', 480, 36, 34, '#ffd23f'); rr(140, 62, 680, 34, 17, '#000a', '#fff'); rect(146, 68, 668, 22, '#c22'); rect(146, 68, 668 * (k.me + k.ai ? frac : 0.5), 22, '#2ecc71'); rect(478, 64, 4, 30, '#fff');
+    txt('YOU: ' + k.me, 220, 112, 20, '#7dffa8'); txt('BOXER: ' + k.ai, 740, 112, 20, '#ff8a8a'); shadowTxt(Math.ceil(left) + 's', 480, 130, 30, left < 6 ? '#ff5d6c' : '#fff');
+    if (Math.floor(tNow * 6) % 2 === 0) shadowTxt('5', 480, 255, 70, '#ffd23f');
+  }
+  if (ph === 'win') { shadowTxt('K.O.! YOU WIN!', 480, 90, 52, '#7dffa8'); txt('+' + L.win + ' points', 480, 135, 22, '#fff'); }
+  if (ph === 'lose') { shadowTxt('YOU LOST', 480, 90, 48, '#ff6b7a'); txt(k.me + ' to ' + k.ai + '. Train and try again!', 480, 130, 20, '#fff'); }
+}
+const exitBoxing = () => { closeModal(); goto('neighborhood2', 480, 515); };
+SC.boxing = {
+  arrows: [{ x: 480, y: 560, label: () => '\u2193 Exit', act: exitBoxing }], edges: {}, portals: [],
+  solids: [[150, 90, 660, 150]],
+  get inter() { return [{ x: 480, y: 270, r: 80, label: 'Step into the ring (boxing)', act() { boxMenu(); } }, { x: 480, y: 545, r: 70, label: 'Leave the Boxing Arena', act: exitBoxing }]; },
+  draw() { const c = ctx; rect(0, 0, W, H, '#3a2a2a'); rect(0, 0, W, 90, '#5c1f2a'); shadowTxt('\uD83E\uDD4A BOXING ARENA', 480, 28, 26, '#fff'); for (let i = 0; i < 12; i++) rect(i * 80, 90 + (i % 2) * 0, 40, 6, '#0003');
+    rect(150, 110, 660, 130, '#caa56d'); [0, 1, 2].forEach(r => rect(150, 120 + r * 34, 660, 5, ['#e63946', '#fff', '#3a86ff'][r])); [150, 810].forEach(x => rect(x - 5, 100, 10, 150, '#555'));
+    drawBlob(c, 480, 180, 24, { col: '#d62839', t: tNow, moving: false, look: 1 }); txt('\uD83E\uDD4A', 510, 186, 24, '#fff'); rr(380, 118, 200, 24, 10, '#fff', '#d62839'); txt('Wanna box? Press Q!', 480, 130, 14, '#a01020');
+    for (let i = 0; i < 5; i++) { rect(60 + i * 180, 360, 90, 20, '#222'); rect(60 + i * 180, 340, 90, 20, '#5a3a3a'); }
+    rect(400, 530, 160, 70, '#c9a46a'); txt('EXIT', 480, 575, 18, '#555'); } };
 /* ---- Sledgehammer: smash buildings you built; the chopped trees grow back ---- */
 const SLEDGE_COST = 800, BUILT = { house: 'House', mall: 'Mall', depot: 'Storage Depot', petshop: 'Pet Shop' };
 function smashBuilding(k) {
@@ -1667,13 +1753,14 @@ function petRender(msg) {
   let h = '<div style="display:flex;align-items:center"><b style="font-size:19px;flex:1;color:#ffd23f">\uD83D\uDC3E Pet Shop</b><button data-pt="x" style="' + bs + '">Close</button></div>' + (msg ? '<div style="margin:6px 0;padding:6px 10px;border-radius:10px;background:#fff;color:#222">' + msg + '</div>' : '');
   h += '<div style="margin:6px 0">Pick a pet, give it a name, and take it home! It follows you around (up to ' + PET_MAX + ' pets). Press Q next to a pet to pat it for +1 point.</div><div>' + PETSTOCK.map((q, i) => '<button data-pt="s' + i + '" title="' + q[1] + ' (' + q[2] + ' pts)" style="width:46px;height:46px;margin:2px;border-radius:10px;border:3px solid ' + (i === petSel ? '#ffd23f' : '#fff3') + ';background:#3b2535;font-size:24px;cursor:pointer">' + q[0] + '</button>').join('') + '</div>';
   h += '<div style="margin:8px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:30px">' + p[0] + '</span><b>' + p[1] + '</b> <input id="ptName" maxlength="14" placeholder="Name your pet" value="' + p[1] + '" style="padding:6px;border-radius:8px;border:0;width:140px"><button data-pt="buy" style="' + bs + '" ' + (S.points < p[2] || S.pets.length >= PET_MAX ? 'disabled' : '') + '>Buy (' + p[2] + ' pts)</button></div>';
-  h += '<div><b>Your pets (' + S.pets.length + '/' + PET_MAX + ')</b></div>' + (S.pets.length ? S.pets.map((q, i) => '<div style="display:flex;align-items:center;gap:6px;margin:4px 0"><span style="font-size:24px">' + q.e + '</span><input data-ptn="' + i + '" maxlength="14" value="' + q.n.replace(/"/g, '') + '" style="padding:4px;border-radius:6px;border:0;width:130px"><button data-pt="r' + i + '" style="' + bs + '">Rename</button><button data-pt="f' + i + '" style="' + bs + '">Say goodbye</button></div>').join('') : '<small style="opacity:.7">No pets yet</small>');
+  h += '<div style="margin-top:8px"><b>\uD83E\uDDB4 Pet items (for pets only)</b></div>' + PETITEMS.map(x => '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #fff2"><div style="flex:1;text-align:left"><b>' + x[1] + ' ' + x[2] + '</b><br><small style="opacity:.8">' + x[5] + '</small></div><button data-pt="i' + x[0] + '" style="padding:5px 10px;border-radius:8px;border:0;font:700 13px sans-serif;cursor:pointer;background:#ffd24a;color:#222" ' + (S.points < x[3] ? 'disabled' : '') + '>' + x[3] + ' pts</button></div>').join('') + '<div style="margin-top:10px"><b>Your pets (' + S.pets.length + '/' + PET_MAX + ')</b></div>' + (S.pets.length ? S.pets.map((q, i) => '<div style="display:flex;align-items:center;gap:6px;margin:4px 0"><span style="font-size:24px">' + q.e + '</span><input data-ptn="' + i + '" maxlength="14" value="' + q.n.replace(/"/g, '') + '" style="padding:4px;border-radius:6px;border:0;width:130px"><button data-pt="r' + i + '" style="' + bs + '">Rename</button><button data-pt="f' + i + '" style="' + bs + '">Say goodbye</button></div>').join('') : '<small style="opacity:.7">No pets yet</small>');
   petEl.innerHTML = h;
 }
 petEl.addEventListener('click', e => {
   const b = e.target.closest('[data-pt]'); if (!b) return; const a = b.dataset.pt;
   if (a === 'x') return closeModal();
   if (a[0] === 's') { petSel = +a.slice(1); return petRender(); }
+  if (a[0] === 'i') { const it = PETITEMS.find(x => x[0] === a.slice(1)); if (it && S.points >= it[3]) { const id = 'pi:' + it[0]; if (canAdd(id)) { S.points -= it[3]; addItem(id); save(); renderBoosts(); return petRender('Bought ' + it[2] + '! It is in your backpack. Use it next to your pet.'); } return petRender('Your backpack is full!'); } return; }
   if (a === 'buy') { const p = PETSTOCK[petSel], nm = (petEl.querySelector('#ptName').value || p[1]).trim().slice(0, 14) || p[1]; if (S.points >= p[2] && S.pets.length < PET_MAX) { S.points -= p[2]; S.pets.push({ e: p[0], n: nm, price: p[2], fed: Date.now() }); save(); renderBoosts(); return petRender('Yay! ' + nm + ' the ' + p[1] + ' is yours!'); } }
   if (a[0] === 'r') { const i = +a.slice(1), inp = petEl.querySelector('[data-ptn="' + i + '"]'); if (S.pets[i] && inp) { S.pets[i].n = (inp.value || 'Pet').trim().slice(0, 14) || 'Pet'; save(); return petRender('Renamed to ' + S.pets[i].n + '!'); } }
   if (a[0] === 'f') { const i = +a.slice(1); if (S.pets[i]) { const q = S.pets.splice(i, 1)[0]; save(); return petRender(q.n + ' went to a new home. Bye!'); } }
@@ -1694,7 +1781,7 @@ SC.depot = {
   solids: [[60, 70, 840, 60]],
   get inter() { const a = [0, 1, 2, 3, 4, 5].map(i => ({ x: 130 + i * 140, y: 190, r: 60, label: S.store.cap ? 'Open storage unit ' + (i + 1) : 'Storage unit (rent a container first)', act() { depotOpen(); } })); a.push({ x: 480, y: 330, r: 70, label: 'Talk to the clerk (rent a container)', act() { depotOpen(); } }, { x: 480, y: 545, r: 70, label: 'Leave the Storage Depot', act() { exitBuilding(S.depot); } }); return a; },
   draw() { interiorDraw('#c9ced6', '#7c8696', '\uD83D\uDCE6 STORAGE DEPOT', c => { for (let i = 0; i < 6; i++) { rect(80 + i * 140, 70, 100, 100, '#e8a21a'); for (let k = 0; k < 7; k++) rect(80 + i * 140, 76 + k * 14, 100, 2, '#b87a0a'); } drawBlob(c, 480, 300, 24, { col: '#4fd1ff', t: tNow, moving: false, look: 1 }); rect(430, 325, 100, 18, '#8a6a45'); rr(380, 255, 200, 24, 10, '#fff', '#555'); txt('Need some space? (Q)', 480, 267, 13, '#333'); }); } };
-setTimeout(() => { SCENE_NAMES.petshop = 'Pet Shop'; SCENE_NAMES.depot = 'Storage Depot'; SCENE_NAMES.mall = 'Mall'; }, 0);
+setTimeout(() => { SCENE_NAMES.boxing = 'Boxing Arena'; SCENE_NAMES.petshop = 'Pet Shop'; SCENE_NAMES.depot = 'Storage Depot'; SCENE_NAMES.mall = 'Mall'; }, 0);
 // hunger
 function petStatus(p) { const a = Date.now() - p.fed; return a > PET_GONE * 0.66 ? 'STARVING' : a > PET_HUNGRY ? 'hungry' : 'full'; }
 function feedPet(p, i) { p.fed = Date.now(); p.warn = false; S.inv[i] = null; S.points += 2; renderInv(); save(); toast(p.n + ' munches the food. Yum! +2 points'); }
@@ -1704,18 +1791,64 @@ setInterval(() => {
   S.pets.forEach(p => { const a = now - p.fed; if (a > PET_GONE * 0.66 && !p.warn) { p.warn = true; toast(p.n + ' is very hungry! Feed it pet food soon or it will run away!'); } if (a > PET_GONE && !p.run) { p.run = 1; toast(p.n + ' ran away because nobody fed it...'); } });
   if (S.pets.some(p => p.run && (p.x == null || p.x < -40 || p.x > W + 40 || p.run > 7))) { S.pets = S.pets.filter(p => !(p.run && (p.x == null || p.x < -40 || p.x > W + 40 || p.run > 7))); save(); }
 }, 2000);
+/* ---- Pet items (sold at the Pet Shop): toys to fetch, treats, accessories ---- */
+const PETITEMS = [
+  ['tennis', '\uD83C\uDFBE', 'Tennis Ball', 25, 'toy', 'Fetch! Throw it for your dog, cat or any pet: they run after it and bring it back. +3 points. Reusable.'],
+  ['frisbee', '\uD83E\uDD4F', 'Frisbee', 40, 'toy', 'A flying disc for fetch. Your pet zooms after it and brings it back. +3 points. Reusable.'],
+  ['bone', '\uD83E\uDDB4', 'Chew Bone', 30, 'toy', 'A chewy bone to fetch with your dog or other pet. +3 points. Reusable.'],
+  ['squeaky', '\uD83E\uDDF8', 'Squeaky Toy', 35, 'toy', 'Squeak squeak! Throw it for your pet to fetch. +3 points. Reusable.'],
+  ['rope', '\uD83E\uDEA2', 'Tug Rope', 45, 'toy', 'A rope toy to play fetch and tug with your pet. +3 points. Reusable.'],
+  ['yarn', '\uD83E\uDDF6', 'Ball of Yarn', 25, 'toy', 'Perfect for cats! Roll it and your pet chases it and brings it back. +3 points. Reusable.'],
+  ['feather', '\uD83E\uDEB6', 'Feather Wand', 50, 'toy', 'Wave it and your cat or pet pounces and fetches it. +3 points. Reusable.'],
+  ['laser', '\uD83D\uDD34', 'Laser Pointer', 70, 'toy', 'A red dot for your pet to chase across the ground and back. +3 points. Reusable.'],
+  ['catmouse', '\uD83D\uDC2D', 'Catnip Mouse', 40, 'toy', 'A toy mouse for your cat or pet to fetch. +3 points. Reusable.'],
+  ['bell', '\uD83D\uDD14', 'Jingle Ball', 35, 'toy', 'A ball with a bell inside. Throw it for your pet to fetch. +3 points. Reusable.'],
+  ['stick', '\uD83E\uDEB5', 'Fetch Stick', 20, 'toy', 'A good stick for fetch with your dog or any pet. +3 points. Reusable.'],
+  ['boomer', '\uD83E\uDE83', 'Boomerang', 60, 'toy', 'Throw it far! Your pet runs to get it and brings it back. +3 points. Reusable.'],
+  ['football', '\uD83C\uDFC8', 'Mini Football', 55, 'toy', 'A little football for pet fetch. +3 points. Reusable.'],
+  ['duck', '\uD83E\uDD86', 'Rubber Duck', 30, 'toy', 'A floaty duck for your pet to fetch. +3 points. Reusable.'],
+  ['kibble', '\uD83E\uDD63', 'Dog Treat', 20, 'treat', 'A tasty treat for your pet. Feeds them so they will not run away, and +2 points. Used up.'],
+  ['fishtreat', '\uD83D\uDC1F', 'Fish Treat', 25, 'treat', 'Yummy fish for cats and other pets. Feeds your pet, +2 points. Used up.'],
+  ['seeds', '\uD83C\uDF3B', 'Birdseed', 15, 'treat', 'Seeds for birds and small pets. Feeds your pet, +2 points. Used up.'],
+  ['carrot', '\uD83E\uDD55', 'Bunny Carrot', 15, 'treat', 'A crunchy carrot for bunnies and other pets. Feeds your pet, +2 points. Used up.'],
+  ['cheese', '\uD83E\uDDC0', 'Cheese Bits', 15, 'treat', 'Little cheese bits for mice and hamsters (any pet likes them). Feeds your pet, +2 points. Used up.'],
+  ['bowl', '\uD83E\uDD63', 'Fancy Food Bowl', 90, 'treat', 'A big bowl of the good stuff! Feeds your pet fully, +4 points. Used up.'],
+  ['bow', '\uD83C\uDF80', 'Pet Bow', 60, 'acc', 'Accessory for your pet! Put a pretty bow on the pet next to you. Shows above them.'],
+  ['petcap', '\uD83E\uDDE2', 'Pet Cap', 60, 'acc', 'Accessory for your pet: a little cap on the pet next to you.'],
+  ['petcrown', '\uD83D\uDC51', 'Pet Crown', 200, 'acc', 'Accessory for your pet: make them the king or queen of pets!'],
+  ['petglass', '\uD83D\uDD76\uFE0F', 'Pet Sunglasses', 80, 'acc', 'Accessory for your pet: cool shades for the pet next to you.'],
+  ['petparty', '\uD83C\uDF89', 'Party Hat for Pets', 50, 'acc', 'Accessory for your pet: a party hat for the pet next to you.'],
+  ['pettie', '\uD83C\uDF1F', 'Pet Star Badge', 120, 'acc', 'Accessory for your pet: a shiny star badge.'],
+  ['petflower', '\uD83C\uDF38', 'Pet Flower Crown', 90, 'acc', 'Accessory for your pet: a flower on their head.'],
+  ['petscarf', '\uD83E\uDDE3', 'Pet Scarf', 70, 'acc', 'Accessory for your pet: a warm scarf for the pet next to you.']
+];
+const petItemInfo = id => { const m = /^pi:(.+)$/.exec(id || ''); return m ? PETITEMS.find(x => x[0] === m[1]) : null; };
+function petItemUse(i) {
+  const e = S.inv[i], it = e && petItemInfo(e.id); if (!it) return; const p = nearMyPet();
+  if (!p) { toast(S.pets.length ? 'Stand next to your pet first, then use this' : 'You have no pets. Buy one at the Pet Shop first!'); return; }
+  if (it[4] === 'toy') { if (p.fetch) { toast(p.n + ' is already running!'); return; } p.fetch = { t: 0, fx: clamp(p.x + (P.look || 1) * 190, 60, W - 60), fy: clamp(p.y + (Math.random() * 60 - 30), 160, H - 60), e: it[1] }; toast('You throw the ' + it[2] + '! ' + p.n + ' runs after it'); }
+  else if (it[4] === 'treat') { p.fed = Date.now(); p.warn = false; S.points += it[2] === 'Fancy Food Bowl' ? 4 : 2; S.inv[i] = null; renderInv(); save(); toast(p.n + ' munches the ' + it[2] + '. Yum!'); }
+  else { p.acc = it[1]; S.inv[i] = null; renderInv(); save(); toast(p.n + ' is wearing the ' + it[2] + '! ' + it[1]); }
+}
+function petFetchTick(p, dt) { // returns true while fetching
+  const f = p.fetch; if (!f) return false; f.t += dt; const go = f.t < 1.4, tx = go ? f.fx : P.x - 30, ty = go ? f.fy : P.y + 14, d = Math.hypot(tx - p.x, ty - p.y);
+  if (d > 4) { const sp = Math.min(d, 280 * dt); p.x += (tx - p.x) / d * sp; p.y += (ty - p.y) / d * sp; }
+  if (!go && (d < 40 || f.t > 4)) { p.fetch = null; S.points += 3; save(); toast(p.n + ' brought it back! +3 points'); }
+  return true;
+}
 const nearMyPet = () => { let b = null, bd = 80; S.pets.forEach(p => { if (p.run || p.x == null) return; const d = Math.hypot(p.x - P.x, p.y - P.y); if (d < bd) { bd = d; b = p; } }); return b; };
 function patMyPet(p) { const fi = S.inv.findIndex(e => e && e.id === 'petfood'); if (fi >= 0 && petStatus(p) !== 'full') { feedPet(p, fi); return; } p.love = 1; if (p.cd > 0) toast('You pat ' + p.n + '. ' + p.e); else { p.cd = 20; S.points += 1; toast(p.n + ' loves it! +1 point'); } }
 function petsTick(dt) {
   let prev = S.kids.length && S.kids[0].x != null ? { x: S.kids[0].x, y: S.kids[0].y } : { x: P.x, y: P.y };
   S.pets.forEach((p, i) => {
+    if (!p.run && petFetchTick(p, dt)) { p.t = (p.t || 0) + dt; return; }
     if (p.run) { p.run += dt; p.rx = p.rx || (p.x < P.x ? -1 : 1); p.x += p.rx * 260 * dt; p.t = (p.t || 0) + dt; return; }
     const tx = prev.x + (i % 2 ? 36 : -36) * (1 + (i >> 1) * 0.5), ty = prev.y + 16 + (i >> 1) * 6, px = p.x == null ? tx : p.x, py = p.y == null ? ty : p.y, d = Math.hypot(tx - px, ty - py);
     if (p.x == null || d > 420) { p.x = tx; p.y = ty; } else if (d > 5) { const sp = Math.min(d, 120 * dt); p.x += (tx - p.x) / d * sp; p.y += (ty - p.y) / d * sp; }
     if (p.run) { p.run += dt; p.rx = p.rx || (p.x < P.x ? -1 : 1); p.x += p.rx * 260 * dt; } p.t = (p.t || 0) + dt; if (p.cd > 0) p.cd -= dt; if (!p.run) prev = { x: p.x, y: p.y };
   });
 }
-function drawPet(p) { if (nearMyPet() === p) shadowTxt('E: Pat', p.x, p.y - 38, 12, '#fff'); const bob = Math.abs(Math.sin((p.t || 0) * 6)) * 3; txt(p.e, p.x, p.y - bob, 24, '#000'); shadowTxt(p.n + (petStatus(p) !== 'full' ? ' \uD83C\uDF56?' : ''), p.x, p.y - 22, 11, '#ffd9ee'); }
+function drawPet(p) { if (p.fetch && p.fetch.t < 1.4) txt(p.fetch.e, p.fetch.fx, p.fetch.fy - 6, 20, '#000'); if (p.acc) txt(p.acc, p.x, p.y - 34, 16, '#000'); if (nearMyPet() === p) shadowTxt('E: Pat', p.x, p.y - 38, 12, '#fff'); const bob = Math.abs(Math.sin((p.t || 0) * 6)) * 3; txt(p.e, p.x, p.y - bob, 24, '#000'); shadowTxt(p.n + (petStatus(p) !== 'full' ? ' \uD83C\uDF56?' : ''), p.x, p.y - 22, 11, '#ffd9ee'); }
 /* ---------------- Storage Depot (top-right trees): rent a small (50) or large (150) storage container ---------------- */
 const DEPOT_COST = 2500, STORE_SMALL = [50, 800], STORE_LARGE = [150, 2000];
 S.depot = S.depot && typeof S.depot === 'object' && SC[S.depot.s] ? S.depot : null; S.store = S.store && Array.isArray(S.store.items) ? { cap: Math.max(0, +S.store.cap | 0), items: S.store.items.filter(e => e && e.id).slice(0, 150) } : { cap: 0, items: [] };
@@ -2079,7 +2212,7 @@ function martRender() {
   martEl.innerHTML = '<div style="display:flex;align-items:center"><b style="font-size:20px;flex:1">\uD83C\uDF2E Mexicamart</b><button data-mclose="1" style="padding:6px 12px;border-radius:10px;border:0;font:700 14px sans-serif;cursor:pointer">Close</button></div><div style="opacity:.8;margin:4px 0">Sold-out items come back every minute. Items still gone after a while go on sale for the rest of the day!</div>' + (rows.join('') || '<div style="padding:16px;text-align:center">You own everything here!</div>');
 }
 function martOpen() { martRender(); martEl.style.display = 'block'; modal = 'mart'; }
-function martHide() { if (typeof petEl !== 'undefined') petEl.style.display = 'none'; if (typeof depotEl !== 'undefined') depotEl.style.display = 'none'; if (typeof mallEl !== 'undefined') mallEl.style.display = 'none'; if (typeof kidEl !== 'undefined') kidEl.style.display = 'none'; if (typeof drawEl !== 'undefined') drawEl.style.display = 'none'; if (typeof svEl !== 'undefined') svEl.style.display = 'none'; if (typeof phoneEl !== 'undefined') { phoneEl.style.display = 'none'; clearInterval(tikTimer); clearInterval(totiTimer); } window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
+function martHide() { if (typeof shelfEl !== 'undefined') shelfEl.style.display = 'none'; if (typeof boxEl !== 'undefined') boxEl.style.display = 'none'; if (typeof petEl !== 'undefined') petEl.style.display = 'none'; if (typeof depotEl !== 'undefined') depotEl.style.display = 'none'; if (typeof mallEl !== 'undefined') mallEl.style.display = 'none'; if (typeof kidEl !== 'undefined') kidEl.style.display = 'none'; if (typeof drawEl !== 'undefined') drawEl.style.display = 'none'; if (typeof svEl !== 'undefined') svEl.style.display = 'none'; if (typeof phoneEl !== 'undefined') { phoneEl.style.display = 'none'; clearInterval(tikTimer); clearInterval(totiTimer); } window.__invOpen = false; martEl.style.display = 'none'; if (typeof invEl !== 'undefined') invEl.style.display = 'none'; if (typeof flyEl !== 'undefined') flyEl.style.display = 'none'; if (typeof chestEl !== 'undefined') chestEl.style.display = 'none'; if (typeof casinoEl !== 'undefined') casinoEl.style.display = 'none'; if (typeof tvEl !== 'undefined') tvEl.style.display = 'none'; if (typeof fiexaEl !== 'undefined') fiexaEl.style.display = 'none'; }
 martEl.addEventListener('click', e => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mbuy]'); if (!b) return; const i = MART_ITEMS().find(x => x.id === b.dataset.mbuy), m = MART[i.id], p = martPrice(i); if (!i || m.out) return; if (S.owned[i.id] || gadgetHeld(i.id)) { toast('You already have the ' + i.name + (S.owned[i.id] ? '' : ' (it is in a chest)')); return; } if (S.points < p) { toast('Not enough points'); return; } if (i.kind === 'gadget') { if (!addItem(i.id)) { toast(S.owned.backpack ? 'Your backpack is full! Put something in a chest first' : 'You need a Backpack to carry gadgets (shop > Items)'); return; } } else S.owned[i.id] = true; S.points -= p; if (i.kind === 'boost') S.on[i.id] = true; save(); toast('Bought ' + i.name + ' at Mexicamart!'); martRender(); });
 
 NH_AREAS.slice(1).forEach((a, k) => {
@@ -2089,6 +2222,7 @@ NH_AREAS.slice(1).forEach((a, k) => {
     get solids() { return nhSolids(a).concat(allHouses(a).map(x => houseRect(x.h))); },
     draw() { drawNeighborhood(); allHouses(a).forEach(x => { drawHouseExt(x.h); shadowTxt(x.own ? 'My house' : x.name + "'s house", x.h.x, x.h.y - 80, 13, '#fff'); }); } };
 });
+SC.neighborhood2.portals = (SC.neighborhood2.portals || []).concat([{ x: 440, y: 560, w: 80, h: 30, to: 'boxing', sx: 480, sy: 520 }]); SC.neighborhood2.arrows.push({ x: 480, y: 520, label: () => '\u2193 Boxing Arena', act: () => goto('boxing', 480, 500) });
 SC.neighborhood3.portals = [{ x: 440, y: 560, w: 80, h: 30, to: 'casino', sx: 480, sy: 520 }]; SC.neighborhood3.arrows.push({ x: 480, y: 520, label: () => '\u2193 Casino', act: () => goto('casino', 480, 520) });
 SC.neighborhood = {
   arrows: [{ x: 880, y: 205, label: () => 'Fiexa & parking \u2192', act: () => goto('parking', 45, 260) }, { x: 70, y: 205, label: () => '\u2190 Park', act: () => goto('park', 915, 260) }], edges: { right: ['parking', 45, 260, 224, 296], left: ['park', 915, 260, 224, 296] }, inter: [{ x: 490, y: 222, r: 60, label: 'Shop at Mexicamart', act() { martOpen(); } }], portals: [{ x: 440, y: 566, w: 80, h: 30, fly: 'hub' }],
@@ -2989,7 +3123,7 @@ netConnect();
 const RPS_E = ['\u270A', '\u270B', '\u270C\uFE0F'], RPS_N = ['Rock', 'Paper', 'Scissors'];
 let rps = null; // { kind:'player'|'bot', who, to, name, n, phase:'ask'|'incoming'|'play'|'result'|'declined', out, pk, their, t, res }
 const myRid = () => String(useRelay ? myId : serverId);
-const cleanRps = v => v && typeof v === 'object' && typeof v.to === 'string' && /^[a-z0-9]{1,12}$/.test(v.to) && Number.isInteger(v.n) && v.n >= 0 && v.n < 1e6 && [1, 2, 3].includes(v.st) && Number.isInteger(v.pk) && v.pk >= -1 && v.pk <= 2 ? { to: v.to, n: v.n, st: v.st, pk: v.pk } : null;
+const cleanRps = v => v && typeof v === 'object' && typeof v.to === 'string' && /^[a-z0-9]{1,12}$/.test(v.to) && Number.isInteger(v.n) && v.n >= 0 && v.n < 1e6 && [1, 2, 3].includes(v.st) && Number.isInteger(v.pk) && v.pk >= -1 && v.pk <= 9999 ? { to: v.to, n: v.n, st: v.st, pk: v.pk } : null;
 function rpsOut() { return rps && rps.kind === 'player' && rps.out ? { to: rps.to, n: rps.n, st: rps.out, pk: rps.pk } : undefined; }
 function rpsNear() {
   let best = null, bd = 150;
@@ -3002,17 +3136,17 @@ function rpsStart() {
   if (rps && !['result', 'declined'].includes(rps.phase)) return;
   if (!P.sit || P.couch) { toast('Sit at a table next to a friend or a bot, then press 8 for rock paper scissors'); return; }
   const t = rpsNear(); if (!t) { toast('Nobody is sitting next to you. Sit by a friend or a bot and press 8'); return; }
-  rps = Object.assign(t, { n: Math.floor(Math.random() * 99999) + 1, phase: 'ask', out: t.kind === 'player' ? 1 : 0, pk: -1, their: -1, t: 0, res: null });
+  rps = Object.assign(t, { n: Math.floor(Math.random() * 99999) + 1, phase: 'choose', out: 0, pk: -1, their: -1, t: 0, res: null, arm: false });
   rpsRender();
 }
 function rpsEnd(msg) { if (msg) toast(msg); rps = null; rpsRender(); }
-function rpsAccept() { if (!rps || rps.phase !== 'incoming') return; rps.phase = 'play'; rps.out = 2; rps.t = 0; rps.pk = -1; rpsRender(); }
+function rpsAccept() { if (!rps || rps.phase !== 'incoming') return; rps.phase = 'play'; rps.out = 2; rps.t = 0; rps.pk = rps.arm ? 0 : -1; rps.me = 0; rpsRender(); }
 function rpsDecline() { if (!rps || rps.phase !== 'incoming') return; rps.phase = 'declined'; rps.out = 3; rps.t = 0; rpsRender(); }
 function rpsPick(i) { if (!rps || rps.phase !== 'play' || rps.pk >= 0 || rps.t < 1.2) return; rps.pk = i; rpsRender(); }
 function rpsClose() { if (!rps) return; if (rps.phase === 'incoming') rpsDecline(); else rpsEnd(); }
 function rpsTick(dt) {
   if (!rps) { // someone asked us to play?
-    for (const r of remotes.values()) if (r.rps && r.rps.to === myRid() && r.rps.st === 1) { rps = { kind: 'player', who: r, to: String(r.id), name: r.name || 'Player', n: r.rps.n, phase: 'incoming', out: 0, pk: -1, their: -1, t: 0, res: null }; rpsRender(); break; }
+    for (const r of remotes.values()) if (r.rps && r.rps.to === myRid() && r.rps.st === 1) { rps = { kind: 'player', who: r, to: String(r.id), name: r.name || 'Player', n: r.rps.n, phase: 'incoming', out: 0, pk: -1, their: -1, t: 0, res: null, arm: r.rps.n >= 500000 }; rpsRender(); break; }
     return;
   }
   rps.t += dt; let r = null, ps = null;
@@ -3020,7 +3154,7 @@ function rpsTick(dt) {
     for (const x of remotes.values()) if (String(x.id) === rps.to) r = x;
     if (r && r.rps && r.rps.to === myRid() && r.rps.n === rps.n) ps = r.rps;
     if (rps.phase === 'result' || rps.phase === 'declined') { // a new request from someone replaces the old result
-      for (const x of remotes.values()) if (x.rps && x.rps.to === myRid() && x.rps.st === 1 && x.rps.n !== rps.n) { rps = { kind: 'player', who: x, to: String(x.id), name: x.name || 'Player', n: x.rps.n, phase: 'incoming', out: 0, pk: -1, their: -1, t: 0, res: null }; rpsRender(); return; }
+      for (const x of remotes.values()) if (x.rps && x.rps.to === myRid() && x.rps.st === 1 && x.rps.n !== rps.n) { rps = { kind: 'player', who: x, to: String(x.id), name: x.name || 'Player', n: x.rps.n, phase: 'incoming', out: 0, pk: -1, their: -1, t: 0, res: null, arm: x.rps.n >= 500000 }; rpsRender(); return; }
     } else if (!r) return rpsEnd('Your friend left the table');
   } else if (!bots.includes(rps.who) || rps.who.scene !== scene) return rpsEnd();
   const ph = rps.phase;
@@ -3032,6 +3166,7 @@ function rpsTick(dt) {
   } else if (ph === 'incoming') {
     if (!(r && r.rps && r.rps.to === myRid() && r.rps.n === rps.n && r.rps.st === 1)) rpsEnd(); // they took the request back
     else if (rps.t > 25) rpsDecline();
+  } else if (ph === 'play' && rps.arm) { armPlay(dt, ps);
   } else if (ph === 'play') {
     if (rps.kind === 'bot') { if (rps.t > 2 && rps.their < 0) rps.their = Math.floor(Math.random() * 3); } else if (ps && ps.pk >= 0) rps.their = ps.pk;
     if (rps.t >= 1.2 && !rps.shown) { rps.shown = 1; rpsRender(); }
@@ -3041,16 +3176,33 @@ function rpsTick(dt) {
   } else if (ph === 'declined') { if (rps.t > 1.5) rpsEnd(); }
   else if (ph === 'result') { if (rps.t > 15) rpsEnd(); }
 }
+const ARM_TIME = 20, ARM_GO = 3, ARM_WIN = 100;
+const armEl = document.createElement('div'); armEl.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:61;background:#2a1010ee;border:3px solid #ff9f43;border-radius:16px;padding:10px 18px;text-align:center;color:#fff;font:700 16px sans-serif;display:none;min-width:min(420px,90vw)'; document.body.appendChild(armEl);
+function armPlay(dt, ps) {
+  const k = rps, bot = k.kind === 'bot'; k.me = k.me || 0; k.their = Math.max(0, k.their || 0);
+  if (bot) { if (k.t > ARM_GO && k.t < ARM_GO + ARM_TIME) k.aiF = (k.aiF || 0) + (3.6 + 0.8 * Math.sin(k.t * 1.7)) * dt; k.their = Math.floor(k.aiF || 0); } else if (ps && ps.pk >= 0) k.their = Math.max(k.their, ps.pk);
+  k.pk = Math.min(9999, k.me);
+  if (!bot && k.t > 6 && k.t < ARM_GO + ARM_TIME && !ps) { armEl.style.display = 'none'; return rpsEnd('Your friend left the match'); }
+  const end = ARM_GO + ARM_TIME + 1.2, tot = Math.max(1, k.me + k.their);
+  if (k.t >= end) { armEl.style.display = 'none'; const w = k.me > k.their, tie = k.me === k.their; if (w) { S.points += ARM_WIN; save(); } return rpsEnd(tie ? 'Arm wrestle: a tie ' + k.me + ' to ' + k.their + '!' : w ? 'You WON the arm wrestle ' + k.me + ' to ' + k.their + '! +' + ARM_WIN + ' points' : k.name + ' won the arm wrestle ' + k.their + ' to ' + k.me + '. Try again!'); }
+  const nm = String(k.name).replace(/[<>&"]/g, ''), left = Math.max(0, ARM_GO + ARM_TIME - k.t);
+  armEl.innerHTML = '\uD83D\uDCAA <b>ARM WRESTLE vs ' + nm + '</b><br>' + (k.t < ARM_GO ? 'Get ready... ' + Math.ceil(ARM_GO - k.t) : (left > 0 ? '<span style="color:#ffd23f;font-size:20px">MASH THE 5 KEY!</span> ' + Math.ceil(left) + 's' : 'Counting...')) + '<div style="margin:6px 0;height:16px;background:#c22;border-radius:8px;overflow:hidden"><div style="height:16px;width:' + Math.round(100 * k.me / tot) + '%;background:#2ecc71"></div></div>You ' + k.me + ' \u00B7 ' + nm + ' ' + k.their; armEl.style.display = 'block';
+}
+function armPress() { if (rps && rps.arm && rps.phase === 'play' && rps.t >= ARM_GO && rps.t < ARM_GO + ARM_TIME) { rps.me = (rps.me || 0) + 1; rps.pk = Math.min(9999, rps.me); return true; } return false; }
+window.addEventListener('keydown', e => { if ((e.code === 'Digit5' || e.code === 'Numpad5') && rps && rps.arm && rps.phase === 'play') { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) armPress(); } }, true);
+cv.addEventListener('pointerdown', () => { armPress(); });
 const rpsEl = document.createElement('div'); rpsEl.id = 'rps';
 rpsEl.style.cssText = 'position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:60;background:#1b1730;border:3px solid #7a5cff;border-radius:18px;padding:16px 22px;text-align:center;color:#fff;font:600 18px sans-serif;box-shadow:0 8px 30px #000a;max-width:90vw;display:none';
 document.body.appendChild(rpsEl);
 function rpsRender() {
-  if (!rps || rps.phase === 'declined') { rpsEl.style.display = 'none'; rpsEl.dataset.sig = ''; return; }
+  if (!rps || rps.phase === 'declined') { rpsEl.style.display = 'none'; rpsEl.dataset.sig = ''; if (!rps) armEl.style.display = 'none'; return; }
+  if (rps.arm && rps.phase === 'play') { rpsEl.style.display = 'none'; rpsEl.dataset.sig = ''; return; }
   const sig = [rps.phase, rps.pk, rps.their, rps.shown, rps.name].join('|'); if (rpsEl.dataset.sig === sig) return; rpsEl.dataset.sig = sig;
   const nm = String(rps.name).replace(/[<>&"]/g, ''), B = (a, t, c) => `<button data-rps="${a}" style="margin:6px;padding:10px 18px;border-radius:12px;border:2px solid #7a5cff;background:${c || '#3a2f78'};color:#fff;font:700 17px sans-serif;cursor:pointer">${t}</button>`;
   let h = '';
-  if (rps.phase === 'ask') h = `Asking <b>${nm}</b> to play rock paper scissors...<br>${B('cancel', 'Cancel')}`;
-  else if (rps.phase === 'incoming') h = `<b>${nm}</b> has requested a rock paper scissors match.<br>Do you accept?<br>${B('accept', 'Accept', '#2f8a4a')}${B('decline', 'Decline', '#8a2f3a')}`;
+  if (rps.phase === 'choose') h = `What do you want to play with <b>${nm}</b>?<br>${B('rpsgame', '\u270A Rock Paper Scissors')}${B('armgame', '\uD83D\uDCAA Arm Wrestle')}${B('cancel', 'Cancel')}`;
+  else if (rps.phase === 'ask') h = `Asking <b>${nm}</b> to ${rps.arm ? 'arm wrestle' : 'play rock paper scissors'}...<br>${B('cancel', 'Cancel')}`;
+  else if (rps.phase === 'incoming') h = `<b>${nm}</b> has requested ${rps.arm ? 'an arm wrestle' : 'a rock paper scissors match'}.<br>Do you accept?<br>${B('accept', 'Accept', '#2f8a4a')}${B('decline', 'Decline', '#8a2f3a')}`;
   else if (rps.phase === 'play') {
     if (!rps.shown) h = 'Rock... paper... scissors...';
     else if (rps.pk < 0) h = `Rock paper scissors... <b>SHOOT!</b><br>` + [0, 1, 2].map(i => B('pick' + i, `<span style="font-size:34px">${RPS_E[i]}</span><br><small>${RPS_N[i]}</small>`)).join('');
@@ -3060,7 +3212,7 @@ function rpsRender() {
 }
 rpsEl.addEventListener('click', e => {
   const b = e.target.closest('[data-rps]'); if (!b) return; const a = b.dataset.rps;
-  if (a === 'accept') rpsAccept(); else if (a === 'decline') rpsDecline(); else if (a === 'cancel') rpsClose(); else if (a === 'again') rpsStart(); else if (a.startsWith('pick')) rpsPick(+a[4]);
+  if (a === 'rpsgame' || a === 'armgame') { if (rps && rps.phase === 'choose') { rps.arm = a === 'armgame'; if (rps.arm) rps.n = 500000 + Math.floor(Math.random() * 99999); rps.phase = 'ask'; rps.out = rps.kind === 'player' ? 1 : 0; rps.t = 0; rps.me = 0; rpsRender(); } } else if (a === 'accept') rpsAccept(); else if (a === 'decline') rpsDecline(); else if (a === 'cancel') rpsClose(); else if (a === 'again') rpsStart(); else if (a.startsWith('pick')) rpsPick(+a[4]);
   const c = document.querySelector('canvas'); c && c.focus();
 });
 
@@ -3883,7 +4035,7 @@ function frame(now) {
   const pt0 = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   netUpdate(dt); botUpdate(dt); drawBotScreen(dt); tpUpdate(dt); peekUpdate(); if (me.t > 0) me.t -= dt;
-  if (cop) { copTick(dt); if (cop) drawCop(); } else if (ms) { msTick(dt); if (ms) drawMs(); } else if (flight) { flight.t += dt; drawFlight(); if (flight && flight.t >= flight.dur) finishFlight(); } else if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
+  if (cop) { copTick(dt); if (cop) drawCop(); } else if (box) { boxTick(dt); if (box) drawBox(); } else if (ms) { msTick(dt); if (ms) drawMs(); } else if (flight) { flight.t += dt; drawFlight(); if (flight && flight.t >= flight.dur) finishFlight(); } else if (game) { tNow += dt; game.update(dt); game.draw(); } else { if (!paused && !tpOpen) updateWorld(dt); drawWorld(); drawNight(dt); drawPlaceOverlay(); drawDeathFade(); }
   gfxPost();
   tap = {};
   perfEma = perfEma * 0.95 + (performance.now() - pt0) * 0.05; if (!perfHalf && perfEma > 11) perfHalf = true; else if (perfHalf && perfEma < 5) perfHalf = false;
